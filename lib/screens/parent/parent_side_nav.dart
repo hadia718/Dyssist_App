@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
+import '../auth/login_page.dart';
+
+class ParentSideNav extends StatefulWidget {
+  const ParentSideNav({super.key});
+
+  @override
+  State<ParentSideNav> createState() => _ParentSideNavState();
+}
+
+class _ParentSideNavState extends State<ParentSideNav>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _slideCtrl;
+  late Animation<Offset> _slideAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _slideCtrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 350));
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(-1, 0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+        parent: _slideCtrl, curve: Curves.easeOutCubic));
+    _slideCtrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _slideCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    await _slideCtrl.reverse();
+    if (mounted) Navigator.pop(context);
+  }
+
+  void _navigate(String route) {
+    _close().then((_) {
+      if (mounted) Navigator.pushNamed(context, route);
+    });
+  }
+
+  void _logout() {
+    _close().then((_) {
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(
+            context, '/', (route) => false);
+      }
+    });
+  }
+
+  // ─────────────────────────────────────────
+  // BUILD
+  // ─────────────────────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          // Backdrop
+          GestureDetector(
+            onTap: _close,
+            child: Container(
+              color: Colors.black.withOpacity(0.30),
+            ),
+          ),
+          // Drawer panel
+          SlideTransition(
+            position: _slideAnim,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: MediaQuery.of(context).size.width * 0.78,
+                constraints: const BoxConstraints(maxWidth: 340),
+                height: double.infinity,
+                color: const Color(0xFFF5F1E8),
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _buildHeader(),
+                      const Divider(
+                          height: 1, color: Color(0xFFE2E8F0)),
+                      Expanded(child: _buildMenu()),
+                      const Divider(
+                          height: 1, color: Color(0xFFE2E8F0)),
+                      _buildFooter(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────
+  // HEADER
+  // ─────────────────────────────────────────
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 16, 20),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: const BoxDecoration(
+              color: Color(0xFF6366F1),
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: Text('D',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Text('Dyssist',
+              style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF2D3748))),
+          const Spacer(),
+          IconButton(
+            icon: const Icon(Icons.close,
+                color: Color(0xFF718096), size: 26),
+            onPressed: _close,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────
+  // MENU
+  // ─────────────────────────────────────────
+  Widget _buildMenu() {
+    final items = [
+      _NavItem(
+        id: 'profile',
+        label: 'Profile',
+        icon: Icons.person_outline,
+        route: '/profile',
+      ),
+      _NavItem(
+        id: 'child',
+        label: 'Child Dashboard',
+        icon: Icons.people_outline,
+        route: '/child/dashboard',
+      ),
+      _NavItem(
+        id: 'settings',
+        label: 'Settings',
+        icon: Icons.settings_outlined,
+        route: '/settings',
+      ),
+      _NavItem(
+        id: 'notifications',
+        label: 'Notifications',
+        icon: Icons.notifications_outlined,
+        route: '/notifications',
+      ),
+      _NavItem(
+        id: 'consultation',
+        label: 'Teacher Consultation',
+        icon: Icons.message_outlined,
+        route: '/teacher/consultation',
+        highlight: true,
+      ),
+      _NavItem(
+        id: 'download',
+        label: 'Download Report',
+        icon: Icons.download_outlined,
+        route: '',
+      ),
+      _NavItem(
+        id: 'logout',
+        label: 'Logout',
+        icon: Icons.logout,
+        route: '',
+        isLogout: true,
+      ),
+    ];
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(
+          horizontal: 12, vertical: 8),
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        return _menuTile(items[i]);
+      },
+    );
+  }
+
+  Widget _menuTile(_NavItem item) {
+    Color bg = Colors.transparent;
+    Color fg = const Color(0xFF2D3748);
+    Color iconColor = const Color(0xFF6366F1);
+
+    if (item.highlight) {
+      bg = const Color(0xFFEEF2FF);
+      fg = const Color(0xFF6366F1);
+    } else if (item.isLogout) {
+      bg = const Color(0xFFFFF5F5);
+      fg = const Color(0xFFE53E3E);
+      iconColor = const Color(0xFFE53E3E);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            if (item.isLogout) {
+              _logout();
+            } else if (item.id == 'download') {
+              // TODO: trigger report download
+              _close();
+            } else {
+              _navigate(item.route);
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(item.icon, color: iconColor, size: 24),
+                const SizedBox(width: 16),
+                Text(item.label,
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: item.highlight || item.isLogout
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: fg)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────
+  // FOOTER
+  // ─────────────────────────────────────────
+  Widget _buildFooter() {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE2E8F0),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.person,
+                color: Color(0xFF718096), size: 26),
+          ),
+          const SizedBox(width: 12),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Parent Account',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF2D3748))),
+              Text('parent@email.com',
+                  style: TextStyle(
+                      fontSize: 13, color: Color(0xFF718096))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Helper model
+// ─────────────────────────────────────────
+class _NavItem {
+  final String id, label, route;
+  final IconData icon;
+  final bool highlight;
+  final bool isLogout;
+
+  const _NavItem({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.route,
+    this.highlight = false,
+    this.isLogout = false,
+  });
+}

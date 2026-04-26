@@ -27,8 +27,16 @@ import 'screens/assesment/quick_naming_screen.dart';
 import 'screens/assesment/sound_games_screen.dart';
 import 'screens/assesment/writing_quest_screen.dart';
 
+
 // ============================================================
 //  AppRoutes — named route constants
+import 'screens/parent/parent_dashboard_screen.dart';
+import 'screens/parent/parent_dashboard_detailed.dart';
+import 'screens/parent/parent_side_nav.dart';
+import 'screens/parent/activities_report_screen.dart';
+import 'screens/parent/teacher_directory_screen.dart';
+import 'screens/parent/assignments_detail_view_screen.dart';
+import 'screens/shared/notification_screen.dart';
 // ============================================================
 class AppRoutes {
   AppRoutes._();
@@ -62,6 +70,7 @@ class AppRoutes {
   static const String parentDashboardDetail  = '/parent/dashboard-detail';
   static const String progressDashboard      = '/parent/progress';
   static const String activitiesReport       = '/parent/activities-report';
+  static const String parentSideNav          = '/parent/side-nav';
 
   // Teacher role
   static const String teacherDashboard       = '/teacher/dashboard';
@@ -111,6 +120,7 @@ class AppRoutes {
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     final args = settings.arguments as Map<String, dynamic>? ?? {};
+
 
     switch (settings.name) {
 
@@ -271,19 +281,33 @@ class AppRouter {
       );
 
 
-    // ── Not yet converted — Parent ───────────────────────────
-
+// ── Parent ───────────────────────────
       case AppRoutes.parentDashboard:
-        return _placeholder('Parent Dashboard', settings);
+        return _route(const ParentDashboardScreen(), settings);
 
       case AppRoutes.parentDashboardDetail:
-        return _placeholder('Parent Dashboard Detail', settings);
-
-      case AppRoutes.progressDashboard:
-        return _placeholder('Progress Dashboard', settings);
+        return _route(const ParentDashboardDetailed(), settings);
 
       case AppRoutes.activitiesReport:
-        return _placeholder('Activities Report', settings);
+        return _route(const ActivitiesReportScreen(), settings);
+
+      case AppRoutes.parentSideNav:
+        return PageRouteBuilder(
+          settings: settings,
+          opaque: false,
+          barrierColor: Colors.transparent,
+          pageBuilder: (_, __, ___) => const ParentSideNav(),
+        );
+
+      case AppRoutes.teacherDirectory:
+        return _route(const TeacherDirectoryScreen(), settings);
+
+      case AppRoutes.assignmentsDetailView:
+        return _route(const AssignmentsDetailViewScreen(), settings);
+
+      case AppRoutes.notifications:
+        return _route(const NotificationScreen(), settings);
+
 
     // ── Not yet converted — Teacher ──────────────────────────
 
