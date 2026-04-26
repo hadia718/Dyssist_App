@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+
 // ── Onboarding & Auth screens ──────────────────────────────
 import 'screens/onboarding/ftue_screen.dart';
 import 'screens/onboarding/master_entry_screen.dart';
@@ -18,6 +19,7 @@ import 'screens/child/learning_module_screen.dart';
 import 'screens/child/full_learning_map_screen.dart';
 import 'screens/child/activity_player_screen.dart';
 
+
 // ── Assessment screens ─────────────────────────────────────
 import 'screens/assesment/assessment_hub_screen.dart';
 import 'screens/assesment/assessment_module_screen.dart';
@@ -27,16 +29,26 @@ import 'screens/assesment/quick_naming_screen.dart';
 import 'screens/assesment/sound_games_screen.dart';
 import 'screens/assesment/writing_quest_screen.dart';
 
-
-// ============================================================
-//  AppRoutes — named route constants
+// ── Parent screens ─────────────────────────────────────────
 import 'screens/parent/parent_dashboard_screen.dart';
 import 'screens/parent/parent_dashboard_detailed.dart';
 import 'screens/parent/parent_side_nav.dart';
 import 'screens/parent/activities_report_screen.dart';
 import 'screens/parent/teacher_directory_screen.dart';
 import 'screens/parent/assignments_detail_view_screen.dart';
+
+// ── Shared screens ─────────────────────────────────────────
 import 'screens/shared/notification_screen.dart';
+
+// ── Assistive Tools screens ────────────────────────────────
+import 'screens/assistive/assistive_tools_screen.dart';
+import 'screens/assistive/text_to_speech_screen.dart';
+import 'screens/assistive/text_reader_screen.dart';
+import 'screens/assistive/speech_to_text_screen.dart';
+import 'screens/assistive/writing_helper_screen.dart';
+
+// ============================================================
+//  AppRoutes — named route constants
 // ============================================================
 class AppRoutes {
   AppRoutes._();
@@ -102,7 +114,7 @@ class AppRoutes {
   static const String writingQuest           = '/assessment/writing-quest';
 
   // Assistive tools
-  static const String assistiveTools         = '/tools';
+  static const String assistiveTools         = '/assistive-tools';
   static const String textToSpeech           = '/tools/tts';
   static const String textReader             = '/tools/text-reader';
   static const String speechToText           = '/tools/stt';
@@ -120,7 +132,6 @@ class AppRoutes {
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     final args = settings.arguments as Map<String, dynamic>? ?? {};
-
 
     switch (settings.name) {
 
@@ -190,7 +201,7 @@ class AppRouter {
           settings,
         );
 
-    // ── Not yet converted — Onboarding ──────────────────────
+    // ── Onboarding placeholders ──────────────────────────────
 
       case AppRoutes.childProfileSetup:
         return _placeholder('Child Profile Setup', settings);
@@ -224,7 +235,14 @@ class AppRouter {
             onSelectActivity: (activity) => Navigator.pushNamed(
               context,
               AppRoutes.activityPlayer,
-              arguments: {'activity': activity},
+              arguments: {
+                'activity': ActivityData(
+                  id: activity.id,
+                  title: activity.title,
+                  emoji: activity.emoji,
+                  points: activity.points,
+                ),
+              },
             ),
             selectedCategory: args['selectedCategory'] as String?,
           ),
@@ -247,41 +265,40 @@ class AppRouter {
           ),
         );
 
-
       case AppRoutes.activityPlayer:
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => ActivityPlayerScreen(
-          activity: args['activity'] is ActivityData
-          ? args['activity'] as ActivityData
-              : ActivityData(
-          id: (args['activity'] as dynamic).id as int,
-          title: (args['activity'] as dynamic).title as String,
-          emoji: (args['activity'] as dynamic).emoji as String,
-          points: (args['activity'] as dynamic).points as int,
+            activity: args['activity'] is ActivityData
+                ? args['activity'] as ActivityData
+                : ActivityData(
+              id: (args['activity'] as dynamic).id as int,
+              title: (args['activity'] as dynamic).title as String,
+              emoji: (args['activity'] as dynamic).emoji as String,
+              points: (args['activity'] as dynamic).points as int,
+            ),
+            onClose: () {
+              if (Navigator.canPop(context)) {
+                Navigator.pop(context);
+              } else {
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  AppRoutes.childDashboard,
+                      (route) => false,
+                );
+              }
+            },
+            onComplete: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.childDashboard,
+                  (route) => false,
+              arguments: {'initialTab': 'map'},
+            ),
           ),
-          onClose: () {
-          if (Navigator.canPop(context)) {
-          Navigator.pop(context);
-          } else {
-          Navigator.pushNamedAndRemoveUntil(
-          context,
-          AppRoutes.childDashboard,
-          (route) => false,
-          );
-          }
+        );
 
-        },
-      onComplete: () => Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.childDashboard,
-      (route) => false, arguments: {'initialTab': 'map'},
-      ),
-      ),
-      );
+    // ── Parent ───────────────────────────────────────────────
 
-
-// ── Parent ───────────────────────────
       case AppRoutes.parentDashboard:
         return _route(const ParentDashboardScreen(), settings);
 
@@ -305,11 +322,7 @@ class AppRouter {
       case AppRoutes.assignmentsDetailView:
         return _route(const AssignmentsDetailViewScreen(), settings);
 
-      case AppRoutes.notifications:
-        return _route(const NotificationScreen(), settings);
-
-
-    // ── Not yet converted — Teacher ──────────────────────────
+    // ── Teacher placeholders ─────────────────────────────────
 
       case AppRoutes.teacherDashboard:
         return _placeholder('Teacher Dashboard', settings);
@@ -326,9 +339,6 @@ class AppRouter {
       case AppRoutes.teacherConsultation:
         return _placeholder('Teacher Consultation', settings);
 
-      case AppRoutes.teacherDirectory:
-        return _placeholder('Teacher Directory', settings);
-
       case AppRoutes.teacherProfile:
         return _placeholder('Teacher Profile', settings);
 
@@ -340,9 +350,6 @@ class AppRouter {
 
       case AppRoutes.assignmentDetails:
         return _placeholder('Assignment Details', settings);
-
-      case AppRoutes.assignmentsDetailView:
-        return _placeholder('Assignments Detail View', settings);
 
       case AppRoutes.submissionsTracker:
         return _placeholder('Submissions Tracker', settings);
@@ -356,7 +363,7 @@ class AppRouter {
       case AppRoutes.broadcastCompose:
         return _placeholder('Broadcast Compose', settings);
 
-    // ── Not yet converted — Admin ────────────────────────────
+    // ── Admin placeholders ───────────────────────────────────
 
       case AppRoutes.adminDashboard:
         return _placeholder('Admin Dashboard', settings);
@@ -455,27 +462,28 @@ class AppRouter {
           ),
         );
 
-    // ── Not yet converted — Tools ────────────────────────────
+    // ── Assistive Tools (LIVE) ───────────────────────────────
 
       case AppRoutes.assistiveTools:
-        return _placeholder('Assistive Tools', settings);
+      case '/tools':
+        return _route(const AssistiveToolsScreen(), settings);
 
       case AppRoutes.textToSpeech:
-        return _placeholder('Text to Speech', settings);
+        return _route(const TextToSpeechScreen(), settings);
 
       case AppRoutes.textReader:
-        return _placeholder('Text Reader', settings);
+        return _route(const TextReaderScreen(), settings);
 
       case AppRoutes.speechToText:
-        return _placeholder('Speech to Text', settings);
+        return _route(const SpeechToTextScreen(), settings);
 
       case AppRoutes.writingHelper:
-        return _placeholder('Writing Helper', settings);
+        return _route(const WritingHelperScreen(), settings);
 
     // ── Shared ───────────────────────────────────────────────
 
       case AppRoutes.notifications:
-        return _placeholder('Notifications', settings);
+        return _route(const NotificationScreen(), settings);
 
       case AppRoutes.profile:
         return _placeholder('Profile', settings);
