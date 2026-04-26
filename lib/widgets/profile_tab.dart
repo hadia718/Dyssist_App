@@ -1,0 +1,661 @@
+// lib/widgets/profile_tab.dart
+
+import 'package:flutter/material.dart';
+
+// ─── ProfileTabView ───────────────────────────────────────────────────────────
+
+class ProfileTabView extends StatelessWidget {
+  final int level;
+  final int points;
+  final int streak;
+
+  const ProfileTabView({
+    super.key,
+    required this.level,
+    required this.points,
+    required this.streak,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = [
+      _StatItem(label: 'Level',       value: '$level',        emoji: '📊', color: const Color(0xFFD6E9F8)),
+      _StatItem(label: 'Star-Shards', value: _fmt(points),    emoji: '⭐', color: const Color(0xFFFFF9E6)),
+      _StatItem(label: 'Day Streak',  value: '$streak days',  emoji: '🔥', color: const Color(0xFFFFE5DC)),
+    ];
+
+    return Container(
+      color: const Color(0xFFF8F9FC),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            _Header(),
+            const SizedBox(height: 20),
+
+            // Profile card
+            _ProfileCard(level: level),
+            const SizedBox(height: 24),
+
+            // Stats row
+            _StatsRow(stats: stats),
+            const SizedBox(height: 24),
+
+            // Progress section
+            _ProgressSection(level: level),
+            const SizedBox(height: 24),
+
+            // Recent badges
+            _RecentBadgesCard(),
+            const SizedBox(height: 24),
+
+            // Motivational quote
+            _MotivationalCard(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Format integer with comma separator (e.g. 1250 → "1,250")
+  static String _fmt(int n) {
+    final s = n.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+      buf.write(s[i]);
+    }
+    return buf.toString();
+  }
+}
+
+// ─── Data class ───────────────────────────────────────────────────────────────
+
+class _StatItem {
+  final String label;
+  final String value;
+  final String emoji;
+  final Color color;
+
+  const _StatItem({
+    required this.label,
+    required this.value,
+    required this.emoji,
+    required this.color,
+  });
+}
+
+// ─── _Header ─────────────────────────────────────────────────────────────────
+
+class _Header extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '👤 My Profile',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF333333),
+          ),
+        ),
+        SizedBox(height: 8),
+        Text(
+          'Your learning journey',
+          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── _ProfileCard ─────────────────────────────────────────────────────────────
+
+class _ProfileCard extends StatefulWidget {
+  final int level;
+  const _ProfileCard({required this.level});
+
+  @override
+  State<_ProfileCard> createState() => _ProfileCardState();
+}
+
+class _ProfileCardState extends State<_ProfileCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _opacity;
+  late Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 400));
+    _opacity = Tween<double>(begin: 0, end: 1)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _slide = Tween<Offset>(begin: const Offset(0, 0.1), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _slide,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFE8F4FD), Color(0xFFF3E8FF)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x338B5CF6),
+                blurRadius: 24,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              // Avatar
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD6F8E8),
+                  shape: BoxShape.circle,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x4D8B5CF6),
+                      blurRadius: 16,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Text('🦕',
+                    style: TextStyle(fontSize: 44)),
+              ),
+              const SizedBox(height: 16),
+
+              // Name
+              const Text(
+                'Alex',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF333333),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Super Learner 🌟',
+                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 16),
+
+              // Level badge
+              Container(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Level ${widget.level}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── _StatsRow ────────────────────────────────────────────────────────────────
+
+class _StatsRow extends StatelessWidget {
+  final List<_StatItem> stats;
+  const _StatsRow({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: stats.asMap().entries.map((entry) {
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: entry.key == 0 ? 0 : 6,
+              right: entry.key == stats.length - 1 ? 0 : 6,
+            ),
+            child: _StatCard(stat: entry.value, index: entry.key),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _StatCard extends StatefulWidget {
+  final _StatItem stat;
+  final int index;
+  const _StatCard({required this.stat, required this.index});
+
+  @override
+  State<_StatCard> createState() => _StatCardState();
+}
+
+class _StatCardState extends State<_StatCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _opacity;
+  late Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 350));
+    _opacity = Tween<double>(begin: 0, end: 1)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _scale = Tween<double>(begin: 0.9, end: 1)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+
+    Future.delayed(
+      Duration(milliseconds: widget.index * 100),
+          () { if (mounted) _ctrl.forward(); },
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.stat;
+    return FadeTransition(
+      opacity: _opacity,
+      child: ScaleTransition(
+        scale: _scale,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: BoxDecoration(
+            color: s.color,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Text(s.emoji, style: const TextStyle(fontSize: 22)),
+              const SizedBox(height: 4),
+              Text(
+                s.value,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF333333),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                s.label,
+                style: const TextStyle(
+                    fontSize: 11, color: Color(0xFF6B7280)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── _ProgressSection ─────────────────────────────────────────────────────────
+
+class _ProgressSection extends StatelessWidget {
+  final int level;
+  const _ProgressSection({required this.level});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '📈 Your Progress',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF333333),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Level progress bar
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Level $level Progress',
+                  style: const TextStyle(
+                      fontSize: 13, color: Color(0xFF6B7280))),
+              const Text('65%',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF6366F1))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: 0.65,
+              minHeight: 10,
+              backgroundColor: const Color(0xFFE5E7EB),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '350 more points to Level ${level + 1}!',
+            style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+          ),
+          const SizedBox(height: 16),
+
+          // Activities this week
+          Row(
+            children: const [
+              Expanded(
+                child: Column(
+                  children: [
+                    Text('12',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF6366F1),
+                        )),
+                    SizedBox(height: 2),
+                    Text('Activities Done',
+                        style: TextStyle(
+                            fontSize: 12, color: Color(0xFF6B7280))),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text('45 min',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF10B981),
+                        )),
+                    SizedBox(height: 2),
+                    Text('Learning Time',
+                        style: TextStyle(
+                            fontSize: 12, color: Color(0xFF6B7280))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── _RecentBadgesCard ────────────────────────────────────────────────────────
+
+class _RecentBadgesCard extends StatelessWidget {
+  static const List<String> _badgeEmojis = ['👣', '⭐', '🧙'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                '🏆 Recent Badges',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF333333),
+                ),
+              ),
+              TextButton(
+                onPressed: () {},
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'View All',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF6366F1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: _badgeEmojis.asMap().entries.map((entry) {
+              return Padding(
+                padding: EdgeInsets.only(
+                    right: entry.key < _badgeEmojis.length - 1 ? 12 : 0),
+                child: _BadgeIcon(emoji: entry.value, index: entry.key),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BadgeIcon extends StatefulWidget {
+  final String emoji;
+  final int index;
+  const _BadgeIcon({required this.emoji, required this.index});
+
+  @override
+  State<_BadgeIcon> createState() => _BadgeIconState();
+}
+
+class _BadgeIconState extends State<_BadgeIcon>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 400));
+    _scale = Tween<double>(begin: 0, end: 1).animate(
+        CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut));
+    Future.delayed(
+      Duration(milliseconds: widget.index * 100),
+          () { if (mounted) _ctrl.forward(); },
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: Container(
+        width: 60,
+        height: 60,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3E8FF),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x338B5CF6),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Text(widget.emoji, style: const TextStyle(fontSize: 28)),
+      ),
+    );
+  }
+}
+
+// ─── _MotivationalCard ────────────────────────────────────────────────────────
+
+class _MotivationalCard extends StatefulWidget {
+  @override
+  State<_MotivationalCard> createState() => _MotivationalCardState();
+}
+
+class _MotivationalCardState extends State<_MotivationalCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _opacity;
+  late Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 400));
+    _opacity = Tween<double>(begin: 0, end: 1)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _slide = Tween<Offset>(begin: const Offset(0, 0.1), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    Future.delayed(const Duration(milliseconds: 300),
+            () { if (mounted) _ctrl.forward(); });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _slide,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFD6F8E8), Color(0xFFE8F4FD)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: const Column(
+            children: [
+              Text('💪', style: TextStyle(fontSize: 32)),
+              SizedBox(height: 8),
+              Text(
+                '"You\'re doing amazing! Keep learning and growing every day!" 🌟',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF333333),
+                  fontStyle: FontStyle.italic,
+                  height: 1.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

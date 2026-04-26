@@ -1,0 +1,45 @@
+name: dyssist
+description: A dyslexia-friendly learning companion app.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Icons
+  cupertino_icons: ^1.0.8
+  lucide_icons: ^0.257.0          # mirrors lucide-react icons used in source
+
+  # Animations (mirrors framer-motion)
+  flutter_animate: ^4.5.0
+
+  # Google Fonts (Nunito — dyslexia friendly)
+  google_fonts: ^6.2.1
+
+  # State management (simple, no overkill for this app)
+  provider: ^6.1.2
+
+  # Utilities
+  shared_preferences: ^2.3.2    # for PIN / onboarding completion flag
+  smooth_page_indicator: ^1.1.0 # for FTUE carousel dots
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-VariableFont_wght.ttf
+        - asset: assets/fonts/Nunito-Italic-VariableFont_wght.ttf
+          style: italic

@@ -1,0 +1,344 @@
+import 'package:flutter/material.dart';
+
+// ============================================================
+//  AppColors — sourced from globals.css
+// ============================================================
+class AppColors {
+  AppColors._();
+
+  // Core palette
+  static const Color background     = Color(0xFFFAFAFA);
+  static const Color foreground     = Color(0xFF1E293B);
+  static const Color card           = Color(0xFFFAFAFA);
+  static const Color cardForeground = Color(0xFF1E293B);
+
+  static const Color primary            = Color(0xFF6366F1); // indigo
+  static const Color primaryForeground  = Color(0xFFFFFFFF);
+  static const Color secondary          = Color(0xFF8B5CF6); // purple
+  static const Color secondaryForeground= Color(0xFFFFFFFF);
+
+  static const Color muted            = Color(0xFFF1F5F9);
+  static const Color mutedForeground  = Color(0xFF64748B);
+  static const Color accent           = Color(0xFF10B981); // green
+  static const Color accentForeground = Color(0xFFFFFFFF);
+
+  static const Color destructive           = Color(0xFFEF4444);
+  static const Color destructiveForeground = Color(0xFFFFFFFF);
+
+  static const Color border          = Color(0xFFE2E8F0);
+  static const Color inputBackground = Color(0xFFFFFFFF);
+  static const Color switchBackground= Color(0xFFCBD5E1);
+  static const Color ring            = Color(0xFF6366F1);
+
+  // Role accent colours (from MasterEntry.tsx)
+  static const Color parentGreen     = Color(0xFF10B981);
+  static const Color parentGreenBg   = Color(0xFFD1FAE5);
+  static const Color teacherOrange   = Color(0xFFF59E0B);
+  static const Color teacherOrangeBg = Color(0xFFFEF3C7);
+  static const Color adminBlue       = Color(0xFF3B82F6);
+  static const Color adminBlueBg     = Color(0xFFDBEAFE);
+
+  // Dyslexia-friendly soft palette
+  static const Color dyslexicYellow  = Color(0xFFFEF3C7);
+  static const Color dyslexicBlue    = Color(0xFFDBEAFE);
+  static const Color dyslexicGreen   = Color(0xFFD1FAE5);
+  static const Color dyslexicPurple  = Color(0xFFF3E8FF);
+  static const Color dyslexicOrange  = Color(0xFFFED7AA);
+  static const Color dyslexicPink    = Color(0xFFFCE7F3);
+  static const Color dyslexicTeal    = Color(0xFFCCFBF1);
+
+  // Gamification
+  static const Color bronze = Color(0xFFCD7F32);
+  static const Color silver = Color(0xFFC0C0C0);
+  static const Color gold   = Color(0xFFFCD34D);
+
+  // Chart colours
+  static const Color chart1 = Color(0xFF6366F1);
+  static const Color chart2 = Color(0xFF10B981);
+  static const Color chart3 = Color(0xFFF59E0B);
+  static const Color chart4 = Color(0xFF8B5CF6);
+  static const Color chart5 = Color(0xFFEC4899);
+
+  // Dark theme
+  static const Color darkBackground = Color(0xFF2C2C2C);
+  static const Color darkForeground = Color(0xFFF5F5F5);
+  static const Color darkCard       = Color(0xFF3A3A3A);
+  static const Color darkPrimary    = Color(0xFF5BA3F5);
+  static const Color darkSecondary  = Color(0xFF9B8EF5);
+  static const Color darkAccent     = Color(0xFF66D98C);
+  static const Color darkMuted      = Color(0xFF4A4A4A);
+  static const Color darkBorder     = Color(0xFF555555);
+}
+
+// ============================================================
+//  AppRadius — from --radius: 1rem (16px)
+// ============================================================
+class AppRadius {
+  AppRadius._();
+
+  static const double sm   = 12.0; // radius - 4px
+  static const double md   = 14.0; // radius - 2px
+  static const double lg   = 16.0; // radius (base)
+  static const double xl   = 20.0; // radius + 4px
+  static const double full = 999.0;
+
+  static BorderRadius get cardRadius   => BorderRadius.circular(lg);
+  static BorderRadius get buttonRadius => BorderRadius.circular(lg);
+  static BorderRadius get inputRadius  => BorderRadius.circular(md);
+  static BorderRadius get chipRadius   => BorderRadius.circular(full);
+}
+
+// ============================================================
+//  AppTextStyles — dyslexia-friendly typography
+//  Font: Nunito (add to pubspec.yaml)
+//  letter-spacing: 0.05em, line-height: 1.8
+// ============================================================
+class AppTextStyles {
+  AppTextStyles._();
+
+  static const String _font = 'Nunito';
+
+  // Headings
+  static const TextStyle h1 = TextStyle(
+    fontFamily: _font,
+    fontSize: 32,
+    fontWeight: FontWeight.w500,
+    height: 1.6,
+    letterSpacing: 0.05 * 32,
+    color: AppColors.foreground,
+  );
+
+  static const TextStyle h2 = TextStyle(
+    fontFamily: _font,
+    fontSize: 24,
+    fontWeight: FontWeight.w500,
+    height: 1.6,
+    letterSpacing: 0.05 * 24,
+    color: AppColors.foreground,
+  );
+
+  static const TextStyle h3 = TextStyle(
+    fontFamily: _font,
+    fontSize: 20,
+    fontWeight: FontWeight.w500,
+    height: 1.6,
+    letterSpacing: 0.05 * 20,
+    color: AppColors.foreground,
+  );
+
+  static const TextStyle h4 = TextStyle(
+    fontFamily: _font,
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    height: 1.6,
+    letterSpacing: 0.05 * 18,
+    color: AppColors.foreground,
+  );
+
+  // Body
+  static const TextStyle body = TextStyle(
+    fontFamily: _font,
+    fontSize: 18,
+    fontWeight: FontWeight.w400,
+    height: 1.8,
+    letterSpacing: 0.05 * 18,
+    color: AppColors.foreground,
+  );
+
+  static const TextStyle bodySmall = TextStyle(
+    fontFamily: _font,
+    fontSize: 15,
+    fontWeight: FontWeight.w400,
+    height: 1.8,
+    letterSpacing: 0.05 * 15,
+    color: AppColors.mutedForeground,
+  );
+
+  // Label / Button
+  static const TextStyle label = TextStyle(
+    fontFamily: _font,
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    height: 1.6,
+    letterSpacing: 0.05 * 18,
+    color: AppColors.foreground,
+  );
+
+  static const TextStyle button = TextStyle(
+    fontFamily: _font,
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    height: 1.6,
+    letterSpacing: 0.05 * 18,
+    color: AppColors.primaryForeground,
+  );
+
+  static const TextStyle caption = TextStyle(
+    fontFamily: _font,
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    height: 1.6,
+    letterSpacing: 0.05 * 13,
+    color: AppColors.mutedForeground,
+  );
+
+  // Dyslexia-friendly style (Comic Neue or fallback)
+  static const TextStyle dyslexicFriendly = TextStyle(
+    fontFamily: 'ComicNeue',
+    fontSize: 18,
+    fontWeight: FontWeight.w400,
+    height: 2.0,
+    letterSpacing: 0.08 * 18,
+    wordSpacing: 0.16 * 18,
+    color: AppColors.foreground,
+  );
+}
+
+// ============================================================
+//  AppTheme — MaterialTheme config
+// ============================================================
+class AppTheme {
+  AppTheme._();
+
+  static ThemeData get light => ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Nunito',
+    scaffoldBackgroundColor: AppColors.background,
+    colorScheme: const ColorScheme.light(
+      primary:          AppColors.primary,
+      onPrimary:        AppColors.primaryForeground,
+      secondary:        AppColors.secondary,
+      onSecondary:      AppColors.secondaryForeground,
+      surface:          AppColors.card,
+      onSurface:        AppColors.foreground,
+      error:            AppColors.destructive,
+      onError:          AppColors.destructiveForeground,
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.cardRadius,
+        side: const BorderSide(color: AppColors.border),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.primaryForeground,
+        textStyle: AppTextStyles.button,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        elevation: 0,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        textStyle: AppTextStyles.button.copyWith(color: AppColors.primary),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        side: const BorderSide(color: AppColors.border),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        textStyle: AppTextStyles.button.copyWith(color: AppColors.primary),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.inputBackground,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: AppRadius.inputRadius,
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: AppRadius.inputRadius,
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AppRadius.inputRadius,
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: AppRadius.inputRadius,
+        borderSide: const BorderSide(color: AppColors.destructive),
+      ),
+      labelStyle: AppTextStyles.label,
+      hintStyle: AppTextStyles.bodySmall,
+    ),
+    dividerTheme: const DividerThemeData(
+      color: AppColors.border,
+      thickness: 1,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.background,
+      foregroundColor: AppColors.foreground,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: AppTextStyles.h3,
+    ),
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      backgroundColor: AppColors.card,
+      selectedItemColor: AppColors.primary,
+      unselectedItemColor: AppColors.mutedForeground,
+      elevation: 0,
+      type: BottomNavigationBarType.fixed,
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.primary,
+      linearTrackColor: AppColors.muted,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.selected)
+          ? AppColors.primary
+          : AppColors.switchBackground),
+      trackColor: WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.selected)
+          ? AppColors.primary.withAlpha(80)
+          : AppColors.switchBackground),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.selected)
+          ? AppColors.primary
+          : Colors.transparent),
+      side: const BorderSide(color: AppColors.border, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.foreground,
+      contentTextStyle: AppTextStyles.body.copyWith(color: Colors.white),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
+      behavior: SnackBarBehavior.floating,
+    ),
+    textTheme: const TextTheme(
+      displayLarge:  AppTextStyles.h1,
+      displayMedium: AppTextStyles.h2,
+      displaySmall:  AppTextStyles.h3,
+      headlineMedium:AppTextStyles.h4,
+      bodyLarge:     AppTextStyles.body,
+      bodyMedium:    AppTextStyles.bodySmall,
+      labelLarge:    AppTextStyles.button,
+      bodySmall:     AppTextStyles.caption,
+    ),
+  );
+
+  static ThemeData get dark => light.copyWith(
+    scaffoldBackgroundColor: AppColors.darkBackground,
+    colorScheme: const ColorScheme.dark(
+      primary:    AppColors.darkPrimary,
+      onPrimary:  AppColors.darkBackground,
+      secondary:  AppColors.darkSecondary,
+      surface:    AppColors.darkCard,
+      onSurface:  AppColors.darkForeground,
+      error:      Color(0xFFF56B5C),
+    ),
+  );
+}
