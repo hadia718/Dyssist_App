@@ -6,6 +6,10 @@ import '../../widgets/child_side_nav.dart';
 import '../../widgets/ai_helper_chat.dart';
 import '../../widgets/success_modal.dart';
 import '../../widgets/learning_path_preview.dart';
+import '../../widgets/learn_tab.dart';
+import '../../widgets/map_tab.dart';
+import '../../widgets/rewards_tab.dart';
+import '../../widgets/profile_tab.dart';
 
 class ChildDashboardScreen extends StatefulWidget {
   final VoidCallback onLogout;
@@ -642,14 +646,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           ),
           const SizedBox(height: 16),
 
-          // Assignment 1
           _buildAssignmentItem('Read 3 short stories', '60%', 'AI Score: 8/10', false),
           const SizedBox(height: 12),
-          // Assignment 2
           _buildAssignmentItem('Answer fun questions', '100%', 'AI Score: 9/10', true),
           const SizedBox(height: 16),
 
-          // Progress bar
           const Text(
             '60% • 2/3 completed',
             style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), fontWeight: FontWeight.w500),
@@ -666,7 +667,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           ),
           const SizedBox(height: 16),
 
-          // Start button
           GestureDetector(
             onTap: () => _handleTabChange('assignments'),
             child: Container(
@@ -694,7 +694,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('•', style: TextStyle(color: const Color(0xFF6366F1), fontSize: 16)),
+        const Text('•', style: TextStyle(color: Color(0xFF6366F1), fontSize: 16)),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -798,7 +798,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           ),
           const SizedBox(height: 16),
 
-          // Category pills
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -831,7 +830,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(20)),
-                    child: const Row(children: [Text('More', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))), SizedBox(width: 4), Icon(Icons.arrow_forward, size: 16, color: Color(0xFF6B7280))]),
+                    child: const Row(children: [
+                      Text('More', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+                      SizedBox(width: 4),
+                      Icon(Icons.arrow_forward, size: 16, color: Color(0xFF6B7280)),
+                    ]),
                   ),
                 ),
               ],
@@ -839,7 +842,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           ),
           const SizedBox(height: 16),
 
-          // Explore button
           GestureDetector(
             onTap: () => _handleTabChange('learn'),
             child: Container(
@@ -861,7 +863,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   Widget _buildQuickPlaySection() {
     return Row(
       children: [
-        // Need Help card
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -895,7 +896,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         ),
         const SizedBox(width: 12),
 
-        // Today's Surprise card
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -931,22 +931,39 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     );
   }
 
-  // Placeholder tab views (will be replaced by actual screens later)
+  // ─── Real Tab Widgets ─────────────────────────────────────────────────────
+
   Widget _buildMapTab() {
-    return const Center(child: Text('Map Tab — MapTabView goes here'));
+    return MapTabView(
+      onOpenAI: () => setState(() => _isAIChatOpen = true),
+    );
   }
 
   Widget _buildLearnTab() {
-    return const Center(child: Text('Learn Tab — LearnTabView goes here'));
+    return LearnTabView(
+      onSelectActivity: (activity) => Navigator.pushNamed(
+        context,
+        AppRoutes.activityPlayer,
+        arguments: {'activity': activity},
+      ),
+      onOpenAI: () => setState(() => _isAIChatOpen = true),
+      initialCategory: _selectedCategory,
+    );
   }
 
   Widget _buildRewardsTab() {
-    return const Center(child: Text('Rewards Tab — RewardsTabView goes here'));
+    return const RewardsTabView();
   }
 
   Widget _buildProfileTab() {
-    return const Center(child: Text('Profile Tab — ProfileTabView goes here'));
+    return ProfileTabView(
+      level: _level,
+      points: _points,
+      streak: _streak,
+    );
   }
+
+  // ─── Bottom Nav ───────────────────────────────────────────────────────────
 
   Widget _buildBottomNav() {
     final tabs = [
@@ -1031,13 +1048,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   Widget _buildPinSheetOverlay() {
     return Stack(
       children: [
-        // Scrim
         GestureDetector(
           onTap: () => setState(() { _showPinSheet = false; _pin = ''; _pinError = ''; }),
           child: Container(color: Colors.black.withOpacity(0.6)),
         ),
 
-        // Sheet
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
@@ -1049,7 +1064,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Lock icon
                 Container(
                   width: 64,
                   height: 64,
@@ -1063,7 +1077,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 const Text('Please enter your 4-digit PIN', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
                 const SizedBox(height: 24),
 
-                // PIN dots
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(4, (i) => Container(
@@ -1081,7 +1094,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   Text(_pinError, style: const TextStyle(fontSize: 14, color: Color(0xFFEF4444), fontWeight: FontWeight.w500)),
                 const SizedBox(height: 12),
 
-                // Number pad
                 SizedBox(
                   width: 240,
                   child: Column(
@@ -1121,7 +1133,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 ),
                 const SizedBox(height: 16),
 
-                // Cancel
                 GestureDetector(
                   onTap: () => setState(() { _showPinSheet = false; _pin = ''; _pinError = ''; }),
                   child: Container(

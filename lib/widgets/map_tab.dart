@@ -104,12 +104,19 @@ class _MapTabViewState extends State<MapTabView> {
                 Navigator.pushNamed(
                   context,
                   AppRoutes.activityPlayer,
-                  arguments: {
-                    'activity': ActivityData(
-                      id: s.id,
-                      title: s.name,
-                      emoji: s.emoji,
-                      points: s.points,
+                      arguments: {
+                        'activity': Activity(
+                          id: s.id,
+                          title: s.name,
+                          category: s.subtitle,
+                          emoji: s.emoji,
+                          duration: '10 min',
+                          points: s.points,
+                          difficulty: Difficulty.easy,
+                          isLocked: s.status == StationStatus.locked,
+                          color: const Color(0xFFD6E9F8),
+
+
                     ),
                   },
                 );
@@ -364,7 +371,7 @@ class _StationNode extends StatefulWidget {
 }
 
 class _StationNodeState extends State<_StationNode>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _ctrl;
   late Animation<double> _scale;
   late AnimationController _pulseCtrl;

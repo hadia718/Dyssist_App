@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
+
 class ActivityData {
   final int id;
   final String title;

@@ -237,24 +237,39 @@ class AppRouter {
           ),
         );
 
+
       case AppRoutes.activityPlayer:
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => ActivityPlayerScreen(
-            activity: args['activity'] as ActivityData? ?? const ActivityData(
-              id: 0,
-              title: 'Activity',
-              emoji: '🎮',
-              points: 50,
-            ),
-            onClose: () => Navigator.pop(context),
-            onComplete: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              AppRoutes.childDashboard,
-                  (route) => false,
-            ),
+          activity: args['activity'] is ActivityData
+          ? args['activity'] as ActivityData
+              : ActivityData(
+          id: (args['activity'] as dynamic).id as int,
+          title: (args['activity'] as dynamic).title as String,
+          emoji: (args['activity'] as dynamic).emoji as String,
+          points: (args['activity'] as dynamic).points as int,
           ),
-        );
+          onClose: () {
+          if (Navigator.canPop(context)) {
+          Navigator.pop(context);
+          } else {
+          Navigator.pushNamedAndRemoveUntil(
+          context,
+          AppRoutes.childDashboard,
+          (route) => false,
+          );
+          }
+
+        },
+      onComplete: () => Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.childDashboard,
+      (route) => false, arguments: {'initialTab': 'map'},
+      ),
+      ),
+      );
+
 
     // ── Not yet converted — Parent ───────────────────────────
 
