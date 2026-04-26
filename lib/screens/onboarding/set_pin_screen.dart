@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../services/auth_service.dart';
+import '../../services/supabase_client.dart';
 
 class SetPinScreen extends StatefulWidget {
   final VoidCallback onComplete;
@@ -40,23 +42,49 @@ class _SetPinScreenState extends State<SetPinScreen> {
     });
   }
 
-  void _onConfirmComplete() {
+  Future<void> _onConfirmComplete() async {
     if (_confirmPin == _initialPin) {
-      setState(() => _step = _PINStep.success);
+      // 1. Show loading state if desired (optional, but good UX)
+
+      try {
+        final user = authService.currentUser;
+        if (user != null) {
+          // 2. Save the PIN to Supabase
+          await supabase
+              .from('profiles')
+              .update({'pin': _confirmPin})
+              .eq('id', user.id);
+        }
+
+        // 3. Show success screen
+        if (mounted) setState(() => _step = _PINStep.success);
+
+      } catch (e) {
+        // Handle error if saving fails
+        if (mounted) {
+          setState(() => _error = "Failed to save PIN. Try again.");
+          _resetPinState();
+        }
+      }
     } else {
       setState(() => _error = "PINs don't match. Please try again.");
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) {
-          setState(() {
-            _pin = '';
-            _confirmPin = '';
-            _initialPin = '';
-            _error = '';
-            _step = _PINStep.set;
-          });
+          _resetPinState();
         }
       });
     }
+  }
+
+  // Helper method to reset the state
+  void _resetPinState() {
+    setState(() {
+      _pin = '';
+      _confirmPin = '';
+      _initialPin = '';
+      _error = '';
+      _step = _PINStep.set;
+    });
   }
 
   void _handleDelete() {

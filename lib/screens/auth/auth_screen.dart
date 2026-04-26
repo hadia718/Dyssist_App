@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
+import '../../services/auth_service.dart';
 
 class AuthScreen extends StatefulWidget {
-  final String role; // 'parent' | 'teacher' | 'admin'
+  final String role;
   final void Function(bool isSignUp, Map<String, dynamic>? registrationData) onAuthenticate;
 
   const AuthScreen({
@@ -16,9 +18,13 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateMixin {
+
+class _AuthScreenState extends State<AuthScreen>
+    with SingleTickerProviderStateMixin {
   bool _isSignUp = false;
   bool _showPassword = false;
+  bool _isLoading = false;
+  String? _errorMessage;
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -35,9 +41,11 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
-    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    _fadeAnim =
+        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _slideAnim =
+        Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
+            CurvedAnimation(parent: _animController, curve: Curves.easeOut));
     _animController.forward();
   }
 
@@ -52,40 +60,146 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   String get _roleLabel {
     switch (widget.role) {
-      case 'parent': return 'Parent';
-      case 'teacher': return 'Teacher';
-      case 'admin': return 'School Admin';
-      default: return widget.role;
+      case 'parent':
+        return 'Parent';
+      case 'teacher':
+        return 'Teacher';
+      case 'admin':
+        return 'School Admin';
+      default:
+        return widget.role;
     }
   }
 
-  void _handleSubmit() {
-    if (_isSignUp) {
-      if (_nameController.text.trim().isEmpty ||
-          _emailController.text.trim().isEmpty ||
-          _passwordController.text.trim().isEmpty) return;
-      widget.onAuthenticate(true, {
-        'fullName': _nameController.text.trim(),
-        'email': _emailController.text.trim(),
-        'password': _passwordController.text.trim(),
-      });
-    } else {
-      widget.onAuthenticate(false, null);
+  // ── Auth logic ─────────────────────────────────────────────────
+
+  Future<void> _handleSubmit() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      if (_isSignUp) {
+        // Validation
+        if (_nameController.text.trim().isEmpty ||
+            _emailController.text.trim().isEmpty ||
+            _passwordController.text.trim().isEmpty) {
+          setState(() => _errorMessage = 'Please fill in all fields.');
+          return;
+        }
+        if (_passwordController.text.trim().length < 6) {
+          setState(() => _errorMessage = 'Password must be at least 6 characters.');
+          return;
+        }
+
+        final response = await authService.signUpWithEmail(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+          fullName: _nameController.text.trim(),
+          role: widget.role,
+        );
+
+        if (response.user != null && mounted) {
+          // After signup, go to child profile setup
+          Navigator.pushNamedAndRemoveUntil(
+              context, AppRoutes.childProfileSetup, (r) => false);
+        }
+      } else {
+        // Login
+        await authService.signInWithEmail(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
+
+        if (mounted) {
+          final profile = await authService.getProfile();
+          final role = profile?['role'] as String? ?? widget.role;
+          await _navigateAfterLogin(role);  // ← add await
+        }
+      }
+    } on AuthException catch (e) {
+      setState(() => _errorMessage = e.message);
+    } catch (e) {
+      setState(() => _errorMessage = e.toString()); // ← show real error
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _handleSSOLogin(String provider) {
-    if (_isSignUp) {
-      widget.onAuthenticate(true, {
-        'fullName': '',
-        'email': '',
-        'password': '',
-        'isSSO': true,
-      });
-    } else {
-      widget.onAuthenticate(false, null);
+  Future<void> _handleGoogleLogin() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final response = await authService.signInWithGoogle();
+      if (response == null) return; // user cancelled
+
+      if (mounted) {
+        final isComplete = await authService.isProfileComplete();
+        if (!isComplete) {
+          // New Google user — collect name
+          Navigator.pushNamed(
+            context,
+            AppRoutes.ssoNameCollection,
+            arguments: {
+              'role': widget.role,
+              'onComplete': (String name) async {
+                await authService.updateProfile(
+                  fullName: name,
+                  role: widget.role,
+                );
+                if (mounted) _navigateAfterLogin(widget.role);
+              },
+            },
+          );
+        } else {
+          final profile = await authService.getProfile();
+          final role = profile?['role'] as String? ?? widget.role;
+          _navigateAfterLogin(role);
+        }
+      }
+    } on AuthException catch (e) {
+      setState(() => _errorMessage = e.message);
+    } catch (e) {
+      setState(() => _errorMessage = 'Google sign in failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
+
+  Future<void> _navigateAfterLogin(String role) async {
+    switch (role) {
+      case 'child':
+        Navigator.pushNamedAndRemoveUntil(
+            context, AppRoutes.childDashboard, (r) => false);
+        break;
+      case 'parent':
+      // Check if child profile already exists
+        final hasChild = await authService.hasChildProfile();
+        if (mounted) {
+          if (hasChild) {
+            Navigator.pushNamedAndRemoveUntil(
+                context, AppRoutes.returningUser, (r) => false);
+          } else {
+            Navigator.pushNamedAndRemoveUntil(
+                context, AppRoutes.childProfileSetup, (r) => false);
+          }
+        }
+        break;
+      case 'teacher':
+        Navigator.pushNamedAndRemoveUntil(
+            context, AppRoutes.teacherDashboard, (r) => false);
+        break;
+      default:
+        Navigator.pushNamedAndRemoveUntil(
+            context, AppRoutes.returningUser, (r) => false);
+    }
+  }
+
+  // ── Build (unchanged from your original) ───────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -99,8 +213,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       ),
     );
   }
-
-  // ─── MOBILE ────────────────────────────────────────────────────────────────
 
   Widget _buildMobile() {
     return SafeArea(
@@ -130,44 +242,43 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     );
   }
 
-  // ─── DESKTOP ───────────────────────────────────────────────────────────────
-
   Widget _buildDesktop() {
     return Row(
       children: [
-        // Left panel
         Expanded(
           child: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFEEF2FF), Color(0xFFE0E7FF), Color(0xFFFCE7F3)],
+                colors: [
+                  Color(0xFFEEF2FF),
+                  Color(0xFFE0E7FF),
+                  Color(0xFFFCE7F3)
+                ],
               ),
             ),
             child: Center(
               child: FadeTransition(
                 opacity: _fadeAnim,
-                child: Column(
+                child: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('📚', style: TextStyle(fontSize: 80)),
-                    const SizedBox(height: 32),
-                    const Text(
-                      'Empower Learning',
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF333333),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const SizedBox(
+                    Text('📚', style: TextStyle(fontSize: 80)),
+                    SizedBox(height: 32),
+                    Text('Empower Learning',
+                        style: TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF333333))),
+                    SizedBox(height: 16),
+                    SizedBox(
                       width: 400,
                       child: Text(
                         'Supporting children with dyslexia through personalized, AI-powered learning experiences',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 18, color: Color(0xFF6B7280)),
+                        style:
+                        TextStyle(fontSize: 18, color: Color(0xFF6B7280)),
                       ),
                     ),
                   ],
@@ -176,7 +287,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             ),
           ),
         ),
-        // Right panel
         Expanded(
           child: Container(
             color: AppColors.background,
@@ -211,52 +321,40 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     );
   }
 
-  // ─── SHARED WIDGETS ────────────────────────────────────────────────────────
-
   Widget _buildLogo({required double size}) {
     return Center(
-      child: Image.asset(
-        'assets/images/logo.png',
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-      ),
+      child: Image.asset('assets/images/logo.png',
+          width: size, height: size, fit: BoxFit.contain),
     );
   }
 
-  Widget _buildHeader({required double titleSize, required double subtitleSize}) {
+  Widget _buildHeader(
+      {required double titleSize, required double subtitleSize}) {
     return Column(
       children: [
-        Text(
-          'Welcome to Dyssist!',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: titleSize,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFF333333),
-          ),
-        ),
+        Text('Welcome to Dyssist!',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: titleSize,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF333333))),
         const SizedBox(height: 8),
-        Text(
-          'Log in or create an account to continue',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: subtitleSize, color: const Color(0xFF6B7280)),
-        ),
+        Text('Log in or create an account to continue',
+            textAlign: TextAlign.center,
+            style:
+            TextStyle(fontSize: subtitleSize, color: const Color(0xFF6B7280))),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2FF),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            _roleLabel,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF6366F1),
-            ),
-          ),
+              color: const Color(0xFFEEF2FF),
+              borderRadius: BorderRadius.circular(999)),
+          child: Text(_roleLabel,
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6366F1))),
         ),
       ],
     );
@@ -265,24 +363,24 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   Widget _buildSSOButtons() {
     return Column(
       children: [
-        // Google
         _SSOButton(
-          onTap: () => _handleSSOLogin('google'),
+          onTap: _isLoading ? () {} : _handleGoogleLogin,
           backgroundColor: Colors.white,
           borderColor: const Color(0xFFE5E7EB),
           textColor: const Color(0xFF333333),
           label: 'Continue with Google',
-          icon: _googleIcon(),
+          icon: const Icon(Icons.g_mobiledata,
+              size: 24, color: Color(0xFF4285F4)),
         ),
         const SizedBox(height: 12),
-        // Apple
+        // Apple SSO — placeholder for now, wire up later if needed
         _SSOButton(
-          onTap: () => _handleSSOLogin('apple'),
+          onTap: () {},
           backgroundColor: Colors.black,
           borderColor: Colors.black,
           textColor: Colors.white,
           label: 'Continue with Apple',
-          icon: _appleIcon(),
+          icon: const Icon(Icons.apple, size: 24, color: Colors.white),
         ),
       ],
     );
@@ -294,7 +392,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('or', style: TextStyle(fontSize: 14, color: Colors.grey[400])),
+          child: Text('or',
+              style: TextStyle(fontSize: 14, color: Colors.grey[400])),
         ),
         const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
       ],
@@ -305,28 +404,23 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Name field (sign up only)
         if (_isSignUp) ...[
           _buildLabel('Full Name'),
           const SizedBox(height: 8),
           _buildTextField(
-            controller: _nameController,
-            hint: 'Enter your full name',
-            icon: Icons.person_outline,
-          ),
+              controller: _nameController,
+              hint: 'Enter your full name',
+              icon: Icons.person_outline),
           const SizedBox(height: 16),
         ],
-        // Email
         _buildLabel('Email'),
         const SizedBox(height: 8),
         _buildTextField(
-          controller: _emailController,
-          hint: 'your.email@example.com',
-          icon: Icons.mail_outline,
-          keyboardType: TextInputType.emailAddress,
-        ),
+            controller: _emailController,
+            hint: 'your.email@example.com',
+            icon: Icons.mail_outline,
+            keyboardType: TextInputType.emailAddress),
         const SizedBox(height: 16),
-        // Password
         _buildLabel('Password'),
         const SizedBox(height: 8),
         _buildTextField(
@@ -336,33 +430,63 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           obscureText: !_showPassword,
           suffixIcon: IconButton(
             icon: Icon(
-              _showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-              color: const Color(0xFF9CA3AF),
-              size: 20,
-            ),
-            onPressed: () => setState(() => _showPassword = !_showPassword),
+                _showPassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: const Color(0xFF9CA3AF),
+                size: 20),
+            onPressed: () =>
+                setState(() => _showPassword = !_showPassword),
           ),
         ),
+        // Error message
+        if (_errorMessage != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEE2E2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline,
+                    color: Color(0xFFDC2626), size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(_errorMessage!,
+                      style: const TextStyle(
+                          color: Color(0xFFDC2626), fontSize: 13)),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
-        // Submit
         _buildSubmitButton(),
         const SizedBox(height: 16),
-        // Toggle
         Center(
           child: GestureDetector(
-            onTap: () => setState(() => _isSignUp = !_isSignUp),
+            onTap: () => setState(() {
+              _isSignUp = !_isSignUp;
+              _errorMessage = null;
+            }),
             child: RichText(
               text: TextSpan(
-                style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                style: const TextStyle(
+                    fontSize: 14, color: Color(0xFF6B7280)),
                 children: [
-                  TextSpan(text: _isSignUp ? 'Already have an account? ' : "Don't have an account? "),
+                  TextSpan(
+                      text: _isSignUp
+                          ? 'Already have an account? '
+                          : "Don't have an account? "),
                   TextSpan(
                     text: _isSignUp ? 'Log In' : 'Sign Up',
                     style: const TextStyle(
-                      color: Color(0xFF6366F1),
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                    ),
+                        color: Color(0xFF6366F1),
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline),
                   ),
                 ],
               ),
@@ -374,14 +498,11 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFF333333),
-      ),
-    );
+    return Text(text,
+        style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF333333)));
   }
 
   Widget _buildTextField({
@@ -392,36 +513,30 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     TextInputType? keyboardType,
     Widget? suffixIcon,
   }) {
-    return StatefulBuilder(
-      builder: (context, setLocal) {
-        bool focused = false;
-        return Focus(
-          onFocusChange: (hasFocus) => setLocal(() => focused = hasFocus),
-          child: TextField(
-            controller: controller,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
-            style: const TextStyle(fontSize: 16, color: Color(0xFF333333)),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
-              prefixIcon: Icon(icon, color: const Color(0xFF9CA3AF), size: 20),
-              suffixIcon: suffixIcon,
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
-              ),
-            ),
-          ),
-        );
-      },
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      style: const TextStyle(fontSize: 16, color: Color(0xFF333333)),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+        prefixIcon:
+        Icon(icon, color: const Color(0xFF9CA3AF), size: 20),
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding:
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide:
+            const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide:
+            const BorderSide(color: Color(0xFF6366F1), width: 2)),
+      ),
     );
   }
 
@@ -436,52 +551,47 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x666366F1),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
+              color: Color(0x666366F1),
+              blurRadius: 16,
+              offset: Offset(0, 4))
         ],
       ),
-      child: ElevatedButton.icon(
-        onPressed: _handleSubmit,
-        icon: const SizedBox.shrink(),
-        label: Row(
+      child: ElevatedButton(
+        onPressed: _isLoading ? null : _handleSubmit,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16)),
+        ),
+        child: _isLoading
+            ? const SizedBox(
+            height: 20,
+            width: 20,
+            child: CircularProgressIndicator(
+                color: Colors.white, strokeWidth: 2))
+            : Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               _isSignUp ? 'Create Account' : 'Log In',
               style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
+            const Icon(Icons.arrow_forward,
+                color: Colors.white, size: 20),
           ],
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
     );
   }
-
-  // ─── SVG Icon placeholders (using Flutter icons as equivalent) ─────────────
-
-  Widget _googleIcon() {
-    return const Icon(Icons.g_mobiledata, size: 24, color: Color(0xFF4285F4));
-  }
-
-  Widget _appleIcon() {
-    return const Icon(Icons.apple, size: 24, color: Colors.white);
-  }
 }
 
-// ─── SSO Button Widget ────────────────────────────────────────────────────────
+// ─── SSO Button ───────────────────────────────────────────────────────────────
 
 class _SSOButton extends StatelessWidget {
   final VoidCallback onTap;
@@ -505,17 +615,17 @@ class _SSOButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding:
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
           color: backgroundColor,
           border: Border.all(color: borderColor, width: 2),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 3,
-              offset: const Offset(0, 1),
-            ),
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 3,
+                offset: const Offset(0, 1))
           ],
         ),
         child: Row(
@@ -523,14 +633,11 @@ class _SSOButton extends StatelessWidget {
           children: [
             icon,
             const SizedBox(width: 12),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: textColor,
-              ),
-            ),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: textColor)),
           ],
         ),
       ),

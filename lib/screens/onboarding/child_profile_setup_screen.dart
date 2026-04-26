@@ -1,351 +1,453 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
-class ChildProfile {
-  final String firstName;
-  final String age;
-  final String avatar;
-
-  const ChildProfile({
-    required this.firstName,
-    required this.age,
-    required this.avatar,
-  });
-}
+import '../../services/auth_service.dart';
+import '../../services/supabase_client.dart';
 
 class ChildProfileSetupScreen extends StatefulWidget {
-  final void Function(ChildProfile profile) onComplete;
+  final VoidCallback onComplete;
 
   const ChildProfileSetupScreen({super.key, required this.onComplete});
 
   @override
-  State<ChildProfileSetupScreen> createState() => _ChildProfileSetupScreenState();
+  State<ChildProfileSetupScreen> createState() =>
+      _ChildProfileSetupScreenState();
 }
 
-class _ChildProfileSetupScreenState extends State<ChildProfileSetupScreen>
-    with SingleTickerProviderStateMixin {
-  String _firstName = '';
-  String _age = '';
-  String _selectedAvatar = '';
+class _ChildProfileSetupScreenState extends State<ChildProfileSetupScreen> {
+  final _nameController = TextEditingController();
+  String? _selectedAge;
+  String? _selectedAvatar;
+  bool _isLoading = false;
 
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-
-  static const List<Map<String, dynamic>> _avatars = [
-    {'id': 'dino',   'emoji': '🦕', 'name': 'Dino',   'color': Color(0xFFD6F8E8)},
-    {'id': 'robot',  'emoji': '🤖', 'name': 'Robot',  'color': Color(0xFFD6E9F8)},
-    {'id': 'cat',    'emoji': '🐱', 'name': 'Kitty',  'color': Color(0xFFF8E6D6)},
-    {'id': 'rocket', 'emoji': '🚀', 'name': 'Rocket', 'color': Color(0xFFE8D6F8)},
+  // Exact background colors from your Figma design, but using Emojis
+  final List<_AvatarItem> _avatars = const [
+    _AvatarItem(
+        id: 'dino',
+        emoji: '🦕',
+        name: 'Dino',
+        color: Color(0xFFDDF4EB)),
+    _AvatarItem(
+        id: 'robot',
+        emoji: '🤖',
+        name: 'Robot',
+        color: Color(0xFFDFEDF8)),
+    _AvatarItem(
+        id: 'kitty',
+        emoji: '🐱',
+        name: 'Kitty',
+        color: Color(0xFFF9EAE1)),
+    _AvatarItem(
+        id: 'rocket',
+        emoji: '🚀',
+        name: 'Rocket',
+        color: Color(0xFFEBE1F8)),
   ];
 
-  static const List<int> _ageOptions = [4,5,6,7,8,9,10,11,12,13,14,15];
+  final List<String> _ageOptions = [
+    '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'
+  ];
+
+  bool get _isValid =>
+      _nameController.text.trim().isNotEmpty &&
+          _selectedAge != null &&
+          _selectedAvatar != null;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
-    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
-    _animController.forward();
+    _nameController.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    _animController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
-  bool get _isValid => _firstName.isNotEmpty && _age.isNotEmpty && _selectedAvatar.isNotEmpty;
+  Future<void> _handleSave() async {
+    if (!_isValid) return;
+    setState(() => _isLoading = true);
 
-  void _handleSave() {
-    if (_isValid) {
-      widget.onComplete(ChildProfile(firstName: _firstName, age: _age, avatar: _selectedAvatar));
+    try {
+      final user = authService.currentUser;
+      if (user == null) return;
+
+      await supabase.from('children').insert({
+        'parent_id': user.id,
+        'name': _nameController.text.trim(),
+        'age': int.parse(_selectedAge!),
+        'avatar': _selectedAvatar,
+      });
+
+      if (mounted) widget.onComplete();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error saving profile: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
-      body: FadeTransition(
-        opacity: _fadeAnim,
-        child: Stack(
-          children: [
-            // ── Scrollable content
-            SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 32, 24, 120),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, 4)),
-                        ],
-                      ),
-                      padding: const EdgeInsets.all(40),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildHeader(),
-                          const SizedBox(height: 36),
-                          _buildFirstNameField(),
-                          const SizedBox(height: 28),
-                          _buildAgeDropdown(),
-                          const SizedBox(height: 36),
-                          _buildAvatarGrid(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // ── Fixed bottom button
-            Positioned(
-              left: 0, right: 0, bottom: 0,
+      backgroundColor: const Color(0xFFF6F8FB), // Lighter background from Figma
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
               child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xFFF8F9FC), Color(0xFFF8F9FC), Colors.transparent],
-                    stops: [0.0, 0.85, 1.0],
-                  ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: _buildSaveButton(),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header Area
+                    _buildHeader(),
+                    const SizedBox(height: 40),
+
+                    // Input Form
+                    _buildLabel("Child's First Name"),
+                    const SizedBox(height: 12),
+                    _buildCustomTextField(),
+
+                    const SizedBox(height: 24),
+
+                    _buildLabel('Age'),
+                    const SizedBox(height: 12),
+                    _buildCustomDropdown(),
+
+                    const SizedBox(height: 32),
+
+                    // Avatar Selection
+                    _buildLabel('Choose an Avatar', center: true),
+                    const SizedBox(height: 20),
+                    _buildAvatarGrid(),
+
+                    const SizedBox(height: 40),
+
+                    // Save Button
+                    _buildSaveButton(),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  // ─── HEADER ───────────────────────────────────────────────────────────────
+  // ─── UI COMPONENTS ────────────────────────────────────────────────────────
 
   Widget _buildHeader() {
     return Column(
       children: [
         Container(
-          width: 80, height: 80,
-          decoration: const BoxDecoration(color: Color(0xFFD6F8E8), shape: BoxShape.circle),
-          child: const Center(child: Text('👶', style: TextStyle(fontSize: 40))),
+          width: 72,
+          height: 72,
+          decoration: const BoxDecoration(
+            color: Color(0xFFDDF4EB),
+            shape: BoxShape.circle,
+          ),
+          child: const Center(
+            child: Text('👶', style: TextStyle(fontSize: 36)),
+          ),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          "Let's set up your child's\nprofile!",
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF433E3B),
+            height: 1.3,
+          ),
         ),
         const SizedBox(height: 16),
         const Text(
-          "Let's set up your\nchild's profile!",
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 28, fontWeight: FontWeight.w800,
-            color: Color(0xFF333333), height: 1.25,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
           'This helps us personalize their learning experience',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
-        ),
-      ],
-    );
-  }
-
-  // ─── FIRST NAME ───────────────────────────────────────────────────────────
-
-  Widget _buildFirstNameField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _label("Child's First Name"),
-        const SizedBox(height: 10),
-        TextField(
-          onChanged: (v) => setState(() => _firstName = v),
-          style: const TextStyle(fontSize: 16, color: Color(0xFF333333)),
-          decoration: InputDecoration(
-            hintText: 'Enter first name',
-            hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
-            ),
-            filled: true,
-            fillColor: Colors.white,
+          style: TextStyle(
+            fontSize: 14,
+            color: Color(0xFF7C828D),
           ),
         ),
       ],
     );
   }
 
-  // ─── AGE DROPDOWN ─────────────────────────────────────────────────────────
+  Widget _buildLabel(String text, {bool center = false}) {
+    return Text(
+      text,
+      textAlign: center ? TextAlign.center : TextAlign.start,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: Color(0xFF433E3B),
+      ),
+    );
+  }
 
-  Widget _buildAgeDropdown() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _label('Age'),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          value: _age.isEmpty ? null : _age,
-          hint: const Text('Select age', style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 16)),
-          onChanged: (v) => setState(() => _age = v ?? ''),
-          style: const TextStyle(fontSize: 16, color: Color(0xFF333333)),
-          decoration: InputDecoration(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
-            ),
-            filled: true,
-            fillColor: Colors.white,
-          ),
+  Widget _buildCustomTextField() {
+    return TextField(
+      controller: _nameController,
+      style: const TextStyle(fontSize: 16),
+      decoration: InputDecoration(
+        hintText: 'Enter first name',
+        hintStyle: const TextStyle(
+          color: Color(0xFFA5A9B4),
+          fontWeight: FontWeight.w500,
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        filled: true,
+        fillColor: Colors.white,
+        enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          items: _ageOptions.map((age) => DropdownMenuItem(
-            value: age.toString(),
-            child: Text('$age years old'),
-          )).toList(),
+          borderSide: const BorderSide(color: Color(0xFFE8ECEF), width: 1.5),
         ),
-      ],
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+        ),
+      ),
     );
   }
 
-  // ─── AVATAR GRID ──────────────────────────────────────────────────────────
+  Widget _buildCustomDropdown() {
+    return DropdownButtonFormField<String>(
+      value: _selectedAge,
+      hint: const Text(
+        'Select age',
+        style: TextStyle(
+          color: Color(0xFFA5A9B4),
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF433E3B)),
+      decoration: InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        filled: true,
+        fillColor: Colors.white,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFE8ECEF), width: 1.5),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+        ),
+      ),
+      items: _ageOptions.map((age) {
+        return DropdownMenuItem(
+          value: age,
+          child: Text(
+            age,
+            style: const TextStyle(fontSize: 16),
+          ),
+        );
+      }).toList(),
+      onChanged: (val) => setState(() => _selectedAge = val),
+    );
+  }
 
   Widget _buildAvatarGrid() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        _label('Choose an Avatar', centered: true),
-        const SizedBox(height: 20),
-        GridView.count(
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          children: _avatars.map((av) => _buildAvatarCard(av)).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAvatarCard(Map<String, dynamic> av) {
-    final isSelected = _selectedAvatar == av['id'];
-    return GestureDetector(
-      onTap: () => setState(() => _selectedAvatar = av['id'] as String),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            decoration: BoxDecoration(
-              color: av['color'] as Color,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
-                width: 3,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: isSelected
-                      ? const Color(0xFF6366F1).withOpacity(0.35)
-                      : Colors.black.withOpacity(0.08),
-                  blurRadius: isSelected ? 16 : 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(av['emoji'] as String, style: const TextStyle(fontSize: 36)),
-                const SizedBox(height: 6),
-                Text(
-                  av['name'] as String,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF333333),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (isSelected)
-            Positioned(
-              top: -8, right: -8,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.0, end: 1.0),
-                duration: const Duration(milliseconds: 200),
-                builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                child: Container(
-                  width: 28, height: 28,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF6366F1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.check, size: 16, color: Colors.white),
-                ),
-              ),
-            ),
-        ],
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 16,
+        mainAxisSpacing: 16,
+        childAspectRatio: 1.0,
       ),
+      itemCount: _avatars.length,
+      itemBuilder: (context, index) {
+        final avatar = _avatars[index];
+        final isSelected = _selectedAvatar == avatar.id;
+
+        return _AnimatedAvatarCard(
+          avatar: avatar,
+          isSelected: isSelected,
+          onTap: () => setState(() => _selectedAvatar = avatar.id),
+        );
+      },
     );
   }
-
-  // ─── SAVE BUTTON ──────────────────────────────────────────────────────────
 
   Widget _buildSaveButton() {
-    return GestureDetector(
-      onTap: _isValid ? _handleSave : null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        height: 60,
-        decoration: BoxDecoration(
-          gradient: _isValid
-              ? const LinearGradient(
-            colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          )
-              : null,
-          color: _isValid ? null : const Color(0xFFD1D5DB),
+    return ElevatedButton(
+      onPressed: (_isValid && !_isLoading) ? _handleSave : null,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF6366F1),
+        disabledBackgroundColor: const Color(0xFFD1D5DB),
+        minimumSize: const Size(double.infinity, 64),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          boxShadow: _isValid
-              ? [const BoxShadow(color: Color(0x666366F1), blurRadius: 24, offset: Offset(0, 6))]
-              : null,
         ),
-        child: const Center(
-          child: Text(
-            'Save Profile',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+        elevation: 0,
+      ),
+      child: _isLoading
+          ? const SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+      )
+          : const Text(
+        'Save Profile',
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
+// ─── NEW: ANIMATED AVATAR WIDGET (USING EMOJIS) ───────────────────────────
+
+class _AnimatedAvatarCard extends StatefulWidget {
+  final _AvatarItem avatar;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _AnimatedAvatarCard({
+    required this.avatar,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  State<_AnimatedAvatarCard> createState() => _AnimatedAvatarCardState();
+}
+
+class _AnimatedAvatarCardState extends State<_AnimatedAvatarCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 100),
+    );
+    // Replicates the "bounce" click effect from your React code
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => _controller.forward(),
+      onTapUp: (_) {
+        _controller.reverse();
+        widget.onTap();
+      },
+      onTapCancel: () => _controller.reverse(),
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            color: widget.avatar.color,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: widget.isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+              width: 3,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: widget.isSelected
+                    ? const Color(0xFF6366F1).withOpacity(0.35)
+                    : Colors.black.withOpacity(0.08),
+                blurRadius: widget.isSelected ? 24 : 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.avatar.emoji,
+                      style: const TextStyle(fontSize: 52), // Big size to match design
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      widget.avatar.name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF333333),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.isSelected)
+                Positioned(
+                  top: -8,
+                  right: -8,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF6366F1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.check, size: 20, color: Colors.white),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
-  // ─── UTIL ─────────────────────────────────────────────────────────────────
+// ─── DATA CLASS ─────────────────────────────────────────────────────────
 
-  Widget _label(String text, {bool centered = false}) => Text(
-    text,
-    textAlign: centered ? TextAlign.center : TextAlign.start,
-    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
-  );
+class _AvatarItem {
+  final String id;
+  final String emoji;
+  final String name;
+  final Color color;
+
+  const _AvatarItem({
+    required this.id,
+    required this.emoji,
+    required this.name,
+    required this.color,
+  });
 }

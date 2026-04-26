@@ -25,6 +25,7 @@ import 'screens/child/child_activities_screen.dart';
 import 'screens/child/learning_module_screen.dart';
 import 'screens/child/full_learning_map_screen.dart';
 import 'screens/child/activity_player_screen.dart';
+import 'screens/onboarding/child_profile_setup_screen.dart';
 
 
 // ── Assessment screens ─────────────────────────────────────
@@ -57,6 +58,8 @@ import 'screens/assistive/writing_helper_screen.dart';
 // ============================================================
 //  AppRoutes — named route constants
 // ============================================================
+
+import 'services/assessment_models.dart'; // ← replace assessment_service import
 class AppRoutes {
   AppRoutes._();
 
@@ -167,8 +170,8 @@ class AppRouter {
         return _route(
           AuthScreen(
             role: args['role'] as String? ?? 'parent',
-            onAuthenticate: args['onAuthenticate']
-            as void Function(bool, Map<String, dynamic>?),
+            onAuthenticate: args['onAuthenticate'] as void Function(bool, Map<String, dynamic>?)?
+                ?? (_, __) {},
           ),
           settings,
         );
@@ -203,7 +206,8 @@ class AppRouter {
         return _route(
           ParentOnboardingScreen(
             registrationData: args['registrationData'] as Map<String, dynamic>?,
-            onComplete: args['onComplete'] as void Function(ParentProfile),
+            onComplete: args['onComplete'] as void Function(ParentProfile)?
+                ?? (_) {},
           ),
           settings,
         );
@@ -211,7 +215,16 @@ class AppRouter {
     // ── Onboarding placeholders ──────────────────────────────
 
       case AppRoutes.childProfileSetup:
-        return _placeholder('Child Profile Setup', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ChildProfileSetupScreen(
+            onComplete: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.returningUser, // ← was parentDashboard
+                  (r) => false,
+            ),
+          ),
+        );
 
       case AppRoutes.teacherOnboarding:
         return _placeholder('Teacher Onboarding', settings);
@@ -224,7 +237,7 @@ class AppRouter {
           builder: (context) => ChildDashboardScreen(
             onLogout: () => Navigator.pushNamedAndRemoveUntil(
               context,
-              AppRoutes.ftue,
+              AppRoutes.returningUser,
                   (route) => false,
             ),
             onSwitchToParentDashboard: () => Navigator.pushNamed(
@@ -424,6 +437,11 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => AssessmentCompleteScreen(
+            score: args['score'] as ScoreResult?,
+            results: args['results'] as List<AssessmentResult>?,
+            questions: args['questions'] as List<AssessmentQuestion>?,
+            childName: args['childName'] as String? ?? 'Child',
+            childAge: args['childAge'] as int?,
             onReturnHome: () => Navigator.pushNamedAndRemoveUntil(
               context,
               AppRoutes.childDashboard,

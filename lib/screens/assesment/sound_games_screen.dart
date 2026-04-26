@@ -1,24 +1,10 @@
-// lib/screens/assessment/sound_games_screen.dart
-
+import 'dart:async';
 import 'package:flutter/material.dart';
-
-// ─── Data Model ───────────────────────────────────────────────────────────────
-
-class _AnswerOption {
-  final int id;
-  final String text;
-  final String image;
-  final bool correct;
-
-  const _AnswerOption({
-    required this.id,
-    required this.text,
-    required this.image,
-    required this.correct,
-  });
-}
-
-// ─── SoundGamesScreen ─────────────────────────────────────────────────────────
+import 'package:audioplayers/audioplayers.dart';
+import '../../services/phonological_assessment_service.dart';
+import '../../services/assessment_models.dart';
+import '../../app_router.dart';
+import '../../services/auth_service.dart'; // if needed
 
 class SoundGamesScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -36,41 +22,51 @@ class SoundGamesScreen extends StatefulWidget {
 
 class _SoundGamesScreenState extends State<SoundGamesScreen>
     with TickerProviderStateMixin {
-  // ── State ──────────────────────────────────────────────────────────────────
+
+  // ── Backend state ──────────────────────────────────────────
+  List<AssessmentQuestion> _questions = [];
+  final List<AssessmentResult> _results = [];
+  String? _sessionId;
+  bool _isLoadingData = true;
+  String? _loadError;
+  String? _childName;   // ← keep
+  int? _childAge;
+
+
+  // ── Question state ─────────────────────────────────────────
+  int _currentIndex = 0;
+  int? _selectedAnswer;   // index into options list
+  DateTime? _questionStartTime;
+
+  // ── Audio ──────────────────────────────────────────────────
+  final AudioPlayer _audioPlayer = AudioPlayer();
   bool _playing = false;
-  int? _selectedAnswer;
 
-  static const String _prompt = "Which word rhymes with 'cat'?";
-  static const List<_AnswerOption> _options = [
-    _AnswerOption(id: 1, text: 'Hat', image: '🎩', correct: true),
-    _AnswerOption(id: 2, text: 'Dog', image: '🐕', correct: false),
-    _AnswerOption(id: 3, text: 'Sun', image: '☀️', correct: false),
-    _AnswerOption(id: 4, text: 'Car', image: '🚗', correct: false),
-  ];
-
-  // ── Animation controllers ──────────────────────────────────────────────────
-
-  // Character entrance
+  // ── Animations ─────────────────────────────────────────────
   late AnimationController _charCtrl;
   late Animation<double> _charOpacity;
   late Animation<Offset> _charSlide;
 
-  // Audio button entrance + playing pulse
   late AnimationController _btnEntryCtrl;
   late Animation<double> _btnScale;
 
   late AnimationController _btnPulseCtrl;
   late Animation<double> _btnPulse;
 
-  // Progress bar
   late AnimationController _progressCtrl;
   late Animation<double> _progressAnim;
+
+  // ── Card entrance controller ───────────────────────────────
+  late AnimationController _cardCtrl;
 
   @override
   void initState() {
     super.initState();
+    _initAnimations();
+    _loadSession();
+  }
 
-    // Character
+  void _initAnimations() {
     _charCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 400));
     _charOpacity = Tween<double>(begin: 0, end: 1)
@@ -80,25 +76,25 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
             .animate(CurvedAnimation(parent: _charCtrl, curve: Curves.easeOut));
     _charCtrl.forward();
 
-    // Button entrance (spring scale from 0)
     _btnEntryCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
     _btnScale = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _btnEntryCtrl, curve: Curves.elasticOut));
     _btnEntryCtrl.forward();
 
-    // Button playing pulse
     _btnPulseCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500))
       ..repeat(reverse: true);
     _btnPulse = Tween<double>(begin: 1.0, end: 1.2).animate(
         CurvedAnimation(parent: _btnPulseCtrl, curve: Curves.easeInOut));
 
-    // Progress bar starts at 33 %
     _progressCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 600));
-    _progressAnim = Tween<double>(begin: 0.33, end: 0.33)
+    _progressAnim = Tween<double>(begin: 0, end: 0)
         .animate(CurvedAnimation(parent: _progressCtrl, curve: Curves.easeOut));
+
+    _cardCtrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 300));
   }
 
   @override
@@ -107,34 +103,146 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
     _btnEntryCtrl.dispose();
     _btnPulseCtrl.dispose();
     _progressCtrl.dispose();
+    _cardCtrl.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
-  // ── Handlers ───────────────────────────────────────────────────────────────
+  // ── Data loading ───────────────────────────────────────────
 
-  void _handlePlayAudio() {
-    if (_playing) return;
-    setState(() => _playing = true);
-    Future.delayed(const Duration(milliseconds: 1000),
-            () { if (mounted) setState(() => _playing = false); });
-  }
+  Future<void> _loadSession() async {
+    try {
+      final questions = await phonologicalAssessmentService.fetchSessionQuestions();
+      final sessionId = await phonologicalAssessmentService.startSession();
+      final child = await phonologicalAssessmentService.getCurrentChild();
 
-  void _handleSelectAnswer(int id, bool correct) {
-    if (_selectedAnswer != null) return;
-    setState(() => _selectedAnswer = id);
-
-    // Animate progress to 100 %
-    _progressAnim = Tween<double>(begin: 0.33, end: 1.0)
-        .animate(CurvedAnimation(parent: _progressCtrl, curve: Curves.easeOut));
-    _progressCtrl.forward(from: 0);
-
-    if (correct) {
-      Future.delayed(const Duration(milliseconds: 1500),
-              () { if (mounted) widget.onComplete(); });
+      if (mounted) {
+        setState(() {
+          _questions = questions;
+          _sessionId = sessionId;
+          _childName = child?['name'] as String?;
+          _childAge = child?['age'] as int?;
+          _isLoadingData = false;
+        });
+        _updateProgress();
+        _questionStartTime = DateTime.now();
+        _cardCtrl.forward(from: 0);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadError = e.toString();
+          _isLoadingData = false;
+        });
+      }
     }
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
+  // ── Audio ──────────────────────────────────────────────────
+
+  Future<void> _handlePlayAudio() async {
+    if (_playing || _questions.isEmpty) return;
+    final url = phonologicalAssessmentService.getAudioUrl(
+        _questions[_currentIndex].audioFilename);
+    if (url == null) return;
+
+    setState(() => _playing = true);
+    try {
+      await _audioPlayer.play(UrlSource(url));
+      _audioPlayer.onPlayerComplete.first.then((_) {
+        if (mounted) setState(() => _playing = false);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _playing = false);
+    }
+  }
+
+  // ── Answer selection ───────────────────────────────────────
+
+  Future<void> _handleSelectAnswer(int optionIndex) async {
+    if (_selectedAnswer != null || _sessionId == null) return;
+
+    final question = _questions[_currentIndex];
+    final selectedText = question.options[optionIndex];
+    final isCorrect = selectedText.toLowerCase() ==
+        question.correctAnswer.toLowerCase();
+    final responseMs = _questionStartTime != null
+        ? DateTime.now().difference(_questionStartTime!).inMilliseconds
+        : 3000;
+
+    setState(() => _selectedAnswer = optionIndex);
+
+    // Save result to Supabase
+    final result = AssessmentResult(
+      questionId: question.id,
+      taskCategory: question.taskCategory,
+      isCorrect: isCorrect,
+      responseTimeMs: responseMs,
+      childAnswer: selectedText,
+    );
+    _results.add(result);
+
+    await phonologicalAssessmentService.saveResult(
+      sessionId: _sessionId!,
+      result: result,
+    );
+
+    // Wait then advance
+    await Future.delayed(const Duration(milliseconds: 1200));
+    if (mounted) _advanceQuestion();
+  }
+
+  Future<void> _advanceQuestion() async {
+    if (_currentIndex < _questions.length - 1) {
+      setState(() {
+        _currentIndex++;
+        _selectedAnswer = null;
+        _questionStartTime = DateTime.now();
+      });
+      _updateProgress();
+      await _audioPlayer.stop();
+      setState(() => _playing = false);
+      _cardCtrl.forward(from: 0);
+    } else {
+      // All questions done — score and complete
+      await _finishSession();
+    }
+  }
+
+  // In sound_games_screen.dart, update _finishSession:
+  Future<void> _finishSession() async {
+    if (_sessionId == null) return;
+    final score = await phonologicalAssessmentService.completeSession(
+      sessionId: _sessionId!,
+      results: _results,
+    );
+    if (mounted) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.assessmentComplete,
+            (r) => false,
+        arguments: {
+          'score': score,
+          'results': _results,
+          'questions': _questions,
+          'childName': _childName ?? 'Child',
+          'childAge': _childAge,
+        },
+      );
+    }
+  }
+
+  void _updateProgress() {
+    if (_questions.isEmpty) return;
+    final progress = (_currentIndex + 1) / _questions.length;
+    _progressAnim = Tween<double>(
+      begin: _progressAnim.value,
+      end: progress,
+    ).animate(CurvedAnimation(parent: _progressCtrl, curve: Curves.easeOut));
+    _progressCtrl.forward(from: 0);
+  }
+
+  // ── Build ──────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -142,79 +250,318 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
       backgroundColor: const Color(0xFFF8F9FC),
       body: Column(
         children: [
-          // Sticky header
           _StickyHeader(
             onBack: widget.onBack,
             progressAnim: _progressAnim,
             progressCtrl: _progressCtrl,
+            currentIndex: _currentIndex,
+            total: _questions.length,
           ),
-
-          // Content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-              child: Column(
-                children: [
-                  // Parrot character
-                  FadeTransition(
-                    opacity: _charOpacity,
-                    child: SlideTransition(
-                      position: _charSlide,
-                      child: const _CharacterBlock(),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Audio button
-                  ScaleTransition(
-                    scale: _btnScale,
-                    child: _AudioButton(
-                      playing: _playing,
-                      pulseAnim: _btnPulse,
-                      onTap: _handlePlayAudio,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Question prompt
-                  const Text(
-                    _prompt,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Answer grid
-                  _AnswerGrid(
-                    options: _options,
-                    selectedAnswer: _selectedAnswer,
-                    onSelect: _handleSelectAnswer,
-                  ),
-                ],
-              ),
-            ),
-          ),
+          Expanded(child: _buildBody()),
         ],
       ),
     );
   }
+
+  Widget _buildBody() {
+    if (_isLoadingData) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(color: Color(0xFF6366F1)),
+            SizedBox(height: 16),
+            Text('Loading questions...',
+                style: TextStyle(color: Color(0xFF6B7280))),
+          ],
+        ),
+      );
+    }
+
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('😕', style: TextStyle(fontSize: 48)),
+              const SizedBox(height: 16),
+              const Text('Could not load questions.',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF333333))),
+              const SizedBox(height: 8),
+              Text(_loadError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 12, color: Color(0xFF6B7280))),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() { _isLoadingData = true; _loadError = null; });
+                  _loadSession();
+                },
+                child: const Text('Try Again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_questions.isEmpty) return const SizedBox();
+
+    final question = _questions[_currentIndex];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+      child: Column(
+        children: [
+          // Replace the Column children inside SingleChildScrollView in _buildBody:
+
+// Category badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: _categoryColor(question.taskCategory).withOpacity(0.15),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              _categoryLabel(question.taskCategory),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _categoryColor(question.taskCategory),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+// Question card
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                // Audio button
+                ScaleTransition(
+                  scale: _btnScale,
+                  child: _AudioButton(
+                    playing: _playing,
+                    pulseAnim: _btnPulse,
+                    onTap: _handlePlayAudio,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _playing ? 'Playing...' : 'Tap to listen',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: _playing
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF9CA3AF),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Divider(color: Color(0xFFE5E7EB)),
+                const SizedBox(height: 20),
+                // Question text
+                Text(
+                  question.instructionText,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF333333),
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+// Question counter
+          Text(
+            'Question ${_currentIndex + 1} of ${_questions.length}',
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF9CA3AF),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Answer options
+          _buildAnswerGrid(question),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnswerGrid(AssessmentQuestion question) {
+    // Determine layout: 2 options = full-width rows, 4 options = 2x2 grid
+    final isTwoOptions = question.options.length == 2;
+
+    if (isTwoOptions) {
+      return Column(
+        children: question.options.asMap().entries.map((e) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _buildAnswerCard(
+              optionIndex: e.key,
+              text: e.value,
+              question: question,
+              fullWidth: true,
+            ),
+          );
+        }).toList(),
+      );
+    }
+
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.2,
+      children: question.options.asMap().entries.map((e) {
+        return _buildAnswerCard(
+          optionIndex: e.key,
+          text: e.value,
+          question: question,
+          fullWidth: false,
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildAnswerCard({
+    required int optionIndex,
+    required String text,
+    required AssessmentQuestion question,
+    required bool fullWidth,
+  }) {
+    final isSelected = _selectedAnswer == optionIndex;
+    final isCorrect = text.toLowerCase() == question.correctAnswer.toLowerCase();
+    final hasAnswered = _selectedAnswer != null;
+
+    Color bgColor = Colors.white;
+    Color borderColor = const Color(0xFFE5E7EB);
+    Color textColor = const Color(0xFF333333);
+
+    if (isSelected) {
+      bgColor = isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+      borderColor = Colors.transparent;
+      textColor = Colors.white;
+    } else if (hasAnswered && isCorrect) {
+      // Show correct answer in green even if not selected
+      bgColor = const Color(0xFF10B981).withOpacity(0.15);
+      borderColor = const Color(0xFF10B981);
+    }
+
+    return GestureDetector(
+      onTap: hasAnswered ? null : () => _handleSelectAnswer(optionIndex),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        width: fullWidth ? double.infinity : null,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor, width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: isSelected
+                  ? (isCorrect
+                  ? const Color(0x6610B981)
+                  : const Color(0x66EF4444))
+                  : const Color(0x14000000),
+              blurRadius: isSelected ? 20 : 6,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: fullWidth
+              ? MainAxisAlignment.spaceBetween
+              : MainAxisAlignment.center,
+          children: [
+            Text(
+              text.toUpperCase() == text ? text : _capitalize(text),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+            if (isSelected)
+              Icon(
+                isCorrect ? Icons.check_circle : Icons.cancel,
+                color: Colors.white,
+                size: 20,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _capitalize(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  String _categoryLabel(String cat) {
+    const labels = {
+      'rhyme_detection': '🎵 Rhyme Detection',
+      'initial_sound': '🔤 Initial Sound',
+      'blending': '🔗 Phoneme Blending',
+      'segmentation': '✂️ Segmentation',
+      'deletion': '🗑️ Phoneme Deletion',
+    };
+    return labels[cat] ?? cat;
+  }
+
+  Color _categoryColor(String cat) {
+    const colors = {
+      'rhyme_detection': Color(0xFF6366F1),
+      'initial_sound': Color(0xFF10B981),
+      'blending': Color(0xFFF59E0B),
+      'segmentation': Color(0xFFEF4444),
+      'deletion': Color(0xFF8B5CF6),
+    };
+    return colors[cat] ?? const Color(0xFF6366F1);
+  }
 }
 
-// ─── _StickyHeader ────────────────────────────────────────────────────────────
+// ─── Reused widgets from original (unchanged) ─────────────────────────────────
 
 class _StickyHeader extends StatelessWidget {
   final VoidCallback onBack;
   final Animation<double> progressAnim;
   final AnimationController progressCtrl;
+  final int currentIndex;
+  final int total;
 
   const _StickyHeader({
     required this.onBack,
     required this.progressAnim,
     required this.progressCtrl,
+    required this.currentIndex,
+    required this.total,
   });
 
   @override
@@ -226,8 +573,7 @@ class _StickyHeader extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   GestureDetector(
@@ -271,8 +617,6 @@ class _StickyHeader extends StatelessWidget {
   }
 }
 
-// ─── _CharacterBlock ─────────────────────────────────────────────────────────
-
 class _CharacterBlock extends StatelessWidget {
   const _CharacterBlock();
 
@@ -283,8 +627,7 @@ class _CharacterBlock extends StatelessWidget {
         const Text('🦜', style: TextStyle(fontSize: 72)),
         const SizedBox(height: 12),
         Container(
-          padding:
-          const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
@@ -305,8 +648,6 @@ class _CharacterBlock extends StatelessWidget {
     );
   }
 }
-
-// ─── _AudioButton ─────────────────────────────────────────────────────────────
 
 class _AudioButton extends StatefulWidget {
   final bool playing;
@@ -372,178 +713,6 @@ class _AudioButtonState extends State<_AudioButton> {
           )
               : const Icon(Icons.volume_up_rounded,
               size: 52, color: Colors.white),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── _AnswerGrid ──────────────────────────────────────────────────────────────
-
-class _AnswerGrid extends StatelessWidget {
-  final List<_AnswerOption> options;
-  final int? selectedAnswer;
-  final void Function(int id, bool correct) onSelect;
-
-  const _AnswerGrid({
-    required this.options,
-    required this.selectedAnswer,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.0,
-      children: options.asMap().entries.map((entry) {
-        return _AnswerCard(
-          option: entry.value,
-          index: entry.key,
-          selectedAnswer: selectedAnswer,
-          onSelect: onSelect,
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _AnswerCard extends StatefulWidget {
-  final _AnswerOption option;
-  final int index;
-  final int? selectedAnswer;
-  final void Function(int id, bool correct) onSelect;
-
-  const _AnswerCard({
-    required this.option,
-    required this.index,
-    required this.selectedAnswer,
-    required this.onSelect,
-  });
-
-  @override
-  State<_AnswerCard> createState() => _AnswerCardState();
-}
-
-class _AnswerCardState extends State<_AnswerCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<Offset> _slide;
-  bool _pressed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 350));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _slide = Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    Future.delayed(Duration(milliseconds: widget.index * 100),
-            () { if (mounted) _ctrl.forward(); });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  Color get _bgColor {
-    if (widget.selectedAnswer == widget.option.id) {
-      return widget.option.correct
-          ? const Color(0xFF10B981)
-          : const Color(0xFFEF4444);
-    }
-    return Colors.white;
-  }
-
-  Color get _textColor {
-    return widget.selectedAnswer == widget.option.id
-        ? Colors.white
-        : const Color(0xFF333333);
-  }
-
-  List<BoxShadow> get _shadow {
-    if (widget.selectedAnswer == widget.option.id) {
-      return [
-        BoxShadow(
-          color: widget.option.correct
-              ? const Color(0x6610B981)
-              : const Color(0x66EF4444),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
-        ),
-      ];
-    }
-    return const [
-      BoxShadow(
-        color: Color(0x14000000),
-        blurRadius: 8,
-        offset: Offset(0, 2),
-      ),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isSelected = widget.selectedAnswer != null;
-
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: GestureDetector(
-          onTapDown: isSelected
-              ? null
-              : (_) => setState(() => _pressed = true),
-          onTapUp: isSelected
-              ? null
-              : (_) {
-            setState(() => _pressed = false);
-            widget.onSelect(widget.option.id, widget.option.correct);
-          },
-          onTapCancel: isSelected
-              ? null
-              : () => setState(() => _pressed = false),
-          child: AnimatedScale(
-            scale: _pressed ? 0.95 : 1.0,
-            duration: const Duration(milliseconds: 100),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _bgColor,
-                borderRadius: BorderRadius.circular(20),
-                border: widget.selectedAnswer == widget.option.id
-                    ? null
-                    : Border.all(color: const Color(0xFFE5E7EB), width: 2),
-                boxShadow: _shadow,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(widget.option.image,
-                      style: const TextStyle(fontSize: 40)),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.option.text,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: _textColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

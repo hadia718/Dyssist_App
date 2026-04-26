@@ -251,46 +251,51 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         IconButton(
           icon: const Icon(Icons.menu, size: 26, color: Color(0xFF333333)),
           onPressed: _goSideNav,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
         ),
         const SizedBox(width: 6),
         CircleAvatar(
-          radius: 20,
+          radius: 18,
           backgroundColor: const Color(0xFF4A90E2),
           child: const Text('P',
               style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 16)),
+                  fontSize: 14)),
         ),
-        const SizedBox(width: 10),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Parent Dashboard',
-                style: TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
-            Text('Dyssist',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF333333))),
-          ],
+        const SizedBox(width: 8),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Parent Dashboard',
+                  style: TextStyle(fontSize: 10, color: Color(0xFF6B7280))),
+              Text('Dyssist',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF333333))),
+            ],
+          ),
         ),
-        const Spacer(),
         // Bell
         Stack(
           children: [
             IconButton(
               icon: const Icon(Icons.notifications_outlined,
-                  color: Color(0xFF333333), size: 24),
+                  color: Color(0xFF333333), size: 22),
               onPressed: _goNotifications,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             ),
             if (_unreadNotifications > 0)
               Positioned(
-                right: 10,
-                top: 10,
+                right: 2,
+                top: 2,
                 child: Container(
-                  width: 8,
-                  height: 8,
+                  width: 7,
+                  height: 7,
                   decoration: const BoxDecoration(
                       color: Color(0xFFEF4444), shape: BoxShape.circle),
                 ),
@@ -298,33 +303,29 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           ],
         ),
         const SizedBox(width: 4),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.visibility_outlined, size: 14),
-          label: const Text('Details', style: TextStyle(fontSize: 12)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF333333),
-            side: const BorderSide(color: Color(0xFFE5E7EB)),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          onPressed: _goChildDetail,
-        ),
-        const SizedBox(width: 6),
-        ElevatedButton.icon(
-          icon: const Icon(Icons.message_outlined, size: 14),
-          label: const Text('Teacher', style: TextStyle(fontSize: 12)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF5B9BD5),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            elevation: 0,
-          ),
-          onPressed: _goTeacherChat,
-        ),
+        // Icon-only buttons to save space
+        _headerIconBtn(Icons.visibility_outlined, _goChildDetail),
+        const SizedBox(width: 4),
+        _headerIconBtn(Icons.message_outlined, _goTeacherChat,
+            color: const Color(0xFF5B9BD5)),
       ],
+    );
+  }
+
+  Widget _headerIconBtn(IconData icon, VoidCallback onTap, {Color? color}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: color ?? Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: Icon(icon,
+            size: 18, color: color != null ? Colors.white : const Color(0xFF333333)),
+      ),
     );
   }
 
