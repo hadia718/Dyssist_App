@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
-
+import '../shared/ai_assistant_popup.dart';
+import '../shared/notification_screen.dart';
+import '../shared/profile_screen.dart';
+import '../shared/settings_screen.dart';
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -947,7 +950,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   // ─────────────────────────────────────────
   Widget _buildFAB() {
     return FloatingActionButton(
-      onPressed: () {},
+      onPressed: () => AIAssistantPopup.show(context),
       backgroundColor: Colors.transparent,
       elevation: 0,
       child: Container(

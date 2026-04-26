@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
-
+// ── Shared screens ─────────────────────────────────────────
+import 'screens/shared/notification_screen.dart';
+import 'screens/shared/profile_screen.dart';
+import 'screens/shared/settings_screen.dart';
+import 'screens/shared/ai_assistant_popup.dart';
 // ── Onboarding & Auth screens ──────────────────────────────
 import 'screens/onboarding/ftue_screen.dart';
 import 'screens/onboarding/master_entry_screen.dart';
@@ -485,11 +489,22 @@ class AppRouter {
       case AppRoutes.notifications:
         return _route(const NotificationScreen(), settings);
 
+    // REPLACE with this:
       case AppRoutes.profile:
-        return _placeholder('Profile', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ProfileScreen(
+            onBack: () => Navigator.pop(context),
+          ),
+        );
 
       case AppRoutes.settings:
-        return _placeholder('Settings', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => SettingsScreen(
+            onBack: () => Navigator.pop(context),
+          ),
+        );
 
       default:
         return _notFound(settings);

@@ -10,6 +10,9 @@ import '../../widgets/learn_tab.dart';
 import '../../widgets/map_tab.dart';
 import '../../widgets/rewards_tab.dart';
 import '../../widgets/profile_tab.dart';
+import '../shared/notification_screen.dart';
+import '../shared/profile_screen.dart';
+import '../shared/settings_screen.dart';
 
 class ChildDashboardScreen extends StatefulWidget {
   final VoidCallback onLogout;
