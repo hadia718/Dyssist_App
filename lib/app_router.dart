@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+
+import 'screens/admin/admin_dashboard_screen.dart';
+
 // ── Shared screens ─────────────────────────────────────────
 import 'screens/shared/notification_screen.dart';
 import 'screens/shared/profile_screen.dart';
@@ -369,8 +372,19 @@ class AppRouter {
 
     // ── Admin placeholders ───────────────────────────────────
 
+    // ── Admin (LIVE) ─────────────────────────────────────────
+
       case AppRoutes.adminDashboard:
-        return _placeholder('Admin Dashboard', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AdminDashboardScreen(
+            onLogout: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.masterEntry,
+                  (route) => false,
+            ),
+          ),
+        );
 
     // ── Assessment (LIVE) ────────────────────────────────────
 
