@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../app_router.dart';
+
 
 class ChildSideNav extends StatefulWidget {
   final bool isOpen;
@@ -74,9 +76,18 @@ class _ChildSideNavState extends State<ChildSideNav>
   bool _isActive(String view) => widget.currentView == view;
 
   void _handleNavigate(String view) {
-    widget.onNavigate(view);
     if (!widget.permanent) widget.onClose();
-  }
+    switch (view) {
+      case 'assessment':
+        Navigator.pushNamed(context, AppRoutes.assessmentHub);
+        break;
+      case 'tools':
+        Navigator.pushNamed(context, '/assistive-tools');
+        break;
+      default:
+        widget.onNavigate(view);
+      }
+    }
 
   @override
   Widget build(BuildContext context) {

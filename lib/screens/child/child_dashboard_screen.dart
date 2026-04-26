@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../theme/app_theme.dart';
-import '../../../app_router.dart';
+import '../../theme/app_theme.dart';
+import '../../app_router.dart';
 import '../../widgets/child_side_nav.dart';
 import '../../widgets/ai_helper_chat.dart';
 import '../../widgets/success_modal.dart';

@@ -1,8 +1,8 @@
 // lib/widgets/learn_tab.dart
 
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
-import 'activity_player_screen_overlay.dart'; // will be created when ActivityPlayerOverlay.tsx is converted
+import '../theme/app_theme.dart';
+// import 'activity_player_screen_overlay.dart'; // TODO: uncomment when ActivityPlayerOverlay.tsx is converted
 
 // ─── Data Models ────────────────────────────────────────────────────────────
 
@@ -67,7 +67,6 @@ class LearnTabView extends StatefulWidget {
 class _LearnTabViewState extends State<LearnTabView>
     with SingleTickerProviderStateMixin {
   late String _activeCategory;
-  Activity? _playingActivity;
 
   // ── Static Data ────────────────────────────────────────────────────────────
 
@@ -137,68 +136,51 @@ class _LearnTabViewState extends State<LearnTabView>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          color: const Color(0xFFF8F9FC),
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // Back button
-                    if (widget.onBack != null) ...[
-                      _BackButton(onBack: widget.onBack!),
-                      const SizedBox(height: 4),
-                    ],
+    return Container(
+      color: const Color(0xFFF8F9FC),
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                // Back button
+                if (widget.onBack != null) ...[
+                  _BackButton(onBack: widget.onBack!),
+                  const SizedBox(height: 4),
+                ],
 
-                    // Header
-                    _Header(),
-                    const SizedBox(height: 20),
+                // Header
+                _Header(),
+                const SizedBox(height: 20),
 
-                    // Category filter
-                    _CategoryFilter(
-                      categories: _categories,
-                      activeCategory: _activeCategory,
-                      onSelect: (name) =>
-                          setState(() => _activeCategory = name),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Activity cards
-                    ..._displayActivities.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final activity = entry.value;
-                      return _ActivityCard(
-                        key: ValueKey(activity.id),
-                        activity: activity,
-                        animationDelay: index * 50,
-                        difficultyColor: _difficultyColor(activity.difficulty),
-                        difficultyLabel: _difficultyLabel(activity.difficulty),
-                        onPlay: () =>
-                            setState(() => _playingActivity = activity),
-                      );
-                    }),
-                  ]),
+                // Category filter
+                _CategoryFilter(
+                  categories: _categories,
+                  activeCategory: _activeCategory,
+                  onSelect: (name) =>
+                      setState(() => _activeCategory = name),
                 ),
-              ),
-            ],
-          ),
-        ),
+                const SizedBox(height: 20),
 
-        // Activity Player Overlay
-        if (_playingActivity != null)
-          ActivityPlayerOverlay(
-            activity: _playingActivity!,
-            onClose: () => setState(() => _playingActivity = null),
-            onComplete: () {
-              widget.onSelectActivity(_playingActivity!);
-              setState(() => _playingActivity = null);
-            },
-            onOpenAI: widget.onOpenAI,
+                // Activity cards
+                ..._displayActivities.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final activity = entry.value;
+                  return _ActivityCard(
+                    key: ValueKey(activity.id),
+                    activity: activity,
+                    animationDelay: index * 50,
+                    difficultyColor: _difficultyColor(activity.difficulty),
+                    difficultyLabel: _difficultyLabel(activity.difficulty),
+                    onPlay: () => widget.onSelectActivity(activity),
+                  );
+                }),
+              ]),
+            ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -287,8 +269,9 @@ class _CategoryFilter extends StatelessWidget {
                 color: isActive ? cat.color : const Color(0xFFF3F4F6),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color:
-                  isActive ? const Color(0xFF6366F1) : Colors.transparent,
+                  color: isActive
+                      ? const Color(0xFF6366F1)
+                      : Colors.transparent,
                   width: 2,
                 ),
               ),
@@ -311,7 +294,7 @@ class _CategoryFilter extends StatelessWidget {
 
 class _ActivityCard extends StatefulWidget {
   final Activity activity;
-  final int animationDelay; // ms
+  final int animationDelay;
   final Color difficultyColor;
   final String difficultyLabel;
   final VoidCallback onPlay;
@@ -446,14 +429,16 @@ class _ActivityCardState extends State<_ActivityCard>
                             const SizedBox(width: 4),
                             Text(activity.duration,
                                 style: const TextStyle(
-                                    fontSize: 12, color: Color(0xFF6B7280))),
+                                    fontSize: 12,
+                                    color: Color(0xFF6B7280))),
                             const SizedBox(width: 12),
                             const Icon(Icons.emoji_events_rounded,
                                 size: 16, color: Color(0xFFF59E0B)),
                             const SizedBox(width: 4),
                             Text('${activity.points} pts',
                                 style: const TextStyle(
-                                    fontSize: 12, color: Color(0xFF6B7280))),
+                                    fontSize: 12,
+                                    color: Color(0xFF6B7280))),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -464,7 +449,8 @@ class _ActivityCardState extends State<_ActivityCard>
                             _Badge(
                               label: widget.difficultyLabel,
                               textColor: widget.difficultyColor,
-                              bgColor: widget.difficultyColor.withOpacity(0.12),
+                              bgColor: widget.difficultyColor
+                                  .withOpacity(0.12),
                               fontWeight: FontWeight.w600,
                             ),
                             const SizedBox(width: 8),

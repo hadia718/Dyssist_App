@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// ── Converted screens ──────────────────────────────────────
+// ── Onboarding & Auth screens ──────────────────────────────
 import 'screens/onboarding/ftue_screen.dart';
 import 'screens/onboarding/master_entry_screen.dart';
 import 'screens/onboarding/returning_user_screen.dart';
@@ -10,6 +10,22 @@ import 'screens/onboarding/sso_name_screen.dart';
 import 'screens/onboarding/parent_onboarding_screen.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/auth/login_page.dart';
+
+// ── Child screens ──────────────────────────────────────────
+import 'screens/child/child_dashboard_screen.dart';
+import 'screens/child/child_activities_screen.dart';
+import 'screens/child/learning_module_screen.dart';
+import 'screens/child/full_learning_map_screen.dart';
+import 'screens/child/activity_player_screen.dart';
+
+// ── Assessment screens ─────────────────────────────────────
+import 'screens/assesment/assessment_hub_screen.dart';
+import 'screens/assesment/assessment_module_screen.dart';
+import 'screens/assesment/assessment_complete_screen.dart';
+import 'screens/assesment/letter_word_fun_screen.dart';
+import 'screens/assesment/quick_naming_screen.dart';
+import 'screens/assesment/sound_games_screen.dart';
+import 'screens/assesment/writing_quest_screen.dart';
 
 // ============================================================
 //  AppRoutes — named route constants
@@ -164,7 +180,7 @@ class AppRouter {
           settings,
         );
 
-    // ── Not yet converted ────────────────────────────────────
+    // ── Not yet converted — Onboarding ──────────────────────
 
       case AppRoutes.childProfileSetup:
         return _placeholder('Child Profile Setup', settings);
@@ -172,20 +188,75 @@ class AppRouter {
       case AppRoutes.teacherOnboarding:
         return _placeholder('Teacher Onboarding', settings);
 
+    // ── Child (LIVE) ─────────────────────────────────────────
+
       case AppRoutes.childDashboard:
-        return _placeholder('Child Dashboard', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ChildDashboardScreen(
+            onLogout: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.ftue,
+                  (route) => false,
+            ),
+            onSwitchToParentDashboard: () => Navigator.pushNamed(
+              context,
+              AppRoutes.parentDashboard,
+            ),
+          ),
+        );
 
       case AppRoutes.childActivities:
-        return _placeholder('Child Activities', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ChildActivitiesScreen(
+            onBack: () => Navigator.pop(context),
+            onSelectActivity: (activity) => Navigator.pushNamed(
+              context,
+              AppRoutes.activityPlayer,
+              arguments: {'activity': activity},
+            ),
+            selectedCategory: args['selectedCategory'] as String?,
+          ),
+        );
 
       case AppRoutes.learningModule:
-        return _placeholder('Learning Module', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => LearningModuleScreen(
+            onBack: () => Navigator.pop(context),
+            onPointsEarned: (points) {},
+          ),
+        );
 
       case AppRoutes.fullLearningMap:
-        return _placeholder('Learning Map', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => FullLearningMapScreen(
+            onBack: () => Navigator.pop(context),
+          ),
+        );
 
       case AppRoutes.activityPlayer:
-        return _placeholder('Activity Player', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ActivityPlayerScreen(
+            activity: args['activity'] as ActivityData? ?? const ActivityData(
+              id: 0,
+              title: 'Activity',
+              emoji: '🎮',
+              points: 50,
+            ),
+            onClose: () => Navigator.pop(context),
+            onComplete: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.childDashboard,
+                  (route) => false,
+            ),
+          ),
+        );
+
+    // ── Not yet converted — Parent ───────────────────────────
 
       case AppRoutes.parentDashboard:
         return _placeholder('Parent Dashboard', settings);
@@ -198,6 +269,8 @@ class AppRouter {
 
       case AppRoutes.activitiesReport:
         return _placeholder('Activities Report', settings);
+
+    // ── Not yet converted — Teacher ──────────────────────────
 
       case AppRoutes.teacherDashboard:
         return _placeholder('Teacher Dashboard', settings);
@@ -244,29 +317,106 @@ class AppRouter {
       case AppRoutes.broadcastCompose:
         return _placeholder('Broadcast Compose', settings);
 
+    // ── Not yet converted — Admin ────────────────────────────
+
       case AppRoutes.adminDashboard:
         return _placeholder('Admin Dashboard', settings);
 
+    // ── Assessment (LIVE) ────────────────────────────────────
+
       case AppRoutes.assessmentHub:
-        return _placeholder('Assessment Hub', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AssessmentHubScreen(
+            onBack: () => Navigator.pop(context),
+            onSelectQuest: (questType) {
+              switch (questType) {
+                case QuestType.writing:
+                  Navigator.pushNamed(context, AppRoutes.writingQuest);
+                  break;
+                case QuestType.sound:
+                  Navigator.pushNamed(context, AppRoutes.soundGames);
+                  break;
+                case QuestType.reading:
+                  Navigator.pushNamed(context, AppRoutes.letterWordFun);
+                  break;
+                case QuestType.naming:
+                  Navigator.pushNamed(context, AppRoutes.quickNaming);
+                  break;
+              }
+            },
+          ),
+        );
 
       case AppRoutes.assessmentModule:
-        return _placeholder('Assessment Module', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AssessmentModuleScreen(
+            onBack: () => Navigator.pop(context),
+          ),
+        );
 
       case AppRoutes.assessmentComplete:
-        return _placeholder('Assessment Complete', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AssessmentCompleteScreen(
+            onReturnHome: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.childDashboard,
+                  (route) => false,
+            ),
+          ),
+        );
 
       case AppRoutes.letterWordFun:
-        return _placeholder('Letter Word Fun', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => LetterWordFunScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pushNamed(
+              context,
+              AppRoutes.assessmentComplete,
+            ),
+          ),
+        );
 
       case AppRoutes.quickNaming:
-        return _placeholder('Quick Naming', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => QuickNamingScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pushNamed(
+              context,
+              AppRoutes.assessmentComplete,
+            ),
+          ),
+        );
 
       case AppRoutes.soundGames:
-        return _placeholder('Sound Games', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => SoundGamesScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pushNamed(
+              context,
+              AppRoutes.assessmentComplete,
+            ),
+          ),
+        );
 
       case AppRoutes.writingQuest:
-        return _placeholder('Writing Quest', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => WritingQuestScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pushNamed(
+              context,
+              AppRoutes.assessmentComplete,
+            ),
+          ),
+        );
+
+    // ── Not yet converted — Tools ────────────────────────────
 
       case AppRoutes.assistiveTools:
         return _placeholder('Assistive Tools', settings);
@@ -282,6 +432,8 @@ class AppRouter {
 
       case AppRoutes.writingHelper:
         return _placeholder('Writing Helper', settings);
+
+    // ── Shared ───────────────────────────────────────────────
 
       case AppRoutes.notifications:
         return _placeholder('Notifications', settings);
