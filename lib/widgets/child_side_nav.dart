@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app_router.dart';
+import '../widgets/audio_settings_sheet.dart';
+import '../widgets/display_text_sheet.dart';
 
 
 class ChildSideNav extends StatefulWidget {
@@ -84,10 +86,20 @@ class _ChildSideNavState extends State<ChildSideNav>
       case 'tools':
         Navigator.pushNamed(context, '/assistive-tools');
         break;
+      case 'audio':
+        Navigator.push(context, MaterialPageRoute(
+          builder: (_) => AudioSettingsSheet(onBack: () => Navigator.pop(context)),
+        ));
+        break;
+      case 'display':
+        Navigator.push(context, MaterialPageRoute(
+          builder: (_) => DisplayTextSheet(onBack: () => Navigator.pop(context)),
+        ));
+        break;
       default:
         widget.onNavigate(view);
-      }
     }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -228,8 +240,18 @@ class _ChildSideNavState extends State<ChildSideNav>
                 children: [
                   _menuItem(Icons.assignment, 'Assessment Time', 'assessment'),
                   _divider('⚙️ SETTINGS & PREFERENCES'),
-                  _menuItem(Icons.text_fields, 'Aa Display & Text', 'display'),
-                  _menuItem(Icons.volume_up, '🔊 Audio & Voice', 'audio'),
+                  _menuItem(Icons.text_fields, 'Aa Display & Text', 'display', onTap: () {
+                    if (!widget.permanent) widget.onClose();
+                    Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => DisplayTextSheet(onBack: () => Navigator.pop(context)),
+                    ));
+                  }),
+                  _menuItem(Icons.volume_up, '🔊 Audio & Voice', 'audio', onTap: () {
+                    if (!widget.permanent) widget.onClose();
+                    Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => AudioSettingsSheet(onBack: () => Navigator.pop(context)),
+                    ));
+                  }),
                   _menuItem(Icons.settings, '🛠️ My Toolbox', 'tools'),
                   _divider(),
                   _menuItemCustom(
