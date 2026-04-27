@@ -622,7 +622,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   Widget _buildAssignmentsCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.85),
         borderRadius: BorderRadius.circular(16),
@@ -633,62 +632,109 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             offset: const Offset(0, 6),
           ),
         ],
-        border: Border(
-          left: const BorderSide(color: Color(0xFF6366F1), width: 4),
-          top: BorderSide(color: Colors.white.withOpacity(0.8)),
-          right: BorderSide(color: Colors.white.withOpacity(0.8)),
-          bottom: BorderSide(color: Colors.white.withOpacity(0.8)),
-        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "Today's Assignments 📘",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
-          ),
-          const SizedBox(height: 16),
-
-          _buildAssignmentItem('Read 3 short stories', '60%', 'AI Score: 8/10', false),
-          const SizedBox(height: 12),
-          _buildAssignmentItem('Answer fun questions', '100%', 'AI Score: 9/10', true),
-          const SizedBox(height: 16),
-
-          const Text(
-            '60% • 2/3 completed',
-            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: 0.6,
-              minHeight: 12,
-              backgroundColor: const Color(0xFFE5E7EB),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          GestureDetector(
-            onTap: () => _handleTabChange('assignments'),
-            child: Container(
-              width: double.infinity,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Left accent bar
+            Container(
+              width: 4,
+              decoration: const BoxDecoration(
+                color: Color(0xFF6366F1),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  bottomLeft: Radius.circular(16),
                 ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'START ASSIGNMENT',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
-          ),
-        ],
+
+            // Main content
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Today's Assignments 📘",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF333333),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    _buildAssignmentItem(
+                      'Read 3 short stories',
+                      '60%',
+                      'AI Score: 8/10',
+                      false,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildAssignmentItem(
+                      'Answer fun questions',
+                      '100%',
+                      'AI Score: 9/10',
+                      true,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Progress text
+                    const Text(
+                      '60% • 2/3 completed',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF6B7280),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Progress bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: const LinearProgressIndicator(
+                        value: 0.6,
+                        minHeight: 12,
+                        backgroundColor: Color(0xFFE5E7EB),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Color(0xFF6366F1),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Start button
+                    GestureDetector(
+                      onTap: () => _handleTabChange('assignments'),
+                      child: Container(
+                        width: double.infinity,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Text(
+                          'START ASSIGNMENT',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
