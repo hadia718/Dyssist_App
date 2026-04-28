@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/assignments_detail_view.dart';
 
 // ─────────────────────────────────────────
 // Data model
@@ -239,6 +240,26 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
         const Text('Complete overview of all learning activities',
             style: TextStyle(
                 fontSize: 14, color: Color(0xFF718096))),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AssignmentsDetailView(
+                onBack: () => Navigator.pop(context),
+              ),
+            ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF6366F1),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(
+                horizontal: 20, vertical: 12),
+          ),
+          child: const Text('View All Assignments',
+              style: TextStyle(color: Colors.white, fontSize: 14)),
+        ),
       ],
     );
   }

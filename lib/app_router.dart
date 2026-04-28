@@ -43,8 +43,7 @@ import 'screens/parent/parent_dashboard_detailed.dart';
 import 'screens/parent/parent_side_nav.dart';
 import 'screens/parent/activities_report_screen.dart';
 import 'screens/parent/teacher_directory_screen.dart';
-import 'screens/parent/assignments_detail_view_screen.dart';
-
+import 'screens/parent/teacher_consultation_screen.dart';
 // ── Shared screens ─────────────────────────────────────────
 import 'screens/shared/notification_screen.dart';
 
@@ -55,7 +54,25 @@ import 'screens/assistive/text_reader_screen.dart';
 import 'screens/assistive/speech_to_text_screen.dart';
 import 'screens/assistive/writing_helper_screen.dart';
 
+
+// ── Teacher screens ─────────────────────────────────────────
+import 'screens/teacher/teacher_dashboard_screen.dart';
+import 'screens/teacher/teacher_chat_room.dart';
+import 'screens/teacher/teacher_inbox_screen.dart';
+
+import 'screens/teacher/teacher_profile_screen.dart';
+import 'screens/teacher/teacher_settings_screen.dart';
+import 'screens/teacher/create_assignment_screen.dart';
+import 'screens/teacher/assignment_details_screen.dart';
+import 'screens/teacher/submissions_tracker_screen.dart';
+import 'screens/teacher/student_work_screen.dart';
+import 'screens/teacher/student_history_screen.dart';
+import 'screens/teacher/broadcast_compose_screen.dart';
+// Note: TeacherSideNav is usually a widget used inside these screens.
+
 // ============================================================
+
+
 //  AppRoutes — named route constants
 // ============================================================
 
@@ -339,49 +356,136 @@ class AppRouter {
       case AppRoutes.teacherDirectory:
         return _route(const TeacherDirectoryScreen(), settings);
 
-      case AppRoutes.assignmentsDetailView:
-        return _route(const AssignmentsDetailViewScreen(), settings);
 
+      case AppRoutes.teacherConsultation:
+        return MaterialPageRoute(
+          builder: (context) => TeacherConsultationScreen(
+            onBack: () => Navigator.pop(context),
+            teacherName: args['teacherName'] as String?,
+          ),
+          settings: settings,
+        );
     // ── Teacher placeholders ─────────────────────────────────
 
       case AppRoutes.teacherDashboard:
-        return _placeholder('Teacher Dashboard', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => TeacherDashboardScreen(
+            onLogout: () {
+              // Your logout logic here, usually:
+              Navigator.pushReplacementNamed(context, AppRoutes.loginPage);
+            },
+          ),
+        );
 
       case AppRoutes.teacherChat:
         return _placeholder('Teacher Chat', settings);
 
-      case AppRoutes.teacherChatRoom:
-        return _placeholder('Teacher Chat Room', settings);
+      case '/teacher-chat-room':
+        final args = settings.arguments as Map<String, dynamic>;
+        return MaterialPageRoute(
+          builder: (_) => TeacherChatRoom(
+            parent: args['parent'],
+            onBack: args['onBack'],
+          ),
+        );
+      case '/teacher-inbox':
+        final args = settings.arguments as Map<String, dynamic>;
+        return MaterialPageRoute(
+          builder: (_) => TeacherInboxScreen(
+            onSelectParent: args['onSelectParent'],
+            onBack: args['onBack'],
+          ),
+        );
 
-      case AppRoutes.teacherInbox:
-        return _placeholder('Teacher Inbox', settings);
-
-      case AppRoutes.teacherConsultation:
-        return _placeholder('Teacher Consultation', settings);
 
       case AppRoutes.teacherProfile:
-        return _placeholder('Teacher Profile', settings);
-
+        return _route(const TeacherProfileScreen(), settings);
       case AppRoutes.teacherSettings:
-        return _placeholder('Teacher Settings', settings);
-
+        return _route(const TeacherSettingsScreen(), settings);
       case AppRoutes.createAssignment:
-        return _placeholder('Create Assignment', settings);
+        return _route(const CreateAssignmentScreen(), settings);
 
       case AppRoutes.assignmentDetails:
-        return _placeholder('Assignment Details', settings);
-
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AssignmentDetailsScreen(
+            onBack: () => Navigator.pop(context),
+          ),
+        );
       case AppRoutes.submissionsTracker:
-        return _placeholder('Submissions Tracker', settings);
+      // 1. Cast arguments to Map
+        final args = settings.arguments as Map<String, dynamic>;
 
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => SubmissionsTrackerScreen(
+            assignment: SubmissionsAssignment(
+              id: args['id'] as int? ?? 0,
+              title: args['title'] as String? ?? '',
+              group: args['group'] as String? ?? '',
+              dueDate: args['dueDate'] as String? ?? '',
+              totalStudents: args['totalStudents'] as int? ?? 0,
+            ),
+            onBack: () => Navigator.pop(context),
+            onSelectStudent: (StudentSubmission student) {
+              Navigator.pushNamed(
+                context,
+                AppRoutes.studentWork,
+                arguments: {
+                  'studentName': student.name,
+                  'studentAvatar': student.avatar,
+                  'assignmentTitle': args['title'],
+                  'assignmentDueDate': args['dueDate'],
+                  'score': student.score,
+                  'maxScore': student.maxScore,
+                },
+              );
+            },
+          ),
+        );
       case AppRoutes.studentWork:
-        return _placeholder('Student Work', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => StudentWorkScreen(
+            studentName: args['studentName'] as String? ?? '',
+            studentAvatar: args['studentAvatar'] as String? ?? '😊',
+            turnedIn: args['turnedIn'] as bool? ?? false,
+            submittedAt: args['submittedAt'] as String?,
+            score: args['score'] as int?,
+            maxScore: args['maxScore'] as int?,
+            assignmentTitle: args['assignmentTitle'] as String?,
+            assignmentDueDate: args['assignmentDueDate'] as String?,
+            onBack: () => Navigator.pop(context),
+          ),
+        );
+
+
 
       case AppRoutes.studentHistory:
-        return _placeholder('Student History', settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => StudentHistoryScreen(
+            studentId:     args['studentId'] as int? ?? 0,
+            studentName:   args['studentName'] as String? ?? '',
+            studentAvatar: args['studentAvatar'] as String? ?? '😊',
+            studentAge:    args['studentAge'] as int? ?? 0,
+            studentGrade:  args['studentGrade'] as int? ?? 0,
+            onBack: () => Navigator.pop(context),
+          ),
+        );
 
       case AppRoutes.broadcastCompose:
-        return _placeholder('Broadcast Compose', settings);
+        final args = settings.arguments as Map<String, dynamic>? ?? {};
+        final parentIds = List<String>.from(args['parentIds'] ?? ['1', '2', '3', '4']);
+        return MaterialPageRoute(
+          builder: (context) => BroadcastComposeScreen(
+            parentIds: parentIds,
+            onBack: () => Navigator.pop(context),
+            onSendComplete: () => Navigator.popUntil(context, (route) => route.isFirst),
+          ),
+          settings: settings,
+        );
 
     // ── Admin placeholders ───────────────────────────────────
 

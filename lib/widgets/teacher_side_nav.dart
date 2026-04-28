@@ -1,0 +1,399 @@
+import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
+
+class Group {
+  final int id;
+  final String name;
+  final int studentCount;
+  final Color color;
+
+  const Group({
+    required this.id,
+    required this.name,
+    required this.studentCount,
+    required this.color,
+  });
+}
+
+class TeacherSideNav extends StatelessWidget {
+  final bool isOpen;
+  final VoidCallback onClose;
+  final void Function(String destination) onNavigate;
+  final int unreadNotifications;
+  final List<Group> groups;
+  final int? selectedClass;
+  final void Function(int? classId) onClassSelect;
+  final int totalStudents;
+
+  const TeacherSideNav({
+    super.key,
+    required this.isOpen,
+    required this.onClose,
+    required this.onNavigate,
+    this.unreadNotifications = 0,
+    required this.groups,
+    required this.selectedClass,
+    required this.onClassSelect,
+    required this.totalStudents,
+  });
+
+  void _handleItemClick(String itemId) {
+    onNavigate(itemId);
+    onClose();
+  }
+
+  void _handleClassSelect(int? classId) {
+    onClassSelect(classId);
+    onClose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isOpen) return const SizedBox.shrink();
+
+    final accountItems = [
+      {'id': 'profile', 'label': 'Profile', 'icon': Icons.person_outline},
+      {'id': 'notifications', 'label': 'Notifications', 'icon': Icons.notifications_outlined},
+      {'id': 'settings', 'label': 'Settings', 'icon': Icons.settings_outlined},
+    ];
+
+    return Stack(
+      children: [
+        // Backdrop
+        GestureDetector(
+          onTap: onClose,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 200),
+            opacity: isOpen ? 1.0 : 0.0,
+            child: Container(
+              color: Colors.black.withOpacity(0.3),
+            ),
+          ),
+        ),
+
+        // Side Menu
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedSlide(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+            offset: isOpen ? Offset.zero : const Offset(-1, 0),
+            child: Container(
+              width: 320,
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.8,
+              ),
+              height: double.infinity,
+              color: Colors.white,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Close Button
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
+                        onTap: onClose,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF9FAFB),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                          ),
+                          child: const Icon(Icons.close, size: 20, color: Color(0xFF6B7280)),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Teacher Profile Header
+                    Center(
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 80,
+                            height: 80,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                              ),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF6366F1).withOpacity(0.3),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Text(
+                                'MT',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Ms. Thompson',
+                            style: TextStyle(
+                              color: Color(0xFF333333),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'teacher@school.edu',
+                            style: TextStyle(
+                              color: Color(0xFF6B7280),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Divider
+                    Container(height: 2, color: const Color(0xFFE8EEFF)),
+
+                    const SizedBox(height: 24),
+
+                    // Account Section
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'ACCOUNT',
+                        style: TextStyle(
+                          color: Color(0xFF9CA3AF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    ...accountItems.map((item) {
+                      final hasBadge = item['id'] == 'notifications' && unreadNotifications > 0;
+                      return _NavItem(
+                        icon: item['icon'] as IconData,
+                        label: item['label'] as String,
+                        iconColor: const Color(0xFF6366F1),
+                        badge: hasBadge ? unreadNotifications : null,
+                        onTap: () => _handleItemClick(item['id'] as String),
+                      );
+                    }),
+
+                    const SizedBox(height: 24),
+
+                    // Divider
+                    Container(height: 2, color: const Color(0xFFE8EEFF)),
+
+                    const SizedBox(height: 24),
+
+                    // Classes Section
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'MY CLASSES',
+                        style: TextStyle(
+                          color: Color(0xFF9CA3AF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // All Classes
+                    _ClassItem(
+                      icon: Icons.home_outlined,
+                      label: 'All Classes',
+                      count: totalStudents,
+                      iconColor: const Color(0xFF6366F1),
+                      isSelected: selectedClass == null,
+                      onTap: () => _handleClassSelect(null),
+                    ),
+
+                    // Class List
+                    ...groups.map((group) => _ClassItem(
+                      icon: Icons.school_outlined,
+                      label: group.name,
+                      count: group.studentCount,
+                      iconColor: group.color,
+                      isSelected: selectedClass == group.id,
+                      onTap: () => _handleClassSelect(group.id),
+                    )),
+
+                    const SizedBox(height: 24),
+
+                    // Divider
+                    Container(height: 2, color: const Color(0xFFE8EEFF)),
+
+                    const SizedBox(height: 24),
+
+                    // Logout
+                    _NavItem(
+                      icon: Icons.logout,
+                      label: 'Logout',
+                      iconColor: const Color(0xFFEF4444),
+                      labelColor: const Color(0xFFEF4444),
+                      hoverColor: const Color(0xFFFEF2F2),
+                      onTap: () => _handleItemClick('logout'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color iconColor;
+  final Color labelColor;
+  final Color hoverColor;
+  final int? badge;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    this.labelColor = const Color(0xFF333333),
+    this.hoverColor = const Color(0xFFEEF2FF),
+    this.badge,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        hoverColor: hoverColor,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: iconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: labelColor,
+                  ),
+                ),
+              ),
+              if (badge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$badge',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClassItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final int count;
+  final Color iconColor;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ClassItem({
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.iconColor,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isSelected ? const Color(0xFFE0E7FF) : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        hoverColor: const Color(0xFFEEF2FF),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: iconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: const Color(0xFF333333),
+                  ),
+                ),
+              ),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF9CA3AF),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.check_circle, size: 16, color: iconColor),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

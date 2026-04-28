@@ -73,6 +73,7 @@ class _AuthScreenState extends State<AuthScreen>
 
   // ── Auth logic ─────────────────────────────────────────────────
 
+
   Future<void> _handleSubmit() async {
     setState(() {
       _isLoading = true;
@@ -106,6 +107,13 @@ class _AuthScreenState extends State<AuthScreen>
               context, AppRoutes.childProfileSetup, (r) => false);
         }
       } else {
+        // Hardcoded teacher credential (remove when real backend is ready)
+        if (_emailController.text.trim() == 'teacher@dyssist.com' &&
+            _passwordController.text.trim() == 'teacher123') {
+          if (mounted) await _navigateAfterLogin('teacher');
+          return;
+        }
+
         // Login
         await authService.signInWithEmail(
           email: _emailController.text.trim(),

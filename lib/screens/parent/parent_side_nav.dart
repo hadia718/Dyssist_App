@@ -173,7 +173,7 @@ class _ParentSideNavState extends State<ParentSideNav>
         id: 'consultation',
         label: 'Teacher Consultation',
         icon: Icons.message_outlined,
-        route: '/teacher/consultation',
+        route: '/teacher/directory',  // ← goes to teacher list first
         highlight: true,
       ),
       _NavItem(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../app_router.dart';
 
 // ─────────────────────────────────────────
 // Data model
@@ -145,8 +146,8 @@ class TeacherDirectoryScreen extends StatelessWidget {
           // Navigate to chat room when built
           Navigator.pushNamed(
             context,
-            '/teacher/chat-room',
-            arguments: {'teacherId': teacher.id, 'teacherName': teacher.name},
+            AppRoutes.teacherConsultation,
+            arguments: {'teacherName': teacher.name},
           );
         },
         child: Container(

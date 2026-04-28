@@ -6,6 +6,7 @@ import '../shared/ai_assistant_popup.dart';
 import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
+import '../../widgets/assignments_detail_view.dart';
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -199,7 +200,14 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   void _goTeacherChat() =>
       Navigator.pushNamed(context, AppRoutes.teacherDirectory);
   void _goAssignments() =>
-      Navigator.pushNamed(context, AppRoutes.assignmentsDetailView);
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AssignmentsDetailView(
+            onBack: () => Navigator.pop(context),
+          ),
+        ),
+      );
   void _goActivitiesReport() =>
       Navigator.pushNamed(context, AppRoutes.activitiesReport);
   void _goSideNav() =>
