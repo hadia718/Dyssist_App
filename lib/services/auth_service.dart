@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'supabase_client.dart';
 
 class AuthService {
@@ -7,6 +8,10 @@ class AuthService {
   User? get currentUser => supabase.auth.currentUser;
   bool get isLoggedIn => currentUser != null;
   Stream<AuthState> get authStateChanges => supabase.auth.onAuthStateChange;
+
+  /// Whether the current user's email has been confirmed
+  bool get isEmailVerified =>
+      currentUser?.emailConfirmedAt != null;
 
   // ── Email / Password ─────────────────────────────────────────
   Future<AuthResponse> signUpWithEmail({
@@ -19,6 +24,7 @@ class AuthService {
       email: email,
       password: password,
       data: {'full_name': fullName, 'role': role},
+      emailRedirectTo: _redirectUrl,   // ← add this line
     );
   }
 
@@ -32,6 +38,41 @@ class AuthService {
     );
   }
 
+  // ── Password Reset ───────────────────────────────────────────
+  /// Sends a password-reset email to [email].
+  /// The email contains a link that, when clicked, sets the session
+  /// to a PASSWORD_RECOVERY state.
+  Future<void> resetPassword(String email) async {
+    await supabase.auth.resetPasswordForEmail(
+      email,
+      redirectTo: _redirectUrl,
+    );
+  }
+
+  /// Updates the current user's password after a reset-link click.
+  /// Must only be called while the session is in PASSWORD_RECOVERY state.
+  Future<void> updatePassword(String newPassword) async {
+    await supabase.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+  }
+
+  // ── Email Verification ───────────────────────────────────────
+  /// Resends the confirmation/verification email.
+  Future<void> resendVerificationEmail(String email) async {
+    await supabase.auth.resend(
+      type: OtpType.signup,
+      email: email,
+      emailRedirectTo: _redirectUrl,
+    );
+  }
+
+  /// Refresh the session so we can re-check emailConfirmedAt.
+  Future<void> refreshSession() async {
+    await supabase.auth.refreshSession();
+  }
+
+  // ── Child profile check ──────────────────────────────────────
   Future<bool> hasChildProfile() async {
     if (currentUser == null) return false;
     final data = await supabase
@@ -41,20 +82,24 @@ class AuthService {
         .maybeSingle();
     return data != null;
   }
+
   // ── Google SSO ───────────────────────────────────────────────
   Future<AuthResponse?> signInWithGoogle() async {
-    final GoogleSignIn googleSignIn = GoogleSignIn(
-      // We'll add credentials here after Google Cloud Console setup
-      // For now email/password auth is fully working
-    );
+    // The Web Client ID is required to obtain an idToken on Android.
+    // Set GOOGLE_WEB_CLIENT_ID in your assets/.env file.
+    final webClientId = dotenv.env['GOOGLE_WEB_CLIENT_ID'] ?? '';
 
+    final GoogleSignIn googleSignIn = GoogleSignIn(
+      serverClientId: webClientId.isNotEmpty ? webClientId : null,
+    );
 
     final googleUser = await googleSignIn.signIn();
     if (googleUser == null) return null; // user cancelled
 
     final googleAuth = await googleUser.authentication;
     if (googleAuth.accessToken == null || googleAuth.idToken == null) {
-      throw Exception('Google sign in failed — missing tokens');
+      throw Exception('Google sign-in failed — missing tokens. '
+          'Make sure GOOGLE_WEB_CLIENT_ID is set in your .env file.');
     }
 
     return await supabase.auth.signInWithIdToken(
@@ -102,6 +147,10 @@ class AuthService {
     await GoogleSignIn().signOut();
     await supabase.auth.signOut();
   }
+
+  // ── Helpers ──────────────────────────────────────────────────
+  /// Deep-link redirect URL used for password reset / email verify callbacks
+  String get _redirectUrl => 'com.example.dyssist_app://login-callback';
 }
 
 final authService = AuthService();

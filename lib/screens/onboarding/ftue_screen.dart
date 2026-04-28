@@ -105,14 +105,10 @@ class _FtueScreenState extends State<FtueScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           // Logo placeholder (replace with Image.asset when logo is added)
-          Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(50),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: const Icon(Icons.auto_stories, size: 56, color: Colors.white),
+          Image.asset(
+            'assets/images/logo_splash.png',
+            width: 120,
+            height: 120,
           )
               .animate()
               .scale(

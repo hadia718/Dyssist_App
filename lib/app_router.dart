@@ -18,6 +18,8 @@ import 'screens/onboarding/sso_name_screen.dart';
 import 'screens/onboarding/parent_onboarding_screen.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/auth/login_page.dart';
+import 'screens/auth/forgot_password_screen.dart';
+import 'screens/auth/email_verification_screen.dart';
 
 // ── Child screens ──────────────────────────────────────────
 import 'screens/child/child_dashboard_screen.dart';
@@ -89,6 +91,8 @@ class AppRoutes {
   static const String auth               = '/auth';
   static const String loginPage          = '/login';
   static const String ssoNameCollection  = '/sso-name';
+  static const String forgotPassword     = '/forgot-password';
+  static const String emailVerification  = '/email-verification';
   static const String secureParent       = '/secure-parent';
   static const String setPin             = '/set-pin';
 
@@ -189,6 +193,18 @@ class AppRouter {
             role: args['role'] as String? ?? 'parent',
             onAuthenticate: args['onAuthenticate'] as void Function(bool, Map<String, dynamic>?)?
                 ?? (_, __) {},
+          ),
+          settings,
+        );
+
+      case AppRoutes.forgotPassword:
+        return _route(const ForgotPasswordScreen(), settings);
+
+      case AppRoutes.emailVerification:
+        return _route(
+          EmailVerificationScreen(
+            email: args['email'] as String? ?? '',
+            role: args['role'] as String? ?? 'parent',
           ),
           settings,
         );
@@ -643,6 +659,17 @@ class AppRouter {
         );
 
       default:
+        // Handle Supabase auth callback URLs that may arrive as route names
+        // (e.g. error=access_denied&error_code=otp_expired&...)
+        final routeName = settings.name ?? '';
+        if (routeName.contains('error=') ||
+            routeName.contains('access_token=') ||
+            routeName.contains('refresh_token=') ||
+            routeName.contains('login-callback')) {
+          // This is an auth callback — just show the FTUE screen.
+          // The auth state listener in main.dart will handle the actual logic.
+          return _route(const FtueScreen(), settings);
+        }
         return _notFound(settings);
     }
   }

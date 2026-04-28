@@ -1,680 +1,502 @@
-// lib/screens/assessment/quick_naming_screen.dart
-
+// lib/screens/assesment/quick_naming_screen.dart
+import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../services/ran_api_service.dart';
+import 'ran_results_widget.dart';
 
-// ─── Data Model ───────────────────────────────────────────────────────────────
+enum _Phase { categorySelect, ready, recording, analyzing, results, timedDone }
 
 class _Category {
-  final String id;
-  final String name;
-  final String emoji;
+  final String id, name, emoji;
   final List<String> items;
-
-  const _Category({
-    required this.id,
-    required this.name,
-    required this.emoji,
-    required this.items,
-  });
+  final bool aiPowered;
+  const _Category(this.id, this.name, this.emoji, this.items, {this.aiPowered = false});
 }
-
-// ─── QuickNamingScreen ────────────────────────────────────────────────────────
 
 class QuickNamingScreen extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onComplete;
-
-  const QuickNamingScreen({
-    super.key,
-    required this.onBack,
-    required this.onComplete,
-  });
-
+  const QuickNamingScreen({super.key, required this.onBack, required this.onComplete});
   @override
   State<QuickNamingScreen> createState() => _QuickNamingScreenState();
 }
 
-class _QuickNamingScreenState extends State<QuickNamingScreen>
-    with TickerProviderStateMixin {
-  // ── State ──────────────────────────────────────────────────────────────────
-  String? _categoryId;
-  bool _started = false;
-
-  static const List<_Category> _categories = [
-    _Category(
-      id: 'colors',
-      name: 'Colors',
-      emoji: '🎨',
-      items: ['🔴', '🔵', '🟢', '🟡', '🟣', '🟠'],
-    ),
-    _Category(
-      id: 'animals',
-      name: 'Animals',
-      emoji: '🦁',
-      items: ['🐕', '🐈', '🐘', '🦒', '🐻', '🐼'],
-    ),
-    _Category(
-      id: 'shapes',
-      name: 'Shapes',
-      emoji: '⭐',
-      items: ['⭐', '❤️', '⬛', '🔺', '🔷', '⚫'],
-    ),
+class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProviderStateMixin {
+  static const _categories = [
+    _Category('colors', 'Colors', '🎨', ['red','blue','green','yellow'], aiPowered: true),
+    _Category('animals', 'Animals', '🦁', ['🐕','🐈','🐘','🦒','🐻','🐼']),
+    _Category('shapes', 'Shapes', '⭐', ['⭐','❤️','⬛','🔺','🔷','⚫']),
   ];
 
-  _Category? get _selected =>
-      _categories.where((c) => c.id == _categoryId).firstOrNull;
+  _Category? _cat;
+  _Phase _phase = _Phase.categorySelect;
+  List<String> _targetColors = [];
+  RanResult? _result;
+  String? _errorMsg;
 
-  // ── Progress animation ─────────────────────────────────────────────────────
+  // Recordings
+  final _recorder = AudioRecorder();
+  String? _recordingPath;
+
+  // Animations
   late AnimationController _progressCtrl;
   late Animation<double> _progressAnim;
-
-  // ── Green light pulse ──────────────────────────────────────────────────────
   late AnimationController _lightCtrl;
   late Animation<double> _lightScale;
-
-  // ── Waveform bars ──────────────────────────────────────────────────────────
   late List<AnimationController> _waveCtrl;
   late List<Animation<double>> _waveScale;
-
-  // ── Ready emoji entrance ───────────────────────────────────────────────────
-  late AnimationController _readyCtrl;
-  late Animation<double> _readyScale;
 
   @override
   void initState() {
     super.initState();
-
-    // Progress bar starts at 25 %
-    _progressCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600));
-    _progressAnim = Tween<double>(begin: 0.25, end: 0.25)
-        .animate(CurvedAnimation(parent: _progressCtrl, curve: Curves.easeOut));
-
-    // Green light
-    _lightCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1000))
-      ..repeat(reverse: true);
-    _lightScale = Tween<double>(begin: 1.0, end: 1.2)
-        .animate(CurvedAnimation(parent: _lightCtrl, curve: Curves.easeInOut));
-
-    // Waveform — 5 bars with staggered repeat
-    _waveCtrl = List.generate(
-      5,
-          (i) => AnimationController(
-          vsync: this, duration: const Duration(milliseconds: 500))
-        ..repeat(reverse: true),
-    );
+    _progressCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _progressAnim = Tween<double>(begin: 0.15, end: 0.15).animate(_progressCtrl);
+    _lightCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+    _lightScale = Tween<double>(begin: 1.0, end: 1.25).animate(CurvedAnimation(parent: _lightCtrl, curve: Curves.easeInOut));
+    _waveCtrl = List.generate(5, (i) => AnimationController(vsync: this, duration: const Duration(milliseconds: 450))..repeat(reverse: true));
     _waveScale = _waveCtrl.asMap().entries.map((e) {
-      Future.delayed(Duration(milliseconds: e.key * 100),
-              () { if (mounted) e.value.repeat(reverse: true); });
-      return Tween<double>(begin: 0.5, end: 1.5)
-          .animate(CurvedAnimation(parent: e.value, curve: Curves.easeInOut));
+      Future.delayed(Duration(milliseconds: e.key * 90), () {
+        if (mounted) { e.value.repeat(reverse: true); }
+      });
+      return Tween<double>(begin: 0.4, end: 1.6).animate(CurvedAnimation(parent: e.value, curve: Curves.easeInOut));
     }).toList();
-
-    // Ready emoji
-    _readyCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _readyScale = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _readyCtrl, curve: Curves.elasticOut));
   }
 
   @override
   void dispose() {
     _progressCtrl.dispose();
     _lightCtrl.dispose();
-    for (final c in _waveCtrl) {
-      c.dispose();
-    }
-    _readyCtrl.dispose();
+    for (final c in _waveCtrl) { c.dispose(); }
+    _recorder.dispose();
     super.dispose();
   }
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
-
-  void _selectCategory(String id) {
-    setState(() => _categoryId = id);
-    _animateProgress(0.50);
-    _readyCtrl.forward(from: 0);
-  }
-
-  void _handleStart() {
-    setState(() => _started = true);
-    _animateProgress(1.0);
-    Future.delayed(const Duration(seconds: 5), () {
-      if (mounted) widget.onComplete();
-    });
-  }
-
-  void _animateProgress(double to) {
+  void _setProgress(double v) {
     final from = _progressAnim.value;
-    _progressAnim = Tween<double>(begin: from, end: to)
-        .animate(CurvedAnimation(parent: _progressCtrl, curve: Curves.easeOut));
+    _progressAnim = Tween<double>(begin: from, end: v).animate(CurvedAnimation(parent: _progressCtrl, curve: Curves.easeOut));
     _progressCtrl.forward(from: 0);
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
+  void _selectCategory(_Category c) {
+    setState(() { _cat = c; _phase = _Phase.ready; });
+    _setProgress(0.4);
+    if (c.aiPowered) {
+      final rng = Random();
+      final pool = ['red','blue','green','yellow'];
+      _targetColors = List.generate(5, (_) => pool[rng.nextInt(pool.length)]);
+    }
+  }
+
+  Future<void> _startRecording() async {
+    final hasPermission = await _recorder.hasPermission();
+    if (!hasPermission) {
+      if (mounted) _showError('Microphone permission denied. Please allow it in Settings.');
+      return;
+    }
+    final dir = await getTemporaryDirectory();
+    _recordingPath = '${dir.path}/ran_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 16000), path: _recordingPath!);
+    setState(() { _phase = _Phase.recording; });
+    _setProgress(0.75);
+  }
+
+  Future<void> _stopAndAnalyze() async {
+    final path = await _recorder.stop();
+    if (path == null) { _showError('Recording failed. Please try again.'); return; }
+    setState(() { _phase = _Phase.analyzing; _errorMsg = null; });
+    _setProgress(0.9);
+    try {
+      final result = await RanApiService.analyzeRan(
+        audioFile: File(path),
+        targetColors: _targetColors,
+        studentAge: 9, // TODO: pass actual student age from profile
+      );
+      if (mounted) setState(() { _result = result; _phase = _Phase.results; _setProgress(1.0); });
+    } on RanApiException catch (e) {
+      if (mounted) _showError('Analysis failed: ${e.message}');
+    } catch (e) {
+      if (mounted) _showError('Unexpected error. Check your connection.');
+    }
+  }
+
+  void _showError(String msg) {
+    setState(() { _errorMsg = msg; _phase = _Phase.ready; });
+    _setProgress(0.4);
+  }
+
+  void _handleTimedStart() {
+    setState(() { _phase = _Phase.recording; });
+    _setProgress(0.75);
+    Future.delayed(const Duration(seconds: 6), () {
+      if (mounted && _phase == _Phase.recording) setState(() { _phase = _Phase.timedDone; _setProgress(1.0); });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
-      body: Column(
-        children: [
-          // Sticky header
-          _StickyHeader(
-            onBack: widget.onBack,
-            progressAnim: _progressAnim,
-            progressCtrl: _progressCtrl,
-          ),
-
-          // Body
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: _categoryId == null
-                    ? _CategorySelection(
-                  key: const ValueKey('select'),
-                  categories: _categories,
-                  onSelect: _selectCategory,
-                )
-                    : !_started
-                    ? _ReadyScreen(
-                  key: const ValueKey('ready'),
-                  category: _selected!,
-                  scaleAnim: _readyScale,
-                  onStart: _handleStart,
-                )
-                    : _ActiveNaming(
-                  key: const ValueKey('active'),
-                  category: _selected!,
-                  lightScale: _lightScale,
-                  waveScales: _waveScale,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      body: Column(children: [
+        _header(),
+        Expanded(child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          child: _body(),
+        )),
+      ]),
     );
   }
-}
 
-// ─── _StickyHeader ────────────────────────────────────────────────────────────
-
-class _StickyHeader extends StatelessWidget {
-  final VoidCallback onBack;
-  final Animation<double> progressAnim;
-  final AnimationController progressCtrl;
-
-  const _StickyHeader({
-    required this.onBack,
-    required this.progressAnim,
-    required this.progressCtrl,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _header() {
     return SafeArea(
       bottom: false,
       child: Container(
         color: Colors.white,
-        child: Column(
-          children: [
-            Padding(
-              padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: onBack,
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded,
-                          size: 22, color: Color(0xFF6366F1)),
-                    ),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Quick Naming ⚡',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 40),
-                ],
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(children: [
+              GestureDetector(
+                onTap: widget.onBack,
+                child: Container(padding: const EdgeInsets.all(8),
+                  child: const Icon(Icons.arrow_back_ios_new_rounded, size: 22, color: Color(0xFF6366F1))),
               ),
+              const Expanded(child: Text('Quick Naming ⚡',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
+              const SizedBox(width: 40),
+            ]),
+          ),
+          AnimatedBuilder(
+            animation: _progressAnim,
+            builder: (_, __) => LinearProgressIndicator(
+              value: _progressAnim.value, minHeight: 4,
+              backgroundColor: const Color(0xFFE5E7EB),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
             ),
-            AnimatedBuilder(
-              animation: progressAnim,
-              builder: (_, __) => LinearProgressIndicator(
-                value: progressAnim.value,
-                minHeight: 4,
-                backgroundColor: const Color(0xFFE5E7EB),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFFF59E0B)),
-              ),
-            ),
-            const Divider(height: 1, color: Color(0xFFE5E7EB)),
-          ],
-        ),
+          ),
+          const Divider(height: 1, color: Color(0xFFE5E7EB)),
+        ]),
       ),
     );
   }
+
+  Widget _body() {
+    switch (_phase) {
+      case _Phase.categorySelect:
+        return _CategorySelect(key: const ValueKey('sel'), categories: _categories, onSelect: _selectCategory);
+      case _Phase.ready:
+        return _ReadyView(key: const ValueKey('ready'), cat: _cat!,
+          errorMsg: _errorMsg,
+          onStart: _cat!.aiPowered ? _startRecording : _handleTimedStart);
+      case _Phase.recording:
+        return _cat!.aiPowered
+            ? _RecordingView(key: const ValueKey('rec'), colors: _targetColors,
+                lightScale: _lightScale, waveScales: _waveScale, onStop: _stopAndAnalyze)
+            : _TimedView(key: const ValueKey('timed'), cat: _cat!,
+                lightScale: _lightScale, waveScales: _waveScale);
+      case _Phase.analyzing:
+        return const _AnalyzingView(key: ValueKey('analyzing'));
+      case _Phase.results:
+        return RanResultsWidget(key: const ValueKey('results'), result: _result!, onComplete: widget.onComplete);
+      case _Phase.timedDone:
+        return _TimedDoneView(key: const ValueKey('done'), onComplete: widget.onComplete);
+    }
+  }
 }
 
-// ─── _CategorySelection ───────────────────────────────────────────────────────
+// ── Category Selection ────────────────────────────────────────────────────────
 
-class _CategorySelection extends StatelessWidget {
+class _CategorySelect extends StatelessWidget {
   final List<_Category> categories;
-  final void Function(String) onSelect;
-
-  const _CategorySelection({
-    super.key,
-    required this.categories,
-    required this.onSelect,
-  });
+  final void Function(_Category) onSelect;
+  const _CategorySelect({super.key, required this.categories, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const Text(
-          'Choose what to name! 🎯',
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+      child: Column(children: [
+        const Text('Choose what to name! 🎯',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF333333),
-          ),
-        ),
-        const SizedBox(height: 16),
-        ...categories.asMap().entries.map((entry) => Padding(
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+        const SizedBox(height: 20),
+        ...categories.map((c) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: _CategoryTile(
-            category: entry.value,
-            index: entry.key,
-            onTap: () => onSelect(entry.value.id),
+          child: GestureDetector(
+            onTap: () => onSelect(c),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 8, offset: Offset(0, 2))],
+              ),
+              child: Row(children: [
+                Text(c.emoji, style: const TextStyle(fontSize: 36)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(c.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  if (c.aiPowered)
+                    const Text('✨ AI-powered analysis', style: TextStyle(fontSize: 12, color: Color(0xFF6366F1))),
+                ])),
+                const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF)),
+              ]),
+            ),
           ),
         )),
-      ],
+      ]),
     );
   }
 }
 
-class _CategoryTile extends StatefulWidget {
-  final _Category category;
-  final int index;
-  final VoidCallback onTap;
+// ── Ready ─────────────────────────────────────────────────────────────────────
 
-  const _CategoryTile({
-    required this.category,
-    required this.index,
-    required this.onTap,
-  });
-
-  @override
-  State<_CategoryTile> createState() => _CategoryTileState();
-}
-
-class _CategoryTileState extends State<_CategoryTile>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 350));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _slide = Tween<Offset>(begin: const Offset(-0.15, 0), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    Future.delayed(Duration(milliseconds: widget.index * 100),
-            () { if (mounted) _ctrl.forward(); });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cat = widget.category;
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x14000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Text(cat.emoji,
-                    style: const TextStyle(fontSize: 36)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    cat.name,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333),
-                    ),
-                  ),
-                ),
-                // Preview — first 3 items
-                Row(
-                  children: cat.items
-                      .take(3)
-                      .map((item) => Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Text(item,
-                        style: const TextStyle(fontSize: 20)),
-                  ))
-                      .toList(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── _ReadyScreen ─────────────────────────────────────────────────────────────
-
-class _ReadyScreen extends StatefulWidget {
-  final _Category category;
-  final Animation<double> scaleAnim;
+class _ReadyView extends StatelessWidget {
+  final _Category cat;
+  final String? errorMsg;
   final VoidCallback onStart;
-
-  const _ReadyScreen({
-    super.key,
-    required this.category,
-    required this.scaleAnim,
-    required this.onStart,
-  });
-
-  @override
-  State<_ReadyScreen> createState() => _ReadyScreenState();
-}
-
-class _ReadyScreenState extends State<_ReadyScreen> {
-  bool _pressed = false;
+  const _ReadyView({super.key, required this.cat, required this.errorMsg, required this.onStart});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const SizedBox(height: 32),
-
-        // Category emoji entrance
-        ScaleTransition(
-          scale: widget.scaleAnim,
-          child: Text(widget.category.emoji,
-              style: const TextStyle(fontSize: 72)),
-        ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+      child: Column(children: [
+        Text(cat.emoji, style: const TextStyle(fontSize: 72)),
         const SizedBox(height: 20),
-
-        Text(
-          'Get Ready!',
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF333333),
-          ),
-        ),
+        const Text('Get Ready!', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
         const SizedBox(height: 12),
         Text(
-          'Name each ${widget.category.name.toLowerCase()} as fast as you can when you see the green light!',
+          cat.aiPowered
+              ? 'Name each colored box as fast as you can when you see the green light!'
+              : 'Name each ${cat.name.toLowerCase()} as fast as you can when you see the green light!',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
         ),
-        const SizedBox(height: 28),
-
-        // Start button
-        GestureDetector(
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) {
-            setState(() => _pressed = false);
-            widget.onStart();
-          },
-          onTapCancel: () => setState(() => _pressed = false),
-          child: AnimatedScale(
-            scale: _pressed ? 0.95 : 1.0,
-            duration: const Duration(milliseconds: 100),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 36, vertical: 16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF10B981), Color(0xFF059669)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                "I'm Ready!",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── _ActiveNaming ────────────────────────────────────────────────────────────
-
-class _ActiveNaming extends StatefulWidget {
-  final _Category category;
-  final Animation<double> lightScale;
-  final List<Animation<double>> waveScales;
-
-  const _ActiveNaming({
-    super.key,
-    required this.category,
-    required this.lightScale,
-    required this.waveScales,
-  });
-
-  @override
-  State<_ActiveNaming> createState() => _ActiveNamingState();
-}
-
-class _ActiveNamingState extends State<_ActiveNaming>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _fadeCtrl;
-  late Animation<double> _fade;
-
-  @override
-  void initState() {
-    super.initState();
-    _fadeCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _fade = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut));
-    _fadeCtrl.forward();
-  }
-
-  @override
-  void dispose() {
-    _fadeCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _fade,
-      child: Column(
-        children: [
-          // Green light
+        if (cat.aiPowered) ...[
           const SizedBox(height: 8),
-          AnimatedBuilder(
-            animation: widget.lightScale,
-            builder: (_, __) => Transform.scale(
-              scale: widget.lightScale.value,
-              child: Container(
-                width: 80,
-                height: 80,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF10B981),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0xCC10B981),
-                      blurRadius: 40,
-                      spreadRadius: 4,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'GO! Name them all!',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF10B981),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Items grid — 3 columns
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            children: widget.category.items.asMap().entries.map((entry) {
-              return _ItemCard(emoji: entry.value, index: entry.key);
-            }).toList(),
-          ),
-          const SizedBox(height: 28),
-
-          // Waveform
-          const Icon(Icons.mic_rounded,
-              size: 40, color: Color(0xFFEF4444)),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: widget.waveScales.map((anim) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: AnimatedBuilder(
-                  animation: anim,
-                  builder: (_, __) => Transform.scale(
-                    scaleY: anim.value,
-                    child: Container(
-                      width: 6,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Recording your voice...',
-            style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(8)),
+            child: const Text('🎙️ Your voice will be analyzed by AI', style: TextStyle(fontSize: 12, color: Color(0xFF6366F1))),
           ),
         ],
-      ),
+        if (errorMsg != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFCA5A5))),
+            child: Text(errorMsg!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 13)),
+          ),
+        ],
+        const SizedBox(height: 32),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: onStart,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            child: const Text("I'm Ready!", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ]),
     );
   }
 }
 
-class _ItemCard extends StatefulWidget {
-  final String emoji;
-  final int index;
-  const _ItemCard({required this.emoji, required this.index});
+// ── AI Recording (Colors) ─────────────────────────────────────────────────────
 
-  @override
-  State<_ItemCard> createState() => _ItemCardState();
-}
+class _RecordingView extends StatelessWidget {
+  final List<String> colors;
+  final Animation<double> lightScale;
+  final List<Animation<double>> waveScales;
+  final VoidCallback onStop;
 
-class _ItemCardState extends State<_ItemCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _scale;
+  static const _colorHex = {
+    'red':    Color(0xFFE74C3C),
+    'blue':   Color(0xFF2980B9),
+    'green':  Color(0xFF27AE60),
+    'yellow': Color(0xFFF1C40F),
+  };
 
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _scale = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut));
-    Future.delayed(Duration(milliseconds: widget.index * 80),
-            () { if (mounted) _ctrl.forward(); });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+  const _RecordingView({super.key, required this.colors, required this.lightScale,
+    required this.waveScales, required this.onStop});
 
   @override
   Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _scale,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 12,
-              offset: Offset(0, 4),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      child: Column(children: [
+        AnimatedBuilder(
+          animation: lightScale,
+          builder: (_, __) => Transform.scale(
+            scale: lightScale.value,
+            child: Container(width: 72, height: 72,
+              decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0xAA10B981), blurRadius: 36, spreadRadius: 4)]),
             ),
-          ],
+          ),
         ),
-        child: Center(
-          child: Text(widget.emoji,
-              style: const TextStyle(fontSize: 44)),
+        const SizedBox(height: 10),
+        const Text('GO! Name each color!',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
+        const SizedBox(height: 20),
+        // Color boxes
+        Wrap(spacing: 10, runSpacing: 10,
+          alignment: WrapAlignment.center,
+          children: colors.asMap().entries.map((e) {
+            final bg = _colorHex[e.value] ?? const Color(0xFF777777);
+            final fg = e.value == 'yellow' ? Colors.black87 : Colors.white;
+            return Container(
+              width: 80, height: 80,
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14),
+                boxShadow: [BoxShadow(color: bg.withValues(alpha: 0.4), blurRadius: 10)]),
+              alignment: Alignment.center,
+              child: Text('${e.key + 1}', style: TextStyle(color: fg, fontSize: 22, fontWeight: FontWeight.w700)),
+            );
+          }).toList(),
         ),
-      ),
+        const SizedBox(height: 24),
+        const Icon(Icons.mic_rounded, size: 36, color: Color(0xFFEF4444)),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center,
+          children: waveScales.map((a) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: AnimatedBuilder(
+              animation: a,
+              builder: (_, __) => Transform.scale(scaleY: a.value,
+                child: Container(width: 6, height: 22,
+                  decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(4))),
+              ),
+            ),
+          )).toList(),
+        ),
+        const SizedBox(height: 8),
+        const Text('Recording...', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          onPressed: onStop,
+          icon: const Icon(Icons.stop_rounded),
+          label: const Text('Stop & Analyze', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ]),
     );
+  }
+}
+
+// ── Timed (Animals/Shapes) ────────────────────────────────────────────────────
+
+class _TimedView extends StatelessWidget {
+  final _Category cat;
+  final Animation<double> lightScale;
+  final List<Animation<double>> waveScales;
+  const _TimedView({super.key, required this.cat, required this.lightScale, required this.waveScales});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      child: Column(children: [
+        AnimatedBuilder(
+          animation: lightScale,
+          builder: (_, __) => Transform.scale(
+            scale: lightScale.value,
+            child: Container(width: 72, height: 72,
+              decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0xAA10B981), blurRadius: 36, spreadRadius: 4)]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text('GO! Name all the ${cat.name.toLowerCase()}!',
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
+        const SizedBox(height: 20),
+        GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 12, mainAxisSpacing: 12,
+          children: cat.items.map((item) => Container(
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
+              boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 3))]),
+            child: Center(child: Text(item, style: const TextStyle(fontSize: 44))),
+          )).toList(),
+        ),
+        const SizedBox(height: 24),
+        Row(mainAxisAlignment: MainAxisAlignment.center,
+          children: waveScales.map((a) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: AnimatedBuilder(
+              animation: a,
+              builder: (_, __) => Transform.scale(scaleY: a.value,
+                child: Container(width: 6, height: 22,
+                  decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(4))),
+              ),
+            ),
+          )).toList(),
+        ),
+        const SizedBox(height: 8),
+        const Text('Recording your voice...', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+      ]),
+    );
+  }
+}
+
+// ── Analyzing ────────────────────────────────────────────────────────────────
+
+class _AnalyzingView extends StatelessWidget {
+  const _AnalyzingView({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const CircularProgressIndicator(color: Color(0xFF6366F1), strokeWidth: 3),
+      const SizedBox(height: 20),
+      const Text('Analyzing your response...', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+      const SizedBox(height: 8),
+      Text('Whisper AI is processing your audio', style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
+      const SizedBox(height: 4),
+      Text('This may take up to 30 seconds', style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
+    ]));
+  }
+}
+
+// ── Timed Done ────────────────────────────────────────────────────────────────
+
+class _TimedDoneView extends StatelessWidget {
+  final VoidCallback onComplete;
+  const _TimedDoneView({super.key, required this.onComplete});
+  @override
+  Widget build(BuildContext context) {
+    return Center(child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Text('🎉', style: TextStyle(fontSize: 72)),
+        const SizedBox(height: 16),
+        const Text('Great job!', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+        const SizedBox(height: 12),
+        const Text('You completed the naming task.', textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 16, color: Color(0xFF6B7280))),
+        const SizedBox(height: 32),
+        SizedBox(width: double.infinity, child: ElevatedButton(
+          onPressed: onComplete,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: const Text('Continue', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        )),
+      ]),
+    ));
   }
 }

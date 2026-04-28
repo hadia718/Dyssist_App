@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: dyssist-ran-api
+    env: python
+    rootDir: ran_api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false   # Set manually in Render dashboard → Environment
+    healthCheckPath: /health

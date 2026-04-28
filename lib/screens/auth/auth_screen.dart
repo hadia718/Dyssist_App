@@ -23,12 +23,14 @@ class _AuthScreenState extends State<AuthScreen>
     with SingleTickerProviderStateMixin {
   bool _isSignUp = false;
   bool _showPassword = false;
+  bool _showConfirmPassword = false;
   bool _isLoading = false;
   String? _errorMessage;
 
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
@@ -55,6 +57,7 @@ class _AuthScreenState extends State<AuthScreen>
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -71,6 +74,10 @@ class _AuthScreenState extends State<AuthScreen>
     }
   }
 
+  bool _isValidEmail(String email) {
+    return RegExp(r'^[\w\-.+]+@([\w-]+\.)+[\w-]{2,}$').hasMatch(email);
+  }
+
   // ── Auth logic ─────────────────────────────────────────────────
 
 
@@ -85,12 +92,22 @@ class _AuthScreenState extends State<AuthScreen>
         // Validation
         if (_nameController.text.trim().isEmpty ||
             _emailController.text.trim().isEmpty ||
-            _passwordController.text.trim().isEmpty) {
+            _passwordController.text.trim().isEmpty ||
+            _confirmPasswordController.text.trim().isEmpty) {
           setState(() => _errorMessage = 'Please fill in all fields.');
+          return;
+        }
+        if (!_isValidEmail(_emailController.text.trim())) {
+          setState(() => _errorMessage = 'Please enter a valid email address.');
           return;
         }
         if (_passwordController.text.trim().length < 6) {
           setState(() => _errorMessage = 'Password must be at least 6 characters.');
+          return;
+        }
+        if (_passwordController.text.trim() !=
+            _confirmPasswordController.text.trim()) {
+          setState(() => _errorMessage = 'Passwords do not match.');
           return;
         }
 
@@ -102,15 +119,25 @@ class _AuthScreenState extends State<AuthScreen>
         );
 
         if (response.user != null && mounted) {
-          // After signup, go to child profile setup
-          Navigator.pushNamedAndRemoveUntil(
-              context, AppRoutes.childProfileSetup, (r) => false);
+          // Navigate to email verification screen
+          Navigator.pushNamed(
+            context,
+            AppRoutes.emailVerification,
+            arguments: {
+              'email': _emailController.text.trim(),
+              'role': widget.role,
+            },
+          );
         }
       } else {
-        // Hardcoded teacher credential (remove when real backend is ready)
-        if (_emailController.text.trim() == 'teacher@dyssist.com' &&
-            _passwordController.text.trim() == 'teacher123') {
-          if (mounted) await _navigateAfterLogin('teacher');
+        // Login validation
+        if (_emailController.text.trim().isEmpty ||
+            _passwordController.text.trim().isEmpty) {
+          setState(() => _errorMessage = 'Please fill in all fields.');
+          return;
+        }
+        if (!_isValidEmail(_emailController.text.trim())) {
+          setState(() => _errorMessage = 'Please enter a valid email address.');
           return;
         }
 
@@ -121,15 +148,28 @@ class _AuthScreenState extends State<AuthScreen>
         );
 
         if (mounted) {
+          // Check if email is verified
+          if (!authService.isEmailVerified) {
+            Navigator.pushNamed(
+              context,
+              AppRoutes.emailVerification,
+              arguments: {
+                'email': _emailController.text.trim(),
+                'role': widget.role,
+              },
+            );
+            return;
+          }
+
           final profile = await authService.getProfile();
           final role = profile?['role'] as String? ?? widget.role;
-          await _navigateAfterLogin(role);  // ← add await
+          await _navigateAfterLogin(role);
         }
       }
     } on AuthException catch (e) {
       setState(() => _errorMessage = e.message);
     } catch (e) {
-      setState(() => _errorMessage = e.toString()); // ← show real error
+      setState(() => _errorMessage = e.toString());
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -147,6 +187,7 @@ class _AuthScreenState extends State<AuthScreen>
 
       if (mounted) {
         final isComplete = await authService.isProfileComplete();
+        if (!mounted) return;
         if (!isComplete) {
           // New Google user — collect name
           Navigator.pushNamed(
@@ -172,7 +213,8 @@ class _AuthScreenState extends State<AuthScreen>
     } on AuthException catch (e) {
       setState(() => _errorMessage = e.message);
     } catch (e) {
-      setState(() => _errorMessage = 'Google sign in failed. Please try again.');
+      debugPrint('Google Sign-In Error: $e');
+      setState(() => _errorMessage = 'Google sign in failed: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -207,7 +249,7 @@ class _AuthScreenState extends State<AuthScreen>
     }
   }
 
-  // ── Build (unchanged from your original) ───────────────────────
+  // ── Build ───────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +275,8 @@ class _AuthScreenState extends State<AuthScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _buildBackButton(),
+                const SizedBox(height: 16),
                 _buildLogo(size: 64),
                 const SizedBox(height: 24),
                 _buildHeader(titleSize: 28, subtitleSize: 15),
@@ -329,6 +373,25 @@ class _AuthScreenState extends State<AuthScreen>
     );
   }
 
+  Widget _buildBackButton() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: GestureDetector(
+        onTap: () => Navigator.pop(context),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
+          ),
+          child: const Icon(Icons.arrow_back_rounded,
+              color: Color(0xFF6B7280), size: 20),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLogo({required double size}) {
     return Center(
       child: Image.asset('assets/images/logo.png',
@@ -347,7 +410,9 @@ class _AuthScreenState extends State<AuthScreen>
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF333333))),
         const SizedBox(height: 8),
-        Text('Log in or create an account to continue',
+        Text(_isSignUp
+            ? 'Create an account to get started'
+            : 'Log in to continue your journey',
             textAlign: TextAlign.center,
             style:
             TextStyle(fontSize: subtitleSize, color: const Color(0xFF6B7280))),
@@ -371,6 +436,7 @@ class _AuthScreenState extends State<AuthScreen>
   Widget _buildSSOButtons() {
     return Column(
       children: [
+        // Google SSO
         _SSOButton(
           onTap: _isLoading ? () {} : _handleGoogleLogin,
           backgroundColor: Colors.white,
@@ -380,16 +446,16 @@ class _AuthScreenState extends State<AuthScreen>
           icon: const Icon(Icons.g_mobiledata,
               size: 24, color: Color(0xFF4285F4)),
         ),
-        const SizedBox(height: 12),
-        // Apple SSO — placeholder for now, wire up later if needed
-        _SSOButton(
-          onTap: () {},
-          backgroundColor: Colors.black,
-          borderColor: Colors.black,
-          textColor: Colors.white,
-          label: 'Continue with Apple',
-          icon: const Icon(Icons.apple, size: 24, color: Colors.white),
-        ),
+        // Apple SSO — commented out until Apple Developer account is set up
+        // const SizedBox(height: 12),
+        // _SSOButton(
+        //   onTap: () {},
+        //   backgroundColor: Colors.black,
+        //   borderColor: Colors.black,
+        //   textColor: Colors.white,
+        //   label: 'Continue with Apple',
+        //   icon: const Icon(Icons.apple, size: 24, color: Colors.white),
+        // ),
       ],
     );
   }
@@ -412,6 +478,7 @@ class _AuthScreenState extends State<AuthScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Full Name (sign-up only)
         if (_isSignUp) ...[
           _buildLabel('Full Name'),
           const SizedBox(height: 8),
@@ -421,6 +488,8 @@ class _AuthScreenState extends State<AuthScreen>
               icon: Icons.person_outline),
           const SizedBox(height: 16),
         ],
+
+        // Email
         _buildLabel('Email'),
         const SizedBox(height: 8),
         _buildTextField(
@@ -429,11 +498,13 @@ class _AuthScreenState extends State<AuthScreen>
             icon: Icons.mail_outline,
             keyboardType: TextInputType.emailAddress),
         const SizedBox(height: 16),
+
+        // Password
         _buildLabel('Password'),
         const SizedBox(height: 8),
         _buildTextField(
           controller: _passwordController,
-          hint: 'Enter your password',
+          hint: _isSignUp ? 'Create a password (min 6 characters)' : 'Enter your password',
           icon: Icons.lock_outline,
           obscureText: !_showPassword,
           suffixIcon: IconButton(
@@ -447,6 +518,50 @@ class _AuthScreenState extends State<AuthScreen>
                 setState(() => _showPassword = !_showPassword),
           ),
         ),
+
+        // Confirm Password (sign-up only)
+        if (_isSignUp) ...[
+          const SizedBox(height: 16),
+          _buildLabel('Confirm Password'),
+          const SizedBox(height: 8),
+          _buildTextField(
+            controller: _confirmPasswordController,
+            hint: 'Re-enter your password',
+            icon: Icons.lock_outline,
+            obscureText: !_showConfirmPassword,
+            suffixIcon: IconButton(
+              icon: Icon(
+                  _showConfirmPassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: const Color(0xFF9CA3AF),
+                  size: 20),
+              onPressed: () => setState(
+                  () => _showConfirmPassword = !_showConfirmPassword),
+            ),
+          ),
+        ],
+
+        // Forgot password (login only)
+        if (!_isSignUp) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              onTap: () =>
+                  Navigator.pushNamed(context, AppRoutes.forgotPassword),
+              child: const Text(
+                'Forgot Password?',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6366F1),
+                ),
+              ),
+            ),
+          ),
+        ],
+
         // Error message
         if (_errorMessage != null) ...[
           const SizedBox(height: 12),
@@ -474,11 +589,14 @@ class _AuthScreenState extends State<AuthScreen>
         const SizedBox(height: 24),
         _buildSubmitButton(),
         const SizedBox(height: 16),
+
+        // Toggle sign-up / login
         Center(
           child: GestureDetector(
             onTap: () => setState(() {
               _isSignUp = !_isSignUp;
               _errorMessage = null;
+              _confirmPasswordController.clear();
             }),
             child: RichText(
               text: TextSpan(
@@ -631,7 +749,7 @@ class _SSOButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withAlpha(13),
                 blurRadius: 3,
                 offset: const Offset(0, 1))
           ],

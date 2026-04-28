@@ -274,7 +274,7 @@ class _ChildProfileSetupScreenState extends State<ChildProfileSetupScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 1.0,
+        childAspectRatio: 0.95, // slightly taller to fit emoji + label
       ),
       itemCount: _avatars.length,
       itemBuilder: (context, index) {
@@ -400,13 +400,13 @@ class _AnimatedAvatarCardState extends State<_AnimatedAvatarCard>
                   children: [
                     Text(
                       widget.avatar.emoji,
-                      style: const TextStyle(fontSize: 52), // Big size to match design
+                      style: const TextStyle(fontSize: 42),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     Text(
                       widget.avatar.name,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF333333),
                       ),
