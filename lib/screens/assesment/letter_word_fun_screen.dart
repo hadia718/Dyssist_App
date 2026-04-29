@@ -18,6 +18,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../services/report_service.dart';
+import '../../services/assessment_models.dart';
 
 // ─── App Config  ──────────────────────────────────────────────────────────────
 // Create  lib/config/app_config.dart  with the content below and load these
@@ -601,31 +603,190 @@ class QuestionBank {
 
 class AnswerChecker {
   static const Map<String, List<String>> _letterNameMap = {
-    'a': ['a', 'ay', 'eh', 'hey', 'ae', 'eight', 'aye', 'alphabet a', 'ah', 'i', 'and', 'an'],
-    'b': ['b', 'be', 'bee', 'pea', 'bee', 'me', 'bead', 'beat', 'alphabet b', 'bee'],
+    'a': [
+      'a',
+      'ay',
+      'eh',
+      'hey',
+      'ae',
+      'eight',
+      'aye',
+      'alphabet a',
+      'ah',
+      'i',
+      'and',
+      'an'
+    ],
+    'b': [
+      'b',
+      'be',
+      'bee',
+      'pea',
+      'bee',
+      'me',
+      'bead',
+      'beat',
+      'alphabet b',
+      'bee'
+    ],
     'c': ['c', 'see', 'sea', 'si', 'she', 'seen', 'scene', 'alphabet c', 'sea'],
-    'd': ['d', 'de', 'dee', 'the', 'di', 'do', 'day', 'deep', 'alphabet d', 'dee'],
+    'd': [
+      'd',
+      'de',
+      'dee',
+      'the',
+      'di',
+      'do',
+      'day',
+      'deep',
+      'alphabet d',
+      'dee'
+    ],
     'e': ['e', 'ee', 'he', 'the', 'she', 'eat', 'each', 'alphabet e', 'ea'],
     'f': ['f', 'ef', 'eff', 'if', 'off', 'after', 'half', 'alphabet f', 'eff'],
     'g': ['g', 'gee', 'ji', 'jee', 'jay', 'jeep', 'gym', 'alphabet g', 'jee'],
-    'h': ['h', 'aitch', 'haitch', 'age', 'each', 'edge', 'h', 'alphabet h', 'aitch'],
-    'i': ['i', 'eye', 'ai', 'aye', 'hi', 'high', 'eye', 'i', 'alphabet i', 'ai'],
+    'h': [
+      'h',
+      'aitch',
+      'haitch',
+      'age',
+      'each',
+      'edge',
+      'h',
+      'alphabet h',
+      'aitch'
+    ],
+    'i': [
+      'i',
+      'eye',
+      'ai',
+      'aye',
+      'hi',
+      'high',
+      'eye',
+      'i',
+      'alphabet i',
+      'ai'
+    ],
     'j': ['j', 'jay', 'je', 'jae', 'gee', 'joke', 'joy', 'alphabet j', 'jay'],
-    'k': ['k', 'kay', 'ca', 'ke', 'okay', 'can', 'key', 'cake', 'alphabet k', 'kay'],
+    'k': [
+      'k',
+      'kay',
+      'ca',
+      'ke',
+      'okay',
+      'can',
+      'key',
+      'cake',
+      'alphabet k',
+      'kay'
+    ],
     'l': ['l', 'el', 'ell', 'all', 'hell', 'well', 'alphabet l', 'ell'],
     'm': ['m', 'em', 'emma', 'am', 'and', 'my', 'me', 'alphabet m', 'emm'],
     'n': ['n', 'en', 'inn', 'an', 'and', 'in', 'on', 'no', 'alphabet n', 'enn'],
     'o': ['o', 'oh', 'owe', 'a', 'all', 'old', 'over', 'alphabet o', 'ohh'],
-    'p': ['p', 'pe', 'pee', 'pi', 'b', 'pea', 'pie', 'pay', 'alphabet p', 'pee'],
-    'q': ['q', 'queue', 'cue', 'kyun', 'ku', 'kyu', 'que', 'u', 'you', 'cute', 'alphabet q', 'cue'],
+    'p': [
+      'p',
+      'pe',
+      'pee',
+      'pi',
+      'b',
+      'pea',
+      'pie',
+      'pay',
+      'alphabet p',
+      'pee'
+    ],
+    'q': [
+      'q',
+      'queue',
+      'cue',
+      'kyun',
+      'ku',
+      'kyu',
+      'que',
+      'u',
+      'you',
+      'cute',
+      'alphabet q',
+      'cue'
+    ],
     'r': ['r', 'are', 'ar', 'our', 'or', 'art', 'car', 'alphabet r', 'are'],
-    's': ['s', 'es', 'ess', 'is', 'as', 'has', 'yes', 'us', 'alphabet s', 'ess'],
-    't': ['t', 'te', 'tee', 'ti', 'to', 'too', 'two', 'tea', 'tie', 'alphabet t', 'tee'],
+    's': [
+      's',
+      'es',
+      'ess',
+      'is',
+      'as',
+      'has',
+      'yes',
+      'us',
+      'alphabet s',
+      'ess'
+    ],
+    't': [
+      't',
+      'te',
+      'tee',
+      'ti',
+      'to',
+      'too',
+      'two',
+      'tea',
+      'tie',
+      'alphabet t',
+      'tee'
+    ],
     'u': ['u', 'you', 'yew', 'view', 'to', 'do', 'who', 'alphabet u', 'yew'],
-    'v': ['v', 've', 'vee', 'vi', 'we', 'the', 'view', 'very', 'alphabet v', 'vee'],
-    'w': ['w', 'double u', 'doubleu', 'doubleyou', 'double you', 'you', 'we', 'way', 'alphabet w', 'double u'],
-    'x': ['x', 'ex', 'eks', 'acts', 'axe', 'eggs', 'extra', 'alphabet x', 'eks'],
-    'y': ['y', 'why', 'wi', 'wye', 'white', 'way', 'weigh', 'my', 'eye', 'i', 'alphabet y', 'why'],
+    'v': [
+      'v',
+      've',
+      'vee',
+      'vi',
+      'we',
+      'the',
+      'view',
+      'very',
+      'alphabet v',
+      'vee'
+    ],
+    'w': [
+      'w',
+      'double u',
+      'doubleu',
+      'doubleyou',
+      'double you',
+      'you',
+      'we',
+      'way',
+      'alphabet w',
+      'double u'
+    ],
+    'x': [
+      'x',
+      'ex',
+      'eks',
+      'acts',
+      'axe',
+      'eggs',
+      'extra',
+      'alphabet x',
+      'eks'
+    ],
+    'y': [
+      'y',
+      'why',
+      'wi',
+      'wye',
+      'white',
+      'way',
+      'weigh',
+      'my',
+      'eye',
+      'i',
+      'alphabet y',
+      'why'
+    ],
     'z': ['z', 'zed', 'zee', 'ze', 'the', 'zoo', 'alphabet z', 'zee'],
   };
 
@@ -659,37 +820,370 @@ class AnswerChecker {
   };
 
   static const Map<String, List<String>> _nonsenseWordMap = {
-    'zat': ['that', 'sat', 'zap', 'zag', 'zad', 'zac', 'z a t', 'z-a-t', 'fat', 'hat', 'vat', 'zat'],
-    'pog': ['pop', 'pod', 'peg', 'pug', 'hog', 'bog', 'poker', 'polar', 'pool', 'page', 'pong', 'pog', 'paw'],
-    'bix': ['bits', 'big', 'fix', 'mix', 'six', 'bike', 'back', 'box', 'pics', 'picks', 'pix', 'bix'],
-    'fum': ['from', 'fun', 'farm', 'firm', 'some', 'thumb', 'form', 'foam', 'phone', 'fine', 'film', 'fum'],
-    'vep': ['step', 'vet', 'web', 'very', 'vip', 'map', 'vape', 'veep', 'beep', 'bet', 'wet', 'vop', 'vep'],
-    'dul': ['dual', 'dull', 'doll', 'dell', 'bull', 'do', 'due', 'duly', 'door', 'dale', 'dul'],
+    'zat': [
+      'that',
+      'sat',
+      'zap',
+      'zag',
+      'zad',
+      'zac',
+      'z a t',
+      'z-a-t',
+      'fat',
+      'hat',
+      'vat',
+      'zat'
+    ],
+    'pog': [
+      'pop',
+      'pod',
+      'peg',
+      'pug',
+      'hog',
+      'bog',
+      'poker',
+      'polar',
+      'pool',
+      'page',
+      'pong',
+      'pog',
+      'paw'
+    ],
+    'bix': [
+      'bits',
+      'big',
+      'fix',
+      'mix',
+      'six',
+      'bike',
+      'back',
+      'box',
+      'pics',
+      'picks',
+      'pix',
+      'bix'
+    ],
+    'fum': [
+      'from',
+      'fun',
+      'farm',
+      'firm',
+      'some',
+      'thumb',
+      'form',
+      'foam',
+      'phone',
+      'fine',
+      'film',
+      'fum'
+    ],
+    'vep': [
+      'step',
+      'vet',
+      'web',
+      'very',
+      'vip',
+      'map',
+      'vape',
+      'veep',
+      'beep',
+      'bet',
+      'wet',
+      'vop',
+      'vep'
+    ],
+    'dul': [
+      'dual',
+      'dull',
+      'doll',
+      'dell',
+      'bull',
+      'do',
+      'due',
+      'duly',
+      'door',
+      'dale',
+      'dul'
+    ],
     'nek': ['neck', 'next', 'net', 'nick', 'knick', 'neck'],
-    'wog': ['walk', 'work', 'vog', 'vob', 'log', 'fog', 'wag', 'wig', 'woke', 'log', 'walk', 'wog'],
-    'jib': ['job', 'gym', 'jet', 'bib', 'jibe', 'chip', 'cheap', 'jump', 'jab', 'gem', 'jib', 'jip', 'gyp', 'chip', 'skip'],
-    'rop': ['rope', 'rock', 'rob', 'rap', 'rip', 'rub', 'rod', 'road', 'wrote', 'roll', 'rop', 'wrap', 'up', 'hope', 'help', 'off', 'raw', 'top', 'hop'],
-    'tuv': ['tough', 'tv', 'tub', 'top', 'dove', 'two', 'tube', 'to', 'too', 'tab', 'tuv', 'move', 'of', 'off', 'above', 'have'],
-    'maz': ['mass', 'max', 'mad', 'maze', 'may', 'map', 'mouse', 'mess', 'maz', 'math', 'mace', 'match'],
-    'lef': ['left', 'leaf', 'life', 'laugh', 'lift', 'led', 'let', 'leafy', 'laughing', 'lef', 'less', 'level', 'if', 'off', 'f', 'ef'],
-    'hib': ['hip', 'hit', 'hide', 'him', 'hub', 'herb', 'hib', 'head', 'hip hop', 'his', 'hip'],
-    'kud': ['could', 'good', 'kid', 'cod', 'card', 'could', 'kind', 'cold', 'kud'],
-    'sov': ['soft', 'solve', 'save', 'so', 'soave', 'serve', 'soap', 'soup', 'salt', 'self', 'sov', 'saw', 'solve', 'south'],
+    'wog': [
+      'walk',
+      'work',
+      'vog',
+      'vob',
+      'log',
+      'fog',
+      'wag',
+      'wig',
+      'woke',
+      'log',
+      'walk',
+      'wog'
+    ],
+    'jib': [
+      'job',
+      'gym',
+      'jet',
+      'bib',
+      'jibe',
+      'chip',
+      'cheap',
+      'jump',
+      'jab',
+      'gem',
+      'jib',
+      'jip',
+      'gyp',
+      'chip',
+      'skip'
+    ],
+    'rop': [
+      'rope',
+      'rock',
+      'rob',
+      'rap',
+      'rip',
+      'rub',
+      'rod',
+      'road',
+      'wrote',
+      'roll',
+      'rop',
+      'wrap',
+      'up',
+      'hope',
+      'help',
+      'off',
+      'raw',
+      'top',
+      'hop'
+    ],
+    'tuv': [
+      'tough',
+      'tv',
+      'tub',
+      'top',
+      'dove',
+      'two',
+      'tube',
+      'to',
+      'too',
+      'tab',
+      'tuv',
+      'move',
+      'of',
+      'off',
+      'above',
+      'have'
+    ],
+    'maz': [
+      'mass',
+      'max',
+      'mad',
+      'maze',
+      'may',
+      'map',
+      'mouse',
+      'mess',
+      'maz',
+      'math',
+      'mace',
+      'match'
+    ],
+    'lef': [
+      'left',
+      'leaf',
+      'life',
+      'laugh',
+      'lift',
+      'led',
+      'let',
+      'leafy',
+      'laughing',
+      'lef',
+      'less',
+      'level',
+      'if',
+      'off',
+      'f',
+      'ef'
+    ],
+    'hib': [
+      'hip',
+      'hit',
+      'hide',
+      'him',
+      'hub',
+      'herb',
+      'hib',
+      'head',
+      'hip hop',
+      'his',
+      'hip'
+    ],
+    'kud': [
+      'could',
+      'good',
+      'kid',
+      'cod',
+      'card',
+      'could',
+      'kind',
+      'cold',
+      'kud'
+    ],
+    'sov': [
+      'soft',
+      'solve',
+      'save',
+      'so',
+      'soave',
+      'serve',
+      'soap',
+      'soup',
+      'salt',
+      'self',
+      'sov',
+      'saw',
+      'solve',
+      'south'
+    ],
     'gat': ['get', 'got', 'gate', 'gap', 'gas', 'gat'],
-    'piv': ['pivot', 'pin', 'pig', 'pav', 'pave', 'peave', 'five', 'give', 'if', 'live', 'leave', 'beef', 'peep', 'brief', 'pipe', 'bit', 'piv', 'it', 'of', 'with', 'be', 'peev', 'piff', 'iv'],
-    'dox': ['dogs', 'box', 'ducks', 'dock', 'dots', 'dark', 'box', 'duck', 'dot', 'dox'],
-    'feg': ['fig', 'fog', 'flag', 'fake', 'fed', 'fey', 'face', 'fog', 'bag', 'fag', 'feg'],
-    'bup': ['pup', 'bus', 'but', 'bob', 'bub', 'beep', 'up', 'cup', 'pop', 'pup', 'book', 'buck', 'bup', 'butt', 'tub', 'sub'],
-    'niz': ['nice', 'knees', 'near', 'noise', 'niece', 'news', 'night', 'knife', 'niz', 'needs', 'is', 'as'],
+    'piv': [
+      'pivot',
+      'pin',
+      'pig',
+      'pav',
+      'pave',
+      'peave',
+      'five',
+      'give',
+      'if',
+      'live',
+      'leave',
+      'beef',
+      'peep',
+      'brief',
+      'pipe',
+      'bit',
+      'piv',
+      'it',
+      'of',
+      'with',
+      'be',
+      'peev',
+      'piff',
+      'iv'
+    ],
+    'dox': [
+      'dogs',
+      'box',
+      'ducks',
+      'dock',
+      'dots',
+      'dark',
+      'box',
+      'duck',
+      'dot',
+      'dox'
+    ],
+    'feg': [
+      'fig',
+      'fog',
+      'flag',
+      'fake',
+      'fed',
+      'fey',
+      'face',
+      'fog',
+      'bag',
+      'fag',
+      'feg'
+    ],
+    'bup': [
+      'pup',
+      'bus',
+      'but',
+      'bob',
+      'bub',
+      'beep',
+      'up',
+      'cup',
+      'pop',
+      'pup',
+      'book',
+      'buck',
+      'bup',
+      'butt',
+      'tub',
+      'sub'
+    ],
+    'niz': [
+      'nice',
+      'knees',
+      'near',
+      'noise',
+      'niece',
+      'news',
+      'night',
+      'knife',
+      'niz',
+      'needs',
+      'is',
+      'as'
+    ],
     'cag': ['cage', 'can', 'cog', 'cake', 'cap', 'cage', 'cog', 'cag'],
-    'tep': ['tip', 'tap', 'step', 'top', 'tape', 'temp', 'test', 'take', 'deep', 'tep', 'type', 'the', 'p', 'step'],
+    'tep': [
+      'tip',
+      'tap',
+      'step',
+      'top',
+      'tape',
+      'temp',
+      'test',
+      'take',
+      'deep',
+      'tep',
+      'type',
+      'the',
+      'p',
+      'step'
+    ],
     'ef': ['f', 'if', 'off', 'eff', 'eh', 'f', 'half', 'leaf', 'lef'],
-    'wux': ['works', 'wax', 'wash', 'walks', 'weeks', 'books', 'bucks', 'ducks', 'box', 'walks', 'wux'],
-    'zig': ['wig', 'big', 'dig', 'fig', 'pig', 'ziggy', 'sig', 'zip', 'zag', 'wig', 'zig'],
+    'wux': [
+      'works',
+      'wax',
+      'wash',
+      'walks',
+      'weeks',
+      'books',
+      'bucks',
+      'ducks',
+      'box',
+      'walks',
+      'wux'
+    ],
+    'zig': [
+      'wig',
+      'big',
+      'dig',
+      'fig',
+      'pig',
+      'ziggy',
+      'sig',
+      'zip',
+      'zag',
+      'wig',
+      'zig'
+    ],
   };
 
   static String normalize(String text) {
-    return text.trim().toLowerCase().replaceAll(RegExp(r"[.,'\-]"), '').replaceAll(RegExp(r'\s+'), ' ');
+    return text
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r"[.,'\-]"), '')
+        .replaceAll(RegExp(r'\s+'), ' ');
   }
 
   static int _levenshtein(String s, String t) {
@@ -702,9 +1196,12 @@ class AnswerChecker {
       v1[0] = i + 1;
       for (int j = 0; j < t.length; j++) {
         int cost = (s[i] == t[j]) ? 0 : 1;
-        v1[j + 1] = [v1[j] + 1, v0[j + 1] + 1, v0[j] + cost].reduce((a, b) => a < b ? a : b);
+        v1[j + 1] = [v1[j] + 1, v0[j + 1] + 1, v0[j] + cost]
+            .reduce((a, b) => a < b ? a : b);
       }
-      for (int j = 0; j < t.length + 1; j++) { v0[j] = v1[j]; }
+      for (int j = 0; j < t.length + 1; j++) {
+        v0[j] = v1[j];
+      }
     }
     return v0[t.length];
   }
@@ -718,7 +1215,9 @@ class AnswerChecker {
 
     if (mode == QuizMode.letterRecognition) {
       final accepted = _letterNameMap[a] ?? [a];
-      for (final w in words) { if (accepted.contains(w)) return true; }
+      for (final w in words) {
+        if (accepted.contains(w)) return true;
+      }
       if (accepted.contains(s)) return true;
 
       // Substring matching for variations like "A A"
@@ -734,15 +1233,19 @@ class AnswerChecker {
       final aHash = _getPhoneticHash(a);
 
       // 1. Precise & Substring Match
-      if (s == a || words.contains(a) || joined == a || s.contains(a)) return true;
-      for (final w in words) { if (accepted.contains(w)) return true; }
+      if (s == a || words.contains(a) || joined == a || s.contains(a))
+        return true;
+      for (final w in words) {
+        if (accepted.contains(w)) return true;
+      }
       for (final variant in accepted) {
         if (s.contains(variant)) return true;
         if (joined.contains(variant)) return true;
       }
 
       // 2. Phonetic Hash Match
-      if (_getPhoneticHash(s) == aHash || _getPhoneticHash(joined) == aHash) return true;
+      if (_getPhoneticHash(s) == aHash || _getPhoneticHash(joined) == aHash)
+        return true;
       for (final w in words) {
         final wh = _getPhoneticHash(w);
         if (wh.isEmpty) continue;
@@ -762,24 +1265,30 @@ class AnswerChecker {
       return false;
     }
 
-    if (mode == QuizMode.simpleWord) { return s == a || words.contains(a); }
+    if (mode == QuizMode.simpleWord) {
+      return s == a || words.contains(a);
+    }
 
     if (mode == QuizMode.nonsenseWord) {
       final joined = s.replaceAll(' ', '');
 
       // 1. Precise match
-      if (s == a || words.contains(a) || joined == a || s.contains(a)) return true;
+      if (s == a || words.contains(a) || joined == a || s.contains(a))
+        return true;
 
       // 2. Phonetic Hash Matching (Entirely New Strategy)
       final aHash = _getPhoneticHash(a);
       for (final w in words) {
         if (_getPhoneticHash(w) == aHash) return true;
       }
-      if (_getPhoneticHash(s) == aHash || _getPhoneticHash(joined) == aHash) return true;
+      if (_getPhoneticHash(s) == aHash || _getPhoneticHash(joined) == aHash)
+        return true;
 
       // 3. Fallback: Dictionary match
       final accepted = _nonsenseWordMap[a] ?? [a];
-      for (final w in words) { if (accepted.contains(w)) return true; }
+      for (final w in words) {
+        if (accepted.contains(w)) return true;
+      }
 
       // 4. Fallback: Skeleton Levenshtein (Lenient)
       final sCons = s.replaceAll(RegExp(r'[aeiou\s]'), '');
@@ -806,15 +1315,24 @@ class AnswerChecker {
     final res = StringBuffer();
     for (int i = 0; i < consonants.length; i++) {
       final char = consonants[i];
-      if ('pb'.contains(char)) res.write('1');
-      else if ('td'.contains(char)) res.write('2');
-      else if ('kgcq'.contains(char)) res.write('3');
-      else if ('fv'.contains(char)) res.write('4');
-      else if ('szthx'.contains(char)) res.write('5');
-      else if ('mn'.contains(char)) res.write('6');
-      else if ('lr'.contains(char)) res.write('7');
-      else if ('whyj'.contains(char)) res.write('8');
-      else res.write(char);
+      if ('pb'.contains(char))
+        res.write('1');
+      else if ('td'.contains(char))
+        res.write('2');
+      else if ('kgcq'.contains(char))
+        res.write('3');
+      else if ('fv'.contains(char))
+        res.write('4');
+      else if ('szthx'.contains(char))
+        res.write('5');
+      else if ('mn'.contains(char))
+        res.write('6');
+      else if ('lr'.contains(char))
+        res.write('7');
+      else if ('whyj'.contains(char))
+        res.write('8');
+      else
+        res.write(char);
     }
     return res.toString();
   }
@@ -883,11 +1401,13 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   // We track whether the user has explicitly stopped to avoid double-submits.
   bool _webListeningActive = false;
   bool _heardSound = false;
-  int _charOffset = 0; // EXPERT: Track where the current question's speech starts in the continuous stream
+  int _charOffset =
+      0; // EXPERT: Track where the current question's speech starts in the continuous stream
 
   // ── Saving state ──────────────────────────────────────────────────────────
   bool _saving = false;
   bool _saved = false;
+  bool _isGeneratingReport = false;
 
   // ── Manual Silence Detection ──────────────────────────────────────────────
   // Used to "flush" single-syllable inputs like "R" or "Y" that get stuck
@@ -929,7 +1449,8 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   // ── Speech initialisation ─────────────────────────────────────────────────
   Future<void> _initSpeech() async {
     _speechAvailable = await _speech.initialize(
-      finalTimeout: const Duration(milliseconds: 2000), // Give engine more time to process short letters
+      finalTimeout: const Duration(
+          milliseconds: 2000), // Give engine more time to process short letters
       onError: (e) {
         debugPrint('STT error: ${e.errorMsg}');
         if (!mounted) return;
@@ -954,7 +1475,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
       onStatus: (status) {
         debugPrint('STT status: $status');
         if ((status == stt.SpeechToText.doneStatus ||
-            status == stt.SpeechToText.notListeningStatus) &&
+                status == stt.SpeechToText.notListeningStatus) &&
             mounted) {
           if (_listening) {
             setState(() {
@@ -981,8 +1502,8 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
         .animate(CurvedAnimation(parent: _cardCtrl, curve: Curves.easeOut));
 
     _pulseCtrl =
-    AnimationController(vsync: this, duration: const Duration(seconds: 2))
-      ..repeat(reverse: true);
+        AnimationController(vsync: this, duration: const Duration(seconds: 2))
+          ..repeat(reverse: true);
     _pulse = Tween<double>(begin: 1.0, end: 1.04)
         .animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
 
@@ -1142,7 +1663,10 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
           _silenceTimer?.cancel();
           _silenceTimer = Timer(const Duration(milliseconds: 900), () {
-            if (_listening && mounted && !_submitted && _spokenText.isNotEmpty) {
+            if (_listening &&
+                mounted &&
+                !_submitted &&
+                _spokenText.isNotEmpty) {
               _speech.stop();
               _doSubmit(_spokenText);
             }
@@ -1176,13 +1700,14 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
           if (level < 2.0) {
             // Aggressive timeouts ONLY for Sounding and Nonsense
-            final isAggressive = _mode == QuizMode.letterSound || _mode == QuizMode.nonsenseWord;
+            final isAggressive =
+                _mode == QuizMode.letterSound || _mode == QuizMode.nonsenseWord;
             final timeout = isAggressive
-                ? (_spokenText.isEmpty 
-                    ? const Duration(milliseconds: 800) 
+                ? (_spokenText.isEmpty
+                    ? const Duration(milliseconds: 800)
                     : const Duration(milliseconds: 500))
-                : (_spokenText.isEmpty 
-                    ? const Duration(milliseconds: 2500) 
+                : (_spokenText.isEmpty
+                    ? const Duration(milliseconds: 2500)
                     : const Duration(milliseconds: 1500));
 
             _silenceTimer ??= Timer(timeout, () {
@@ -1266,11 +1791,11 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
         'accuracy_percent': pct,
         'question_breakdown': _history
             .map((h) => {
-          'prompt': h.question.display,
-          'answer': h.question.answer,
-          'spoken': h.spoken,
-          'correct': h.correct,
-        })
+                  'prompt': h.question.display,
+                  'answer': h.question.answer,
+                  'spoken': h.spoken,
+                  'correct': h.correct,
+                })
             .toList(),
         'created_at': DateTime.now().toIso8601String(),
       });
@@ -1305,8 +1830,8 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
         child: _screen == 0
             ? _buildModeSelection()
             : _screen == 1
-            ? _buildQuiz()
-            : _buildResults(),
+                ? _buildQuiz()
+                : _buildResults(),
       ),
     );
   }
@@ -1373,7 +1898,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                           child: const Text(
                             '🌐 Web mode: allow mic access when prompted by your browser.',
                             style:
-                            TextStyle(fontSize: 11, color: Colors.white70),
+                                TextStyle(fontSize: 11, color: Colors.white70),
                           ),
                         ),
                       ],
@@ -1389,9 +1914,9 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                         letterSpacing: 1.5)),
                 const SizedBox(height: 12),
                 ...QuizMode.values.map((mode) => _ModeCard(
-                  mode: mode,
-                  onTap: () => _startQuiz(mode),
-                )),
+                      mode: mode,
+                      onTap: () => _startQuiz(mode),
+                    )),
               ],
             ),
           ),
@@ -1432,7 +1957,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
               const SizedBox(width: 8),
               Container(
                 padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                       colors: [_purple, Color(0xFF8B5CF6)]),
@@ -1475,7 +2000,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                       decoration: BoxDecoration(
                         color: _amber.withValues(alpha: 0.12),
                         border:
-                        Border.all(color: _amber.withValues(alpha: 0.4)),
+                            Border.all(color: _amber.withValues(alpha: 0.4)),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Text('⚠️ Dyslexia Focus Word',
@@ -1609,261 +2134,229 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
   Widget _buildResults() {
     final total = _questions.length;
-    final correct = _history.where((h) => h.correct).length;
-    final wrong = total - correct;
-    final pct = (correct / total * 100).round();
+    final correctCount = _history.where((h) => h.correct).length;
+    final pct = total > 0 ? (correctCount / total * 100).roundToDouble() : 0.0;
 
-    String grade, gradeEmoji;
-    List<Color> gradientColors;
+    String riskLevel, riskLabel, riskEmoji;
+    Color riskColor, riskBg;
 
-    if (pct >= 90) {
-      grade = '⭐ Outstanding!';
-      gradeEmoji = '🏆';
-      gradientColors = [const Color(0xFFF59E0B), const Color(0xFFFBBF24)];
-    } else if (pct >= 75) {
-      grade = '🎉 Great Work!';
-      gradeEmoji = '🌟';
-      gradientColors = [_green, const Color(0xFF34D399)];
-    } else if (pct >= 55) {
-      grade = '👍 Good Job!';
-      gradeEmoji = '😊';
-      gradientColors = [const Color(0xFF3B82F6), const Color(0xFF60A5FA)];
-    } else if (pct >= 35) {
-      grade = '📚 Keep Trying!';
-      gradeEmoji = '💪';
-      gradientColors = [_purple, const Color(0xFF8B5CF6)];
+    if (pct >= 85) {
+      riskLevel = 'low_risk';
+      riskLabel = 'Low Risk';
+      riskEmoji = '🟢';
+      riskColor = const Color(0xFF10B981);
+      riskBg = const Color(0xFFE6F9F0);
+    } else if (pct >= 60) {
+      riskLevel = 'at_risk';
+      riskLabel = 'At Risk';
+      riskEmoji = '🟡';
+      riskColor = const Color(0xFFF59E0B);
+      riskBg = const Color(0xFFFFF8E1);
     } else {
-      grade = '🌱 Just Starting';
-      gradeEmoji = '🌱';
-      gradientColors = [const Color(0xFF6B7280), const Color(0xFF9CA3AF)];
+      riskLevel = 'high_risk';
+      riskLabel = 'High Risk';
+      riskEmoji = '🔴';
+      riskColor = const Color(0xFFEF4444);
+      riskBg = const Color(0xFFFDECEA);
     }
+
+    final modeLabel = _mode == QuizMode.letterRecognition
+        ? 'Letter Recognition'
+        : _mode == QuizMode.letterSound
+            ? 'Letter Sounding'
+            : _mode == QuizMode.simpleWord
+                ? 'Simple Word'
+                : 'Nonsense Word';
 
     return Column(
       key: const ValueKey('results'),
       children: [
         _buildTopBar(
-          title: 'Results',
+          title: 'Assessment Results',
           showFontControls: false,
           onBack: () => setState(() => _screen = 0),
         ),
         Expanded(
           child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
             child: Column(
               children: [
+                const Center(
+                  child: Text('🏆', style: TextStyle(fontSize: 70)),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Assessment Complete!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1F2937),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Great job! You\'ve completed this module.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: Color(0xFF6B7280)),
+                ),
+                const SizedBox(height: 32),
+
+                // Score card
                 Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.all(20),
-                  padding: const EdgeInsets.all(28),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_purple, Color(0xFF6D28D9)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: _purple.withValues(alpha: 0.35),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
                       ),
                     ],
                   ),
                   child: Column(
                     children: [
-                      Text(gradeEmoji, style: const TextStyle(fontSize: 56)),
-                      const SizedBox(height: 8),
-                      const Text('Quiz Complete!',
-                          style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
-                      const SizedBox(height: 4),
-                      Text(_mode.label,
-                          style: const TextStyle(
-                              fontSize: 13, color: Colors.white70)),
-                      const SizedBox(height: 20),
-                      Text('$correct',
-                          style: const TextStyle(
-                              fontSize: 72,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              height: 1)),
-                      Text('out of $total questions',
-                          style: const TextStyle(
-                              fontSize: 13, color: Colors.white60)),
-                      const SizedBox(height: 16),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: LinearProgressIndicator(
-                          value: pct / 100,
-                          minHeight: 10,
-                          backgroundColor: Colors.white24,
-                          valueColor:
-                          const AlwaysStoppedAnimation<Color>(Colors.white),
+                      Text(
+                        '${pct.toInt()}%',
+                        style: TextStyle(
+                          fontSize: 64,
+                          fontWeight: FontWeight.w900,
+                          color: riskColor,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      _StatBox(
-                          value: '$correct', label: 'Correct ✅', color: _green),
-                      const SizedBox(width: 12),
-                      _StatBox(
-                          value: '$wrong', label: 'Incorrect ❌', color: _red),
-                      const SizedBox(width: 12),
-                      _StatBox(
-                          value: '$pct%', label: 'Accuracy', color: _amber),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 20),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: gradientColors),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Text(grade,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white)),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _saving
-                      ? const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                          width: 14,
-                          height: 14,
-                          child:
-                          CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 8),
-                      Text('Saving results…',
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: riskBg,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Text(
+                          '$riskEmoji $riskLabel',
                           style: TextStyle(
-                              fontSize: 12, color: Color(0xFF6B7280))),
-                    ],
-                  )
-                      : _saved
-                      ? const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.cloud_done_rounded,
-                          size: 16, color: _green),
-                      SizedBox(width: 6),
-                      Text('Results saved!',
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: _green,
-                              fontWeight: FontWeight.w700)),
-                    ],
-                  )
-                      : const SizedBox.shrink(),
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () => setState(() => _screen = 0),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _purple,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30)),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: riskColor,
+                          ),
+                        ),
                       ),
-                      child: const Text('🔄 Try Another Mode',
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: widget.onComplete,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        side: const BorderSide(color: _purple),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30)),
+                      const SizedBox(height: 16),
+                      Text(
+                        pct >= 85
+                            ? 'Excellent accuracy! Keep up the great work.'
+                            : pct >= 60
+                                ? 'Good progress. A bit more practice will help!'
+                                : 'Consider reviewing this module to improve accuracy.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
                       ),
-                      child: const Text('Done ✓',
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: _purple)),
-                    ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+
+                // Breakdown card
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Question Breakdown',
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1F2937))),
-                      const SizedBox(height: 12),
-                      ..._history.map((h) => Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border:
-                          Border.all(color: const Color(0xFFE5E7EB)),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(h.correct ? '✅' : '❌',
-                                style: const TextStyle(fontSize: 16)),
-                            const SizedBox(width: 10),
-                            Text(h.question.display,
-                                style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    color: _purple)),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                  h.correct ? 'Correct Match' : 'You: "${h.spoken}"',
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFF6B7280))),
-                            ),
-                            Text(h.correct ? '+1 pt' : '0 pt',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: h.correct
-                                        ? _amber
-                                        : const Color(0xFF9CA3AF))),
-                          ],
-                        ),
-                      )),
+                      const Text(
+                        'Module Performance',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1F2937)),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildBreakdownItem(
+                        label: modeLabel,
+                        correct: correctCount,
+                        total: total,
+                        color: riskColor,
+                      ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // Download Button
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_purple, Color(0xFF8B5CF6)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _purple.withValues(alpha: 0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ElevatedButton.icon(
+                    onPressed: _isGeneratingReport ? null : _downloadPDFReport,
+                    icon: _isGeneratingReport
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Icon(Icons.download_rounded, color: Colors.white),
+                    label: Text(
+                      _isGeneratingReport ? 'Generating...' : 'Download Report (PDF)',
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      minimumSize: const Size(double.infinity, 56),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Return Home Button
+                OutlinedButton(
+                  onPressed: widget.onBack,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    minimumSize: const Size(double.infinity, 56),
+                    side: const BorderSide(color: _purple, width: 2),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Text(
+                    'Return Home',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: _purple),
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -1873,6 +2366,108 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
         ),
       ],
     );
+  }
+
+  Widget _buildBreakdownItem({
+    required String label,
+    required int correct,
+    required int total,
+    required Color color,
+  }) {
+    final double pct = total > 0 ? correct / total : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4B5563))),
+            Text('$correct/$total',
+                style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1F2937))),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 10,
+            backgroundColor: const Color(0xFFE5E7EB),
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _downloadPDFReport() async {
+    setState(() => _isGeneratingReport = true);
+    try {
+      String studentName = 'Student';
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user != null) {
+        final profile = await Supabase.instance.client
+            .from('profiles')
+            .select('full_name')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (profile != null && profile['full_name'] != null) {
+          studentName = profile['full_name'];
+        }
+      }
+
+      final total = _questions.length;
+      final correctCount = _history.where((h) => h.correct).length;
+      final pct = total > 0 ? (correctCount / total * 100) : 0.0;
+
+      final historyData = _history
+          .map((h) => {
+                'prompt': h.question.display,
+                'spoken': h.spoken,
+                'correct': h.correct,
+              })
+          .toList();
+
+      final modeLabel = _mode == QuizMode.letterRecognition
+          ? 'Letter Recognition'
+          : _mode == QuizMode.letterSound
+              ? 'Letter Sounding'
+              : _mode == QuizMode.simpleWord
+                  ? 'Simple Word'
+                  : 'Nonsense Word';
+
+      final itemLabel = _mode == QuizMode.letterRecognition
+          ? 'Letter'
+          : _mode == QuizMode.letterSound
+              ? 'Letter Sound'
+              : 'Word';
+
+      final pdfBytes = await reportService.generateFunReport(
+        childName: studentName,
+        modeName: modeLabel,
+        itemLabel: itemLabel,
+        scorePercent: pct,
+        history: historyData,
+      );
+
+      await reportService.downloadReport(pdfBytes, studentName);
+    } catch (e) {
+      debugPrint('Error generating report: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to generate report: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGeneratingReport = false);
+    }
   }
 
   // ── Shared top bar ────────────────────────────────────────────────────────
@@ -1994,7 +2589,7 @@ class _ModeCard extends StatelessWidget {
               ),
               child: Center(
                   child:
-                  Text(mode.emoji, style: const TextStyle(fontSize: 24))),
+                      Text(mode.emoji, style: const TextStyle(fontSize: 24))),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -2120,8 +2715,8 @@ class _MicButton extends StatelessWidget {
                   colors: !enabled
                       ? [const Color(0xFFD1D5DB), const Color(0xFF9CA3AF)]
                       : listening
-                      ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
-                      : [const Color(0xFF10B981), const Color(0xFF059669)],
+                          ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
+                          : [const Color(0xFF10B981), const Color(0xFF059669)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -2138,12 +2733,12 @@ class _MicButton extends StatelessWidget {
               ),
               child: listening
                   ? Center(
-                child: Icon(Icons.mic_rounded,
-                    size: 48 + (soundLevel.abs() / 4).clamp(0, 12),
-                    color: Colors.white),
-              )
+                      child: Icon(Icons.mic_rounded,
+                          size: 48 + (soundLevel.abs() / 4).clamp(0, 12),
+                          color: Colors.white),
+                    )
                   : const Icon(Icons.mic_rounded,
-                  size: 48, color: Colors.white),
+                      size: 48, color: Colors.white),
             ),
           ],
         ),

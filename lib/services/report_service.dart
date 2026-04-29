@@ -342,6 +342,183 @@ class ReportService {
       await Printing.sharePdf(bytes: pdfBytes, filename: filename);
     }
   }
+
+  /// Specialized report for Letter & Word Fun modules
+  Future<Uint8List> generateFunReport({
+    required String childName,
+    required String modeName,
+    required String itemLabel, // New parameter
+    required double scorePercent,
+    required List<Map<String, dynamic>> history, // [{prompt, answer, spoken, correct}]
+  }) async {
+    final pdf = pw.Document();
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(40),
+        build: (context) => [
+          // ── Header ──────────────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(24),
+            decoration: pw.BoxDecoration(
+              color: const PdfColor.fromInt(0xFF7C3AED), // Purple for Fun modules
+              borderRadius: pw.BorderRadius.circular(12),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  '$modeName Assessment',
+                  style: pw.TextStyle(
+                    fontSize: 22,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Dyssist — Letter & Word Recognition Report',
+                  style: const pw.TextStyle(
+                    fontSize: 13,
+                    color: PdfColors.white,
+                  ),
+                ),
+                pw.SizedBox(height: 12),
+                pw.Row(
+                  children: [
+                    pw.Text(
+                      'Child: $childName',
+                      style: const pw.TextStyle(
+                          fontSize: 13, color: PdfColors.white),
+                    ),
+                    pw.SizedBox(width: 24),
+                    pw.Text(
+                      'Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                      style: const pw.TextStyle(
+                          fontSize: 13, color: PdfColors.white),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 24),
+
+          // ── Summary Card ────────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(20),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300),
+              borderRadius: pw.BorderRadius.circular(10),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+              children: [
+                pw.Column(
+                  children: [
+                    pw.Text(
+                      '${scorePercent.toStringAsFixed(1)}%',
+                      style: pw.TextStyle(
+                        fontSize: 36,
+                        fontWeight: pw.FontWeight.bold,
+                        color: scorePercent >= 70 ? PdfColors.green700 : PdfColors.orange700,
+                      ),
+                    ),
+                    pw.Text('Overall Accuracy',
+                        style: const pw.TextStyle(
+                            fontSize: 12, color: PdfColors.grey700)),
+                  ],
+                ),
+                pw.Column(
+                  children: [
+                    pw.Text(
+                      '${history.where((h) => h['correct'] == true).length}/${history.length}',
+                      style: pw.TextStyle(
+                        fontSize: 28,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.grey800,
+                      ),
+                    ),
+                    pw.Text('Correct Attempts',
+                        style: const pw.TextStyle(
+                            fontSize: 12, color: PdfColors.grey700)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 24),
+
+          // ── Detailed History ─────────────────────────────
+          pw.Text(
+            '$itemLabel Breakdown', // Changed from 'Word/Letter Breakdown'
+            style: pw.TextStyle(
+                fontSize: 16, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 12),
+          ...history.asMap().entries.map((entry) {
+            final i = entry.key;
+            final h = entry.value;
+            final isCorrect = h['correct'] == true;
+
+            return pw.Container(
+              margin: const pw.EdgeInsets.only(bottom: 8),
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: isCorrect
+                    ? PdfColor.fromHex('E6F9F0')
+                    : PdfColor.fromHex('FDECEA'),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Row(
+                children: [
+                  pw.Text(
+                    isCorrect ? '✓' : '✗',
+                    style: pw.TextStyle(
+                      fontSize: 14,
+                      fontWeight: pw.FontWeight.bold,
+                      color: isCorrect ? PdfColors.green700 : PdfColors.red700,
+                    ),
+                  ),
+                  pw.SizedBox(width: 12),
+                  pw.Text(
+                    '$itemLabel: ${h['prompt']}', // Changed from 'Word/Letter:'
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11),
+                  ),
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(
+                    child: pw.Text(
+                      'You said: "${h['spoken']}"',
+                      style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                    ),
+                  ),
+                  pw.Text(
+                    isCorrect ? 'MATCH' : 'MISMATCH',
+                    style: pw.TextStyle(
+                      fontSize: 9,
+                      fontWeight: pw.FontWeight.bold,
+                      color: isCorrect ? PdfColors.green : PdfColors.red,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+
+          pw.SizedBox(height: 24),
+          pw.Divider(),
+          pw.Text(
+            'Generated by Dyssist — Letter & Word Assessment Module',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey500),
+            textAlign: pw.TextAlign.center,
+          ),
+        ],
+      ),
+    );
+
+    return pdf.save();
+  }
 }
 
 final reportService = ReportService();
