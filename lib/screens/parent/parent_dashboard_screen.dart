@@ -665,14 +665,16 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: const [
-            Icon(Icons.track_changes, color: Color(0xFFF97316), size: 18),
-            SizedBox(width: 6),
-            Text('Needs Attention',
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333))),
+          Row(children: [
+            const Icon(Icons.track_changes, color: Color(0xFFF97316), size: 18),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text('Needs Attention',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF333333))),
+            ),
           ]),
           const SizedBox(height: 12),
           _bulletCheck(

@@ -313,8 +313,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
               const SizedBox(width: 8),
               ElevatedButton.icon(
                 icon: const Icon(Icons.share_outlined, size: 16),
-                label: const Text('Share with Teacher',
-                    style: TextStyle(fontSize: 13)),
+                label: const Text('Share', style: TextStyle(fontSize: 13)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5B9BD5),
                   foregroundColor: Colors.white,

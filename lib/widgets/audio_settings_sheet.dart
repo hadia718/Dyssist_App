@@ -30,7 +30,7 @@ class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
       ),
     );
     Future.delayed(const Duration(milliseconds: 500), () {
-      widget.onBack();
+      Navigator.pop(context);
     });
   }
 
@@ -139,7 +139,7 @@ class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
                 child: Row(
                   children: [
                     IconButton(
-                      onPressed: widget.onBack,
+                      onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.arrow_back_ios_new_rounded,
                           color: Color(0xFF8B5CF6)),
                       iconSize: 22,

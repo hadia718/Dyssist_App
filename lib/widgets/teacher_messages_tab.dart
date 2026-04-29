@@ -160,30 +160,47 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_view == 'chat' && _selectedParent != null) {
-      VoidCallback handleChatBack;
-      if (_isDeepLink && widget.onBack != null) {
-        handleChatBack = widget.onBack!;
-      } else if (_chatOpenedFromSelector) {
-        handleChatBack = () =>
-            setState(() {
-              _view = 'selector';
-              _chatOpenedFromSelector = false;
-            });
-      } else {
-        handleChatBack = _handleBackToInbox;
-      }
+    return SafeArea(
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (_view == 'chat') {
+            setState(() { _view = 'inbox'; _selectedParent = null; });
+          } else if (_view == 'selector' || _view == 'broadcast') {
+            setState(() { _view = 'inbox'; _searchQuery = ''; _selectedParentIds = ['1']; _selectAll = false; });
+          } else {
+            widget.onBack?.call();
+          }
+        },
+        child: Builder(builder: (context) {
+          if (_view == 'chat' && _selectedParent != null) {
+            VoidCallback handleChatBack;
+            if (_isDeepLink && widget.onBack != null) {
+              handleChatBack = widget.onBack!;
+            } else if (_chatOpenedFromSelector) {
+              handleChatBack = () =>
+                  setState(() {
+                    _view = 'selector';
+                    _chatOpenedFromSelector = false;
+                  });
+            } else {
+              handleChatBack = _handleBackToInbox;
+            }
 
-      return TeacherChatRoom(
-        parent: _selectedParent!,
-        onBack: handleChatBack,
-      );
-    }
+            return TeacherChatRoom(
+              parent: _selectedParent!,
+              onBack: handleChatBack,
+            );
+          }
 
-    if (_view == 'selector') return _buildSelector(context);
-    if (_view == 'broadcast') return _buildBroadcastPlaceholder();
+          if (_view == 'selector') return _buildSelector(context);
+          if (_view == 'broadcast') return _buildBroadcastPlaceholder();
 
-    return _buildInbox();
+          return _buildInbox();
+        }),
+      ),
+    );
   }
 
   Widget _buildInbox() {
@@ -200,7 +217,11 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                 children: [
                   if (widget.onBack != null)
                     GestureDetector(
-                      onTap: widget.onBack,
+                      onTap: () {
+                        print('BACK TAPPED');
+                        print('onBack is null: ${widget.onBack == null}');
+                        widget.onBack?.call();
+                      },
                       child: const Icon(Icons.arrow_back,
                           size: 24, color: Color(0xFF9CA3AF)),
                     ),
@@ -403,15 +424,18 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
               Row(
                 children: [
                   GestureDetector(
-                    onTap: () =>
-                        setState(() {
-                          _view = 'inbox';
-                          _searchQuery = '';
-                          _selectedParentIds = ['1'];
-                          _selectAll = false;
-                        }),
-                    child: const Icon(Icons.arrow_back,
-                        size: 24, color: Color(0xFF2D3748)),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() {
+                      _view = 'inbox';
+                      _searchQuery = '';
+                      _selectedParentIds = ['1'];
+                      _selectAll = false;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      child: const Icon(Icons.arrow_back,
+                          size: 24, color: Color(0xFF2D3748)),
+                    ),
                   ),
                   const Expanded(
                     child: Text(

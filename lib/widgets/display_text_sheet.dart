@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/font_provider.dart';
 
-enum FontStyle { standard, dyslexic, classic }
+enum FontStyle {  dyslexic, nunito  }
 enum ColorTheme { light, dark, pastel, highContrast }
 
 class DisplayTextSheet extends StatefulWidget {
@@ -14,7 +16,7 @@ class DisplayTextSheet extends StatefulWidget {
 
 class _DisplayTextSheetState extends State<DisplayTextSheet> {
   double textSize = 50;
-  FontStyle selectedFont = FontStyle.standard;
+  FontStyle selectedFont = FontStyle.dyslexic;
   ColorTheme selectedTheme = ColorTheme.light;
 
   double get previewFontSize => 16 + (textSize / 100) * 16;
@@ -22,11 +24,11 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
   String get fontFamily {
     switch (selectedFont) {
       case FontStyle.dyslexic:
-        return 'Trebuchet MS';
-      case FontStyle.classic:
-        return 'Georgia';
+        return 'OpenDyslexic';
+      case FontStyle.nunito:
+        return 'Nunito';
       default:
-        return 'Inter';
+        return 'OpenDyslexic';
     }
   }
 
@@ -57,6 +59,9 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
   }
 
   void handleApply() {
+    print('Setting font to: $fontFamily');
+    context.read<FontProvider>().setFont(fontFamily);
+    print('Font set to: ${context.read<FontProvider>().fontFamily}');
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('✨ Display settings applied!'),
@@ -65,7 +70,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
       ),
     );
     Future.delayed(const Duration(milliseconds: 500), () {
-      widget.onBack();
+      Navigator.pop(context);
     });
   }
 
@@ -74,8 +79,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
     return GestureDetector(
       onTap: () => setState(() => selectedFont = style),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 140,
+        duration: const Duration(milliseconds: 150), height: 100,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: active ? const Color(0xFFF3E8FF) : const Color(0xFFF9FAFB),
@@ -181,7 +185,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                           color: Color(0xFF333333)),
                     ),
                     GestureDetector(
-                      onTap: widget.onBack,
+                      onTap: () => Navigator.pop(context),
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -199,7 +203,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
               // Scrollable body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -286,20 +290,16 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF333333))),
                       const SizedBox(height: 12),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _fontButton(
-                                FontStyle.standard, 'Standard', 'Sans-serif'),
-                            const SizedBox(width: 10),
-                            _fontButton(FontStyle.dyslexic,
-                                'Dyslexic Friendly', 'Easy to read'),
-                            const SizedBox(width: 10),
-                            _fontButton(
-                                FontStyle.classic, 'Classic', 'Serif'),
-                          ],
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _fontButton(FontStyle.dyslexic, 'Dyslexic\nFriendly', 'Easy to read'),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _fontButton(FontStyle.nunito, 'Nunito', 'Rounded'),
+                          ),
+                        ],
                       ),
 
                       const SizedBox(height: 24),
@@ -315,17 +315,17 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                         crossAxisCount: 2,
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        crossAxisSpacing: 12,
+                        crossAxisSpacing: 8,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 2.4,
+                        childAspectRatio: 2.0,
                         children: [
                           _themeButton(
                             ColorTheme.light,
                             'Light',
                             'Default',
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(10),
@@ -339,8 +339,8 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                             'Dark',
                             'Night mode',
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF1F2937),
                                 borderRadius: BorderRadius.circular(10),
@@ -352,8 +352,8 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                             'Pastel',
                             'Recommended',
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFFF9E6),
                                 borderRadius: BorderRadius.circular(10),
@@ -377,8 +377,8 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                             'High Contrast',
                             'Enhanced',
                             Container(
-                              width: 44,
-                              height: 44,
+                              width: 36,
+                              height: 36,
                               decoration: BoxDecoration(
                                 color: Colors.black,
                                 borderRadius: BorderRadius.circular(10),

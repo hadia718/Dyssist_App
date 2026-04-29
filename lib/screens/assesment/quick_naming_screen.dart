@@ -6,15 +6,20 @@ import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../services/ran_api_service.dart';
 import 'ran_results_widget.dart';
+import '../../services/ran_storage_service.dart';
+import '../../services/auth_service.dart';
+import '../../services/supabase_client.dart';
 
 enum _Phase { categorySelect, ready, recording, analyzing, results, timedDone }
 
 class _Category {
+
   final String id, name, emoji;
   final List<String> items;
   final bool aiPowered;
   const _Category(this.id, this.name, this.emoji, this.items, {this.aiPowered = false});
 }
+
 
 class QuickNamingScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -36,6 +41,9 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
   List<String> _targetColors = [];
   RanResult? _result;
   String? _errorMsg;
+
+  String? _childId;
+  int _studentAge = 9;
 
   // Recordings
   final _recorder = AudioRecorder();
@@ -63,6 +71,23 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
       });
       return Tween<double>(begin: 0.4, end: 1.6).animate(CurvedAnimation(parent: e.value, curve: Curves.easeInOut));
     }).toList();
+    _loadChild();
+
+  }
+  Future<void> _loadChild() async {
+    final user = authService.currentUser;
+    if (user == null) return;
+    final data = await supabase
+        .from('children')
+        .select('id, age')
+        .eq('parent_id', user.id)
+        .maybeSingle();
+    if (data != null && mounted) {
+      setState(() {
+        _childId    = data['id'] as String?;
+        _studentAge = (data['age'] as int?) ?? 9;
+      });
+    }
   }
 
   @override
@@ -112,9 +137,24 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
       final result = await RanApiService.analyzeRan(
         audioFile: File(path),
         targetColors: _targetColors,
-        studentAge: 9, // TODO: pass actual student age from profile
+        studentAge: _studentAge,         // ← now uses real age
       );
-      if (mounted) setState(() { _result = result; _phase = _Phase.results; _setProgress(1.0); });
+
+      // Save to Supabase (fire-and-forget — don't block the UI)
+      if (_childId != null) {
+        RanStorageService.saveResult(
+          childId: _childId!,
+          result: result,
+        ).catchError((e) {
+          // Non-fatal: result still shows even if save fails
+          debugPrint('RAN save failed: $e');
+        });
+      }
+
+      if (mounted) {
+        setState(() { _result = result; _phase = _Phase.results; });
+        _setProgress(1.0);
+      }
     } on RanApiException catch (e) {
       if (mounted) _showError('Analysis failed: ${e.message}');
     } catch (e) {

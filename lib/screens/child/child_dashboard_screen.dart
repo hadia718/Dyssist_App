@@ -13,6 +13,7 @@ import '../../widgets/profile_tab.dart';
 import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
+import '../teacher/assignment_details_screen.dart';
 
 class ChildDashboardScreen extends StatefulWidget {
   final VoidCallback onLogout;
@@ -181,15 +182,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     }
 
     if (_currentView == 'assignments') {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Assignments'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => _handleTabChange('home'),
-          ),
-        ),
-        body: const Center(child: Text('Assignment Details')),
+      return AssignmentDetailsScreen(
+        onBack: () => setState(() => _currentView = 'home'),
       );
     }
 

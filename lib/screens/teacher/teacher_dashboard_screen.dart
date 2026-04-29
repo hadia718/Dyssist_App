@@ -7,6 +7,7 @@ import '../../widgets/teacher_side_nav.dart';
 import 'assignment_details_screen.dart';
 import '../../widgets/assignments_detail_view.dart';
 import 'student_history_screen.dart';
+import 'create_assignment_screen.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -175,7 +176,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   void _handleViewChange(String view) {
     setState(() {
-      _previousView = _activeView;
+      if (view != 'messages') {
+        _previousView = _activeView;
+      } else {
+        _previousView = _activeView == 'messages' ? _previousView : _activeView;
+      }
       _activeView = view;
     });
   }
@@ -235,6 +240,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           // Modals
           if (_showAIExplanation != null) _buildAIModal(),
           if (_showCreateGroup) _buildCreateGroupModal(),
+
           if (_showMessageModal) _buildMessageModal(),
           if (_showBadgeModal != null) _buildBadgeModal(),
           if (_showLogoutConfirm) _buildLogoutDialog(),
@@ -749,7 +755,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           const SizedBox(height: 12),
           _buildActionButton('👥', 'New Group', Colors.white, const Color(0xFF4338CA), const Color(0xFFC7D2FE), () => setState(() => _showCreateGroup = true)),
           const SizedBox(height: 8),
-          _buildActionButton('📝', 'New Assignment', const Color(0xFFC7D2FE), const Color(0xFF312E81), const Color(0xFFA5B4FC), () => setState(() => _showCreateAssignment = true)),
+          _buildActionButton('📝', 'New Assignment', const Color(0xFFC7D2FE), const Color(0xFF312E81), const Color(0xFFA5B4FC), () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const CreateAssignmentScreen()),
+          )),
         ],
       ),
     );
@@ -893,7 +902,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               ),
             ),
             GestureDetector(
-              onTap: () => setState(() => _showCreateAssignment = true),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CreateAssignmentScreen()),
+              ),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(10)),
@@ -1528,7 +1540,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => setState(() => _showCreateAssignment = true),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const CreateAssignmentScreen()),
+                      ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(24)),

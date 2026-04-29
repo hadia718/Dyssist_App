@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../auth/login_page.dart';
-
+import '../../widgets/parent_display_sheet.dart';
 class ParentSideNav extends StatefulWidget {
   const ParentSideNav({super.key});
 
@@ -183,6 +183,12 @@ class _ParentSideNavState extends State<ParentSideNav>
         route: '',
       ),
       _NavItem(
+        id: 'display',
+        label: 'Display Settings',
+        icon: Icons.text_fields_outlined,
+        route: '',
+      ),
+      _NavItem(
         id: 'logout',
         label: 'Logout',
         icon: Icons.logout,
@@ -228,6 +234,18 @@ class _ParentSideNavState extends State<ParentSideNav>
             } else if (item.id == 'download') {
               // TODO: trigger report download
               _close();
+            } else if (item.id == 'display') {
+              _close().then((_) {
+                if (mounted) {
+                  showModalBottomSheet(
+                    context: context,
+                    backgroundColor: Colors.transparent,
+                    isScrollControlled: true,
+                    builder: (_) => const ParentDisplaySheet(),
+                  );
+                }
+              });
+
             } else {
               _navigate(item.route);
             }

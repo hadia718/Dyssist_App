@@ -13,7 +13,7 @@ class RanApiService {
   // PRODUCTION : your Render URL, e.g. 'https://dyssist-ran-api.onrender.com'
   static const String baseUrl = String.fromEnvironment(
     'RAN_API_URL',
-    defaultValue: 'http://192.168.0.101:8000',
+    defaultValue: 'http://192.168.1.3:8000',
   );
 
   /// Groq/Whisper can take up to ~30 s on a cold Render start.

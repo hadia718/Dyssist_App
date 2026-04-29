@@ -96,13 +96,13 @@ class AppRadius {
 class AppTextStyles {
   AppTextStyles._();
 
-  static const String _font = 'Nunito';
+  static const String _font = 'OpenDyslexic';
 
   // Headings
   static const TextStyle h1 = TextStyle(
     fontFamily: _font,
     fontSize: 32,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w700,
     height: 1.6,
     letterSpacing: 0.05 * 32,
     color: AppColors.foreground,
@@ -111,7 +111,7 @@ class AppTextStyles {
   static const TextStyle h2 = TextStyle(
     fontFamily: _font,
     fontSize: 24,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w700,
     height: 1.6,
     letterSpacing: 0.05 * 24,
     color: AppColors.foreground,
@@ -120,7 +120,7 @@ class AppTextStyles {
   static const TextStyle h3 = TextStyle(
     fontFamily: _font,
     fontSize: 20,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     height: 1.6,
     letterSpacing: 0.05 * 20,
     color: AppColors.foreground,
@@ -129,7 +129,7 @@ class AppTextStyles {
   static const TextStyle h4 = TextStyle(
     fontFamily: _font,
     fontSize: 18,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     height: 1.6,
     letterSpacing: 0.05 * 18,
     color: AppColors.foreground,
@@ -139,7 +139,7 @@ class AppTextStyles {
   static const TextStyle body = TextStyle(
     fontFamily: _font,
     fontSize: 18,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     height: 1.8,
     letterSpacing: 0.05 * 18,
     color: AppColors.foreground,
@@ -148,7 +148,7 @@ class AppTextStyles {
   static const TextStyle bodySmall = TextStyle(
     fontFamily: _font,
     fontSize: 15,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     height: 1.8,
     letterSpacing: 0.05 * 15,
     color: AppColors.mutedForeground,
@@ -158,7 +158,7 @@ class AppTextStyles {
   static const TextStyle label = TextStyle(
     fontFamily: _font,
     fontSize: 18,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     height: 1.6,
     letterSpacing: 0.05 * 18,
     color: AppColors.foreground,
@@ -167,7 +167,7 @@ class AppTextStyles {
   static const TextStyle button = TextStyle(
     fontFamily: _font,
     fontSize: 18,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     height: 1.6,
     letterSpacing: 0.05 * 18,
     color: AppColors.primaryForeground,
@@ -176,7 +176,7 @@ class AppTextStyles {
   static const TextStyle caption = TextStyle(
     fontFamily: _font,
     fontSize: 13,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     height: 1.6,
     letterSpacing: 0.05 * 13,
     color: AppColors.mutedForeground,
@@ -186,7 +186,7 @@ class AppTextStyles {
   static const TextStyle dyslexicFriendly = TextStyle(
     fontFamily: 'ComicNeue',
     fontSize: 18,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     height: 2.0,
     letterSpacing: 0.08 * 18,
     wordSpacing: 0.16 * 18,
@@ -200,9 +200,9 @@ class AppTextStyles {
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get light => ThemeData(
+  static ThemeData getLight({String fontFamily = 'OpenDyslexic'}) => ThemeData(
     useMaterial3: true,
-    fontFamily: 'Nunito',
+    fontFamily: fontFamily,
     scaffoldBackgroundColor: AppColors.background,
     colorScheme: const ColorScheme.light(
       primary:          AppColors.primary,
@@ -318,19 +318,10 @@ class AppTheme {
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
       behavior: SnackBarBehavior.floating,
     ),
-    textTheme: const TextTheme(
-      displayLarge:  AppTextStyles.h1,
-      displayMedium: AppTextStyles.h2,
-      displaySmall:  AppTextStyles.h3,
-      headlineMedium:AppTextStyles.h4,
-      bodyLarge:     AppTextStyles.body,
-      bodyMedium:    AppTextStyles.bodySmall,
-      labelLarge:    AppTextStyles.button,
-      bodySmall:     AppTextStyles.caption,
-    ),
+
   );
 
-  static ThemeData get dark => light.copyWith(
+  static ThemeData getDark({String fontFamily = 'OpenDyslexic'}) => getLight(fontFamily: fontFamily).copyWith(
     scaffoldBackgroundColor: AppColors.darkBackground,
     colorScheme: const ColorScheme.dark(
       primary:    AppColors.darkPrimary,

@@ -37,11 +37,21 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
     try {
       final user = authService.currentUser;
       if (user == null) return;
-      final data = await supabase
+
+      // Try as parent first
+      var data = await supabase
           .from('children')
           .select()
           .eq('parent_id', user.id)
           .maybeSingle();
+
+      // If not found, try as the child itself
+      data ??= await supabase
+          .from('children')
+          .select()
+          .eq('id', user.id)
+          .maybeSingle();
+
       if (mounted) setState(() { _child = data; _isLoading = false; });
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);

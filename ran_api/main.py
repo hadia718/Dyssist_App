@@ -171,17 +171,15 @@ def analyse_ran(
     # ── 2. Extract color sequence with timing ──────────────────────────────────
     spoken_items: list[dict] = []
     last_color = None
-
     for w in all_words:
         c = map_color(w["word"])
-        if c and c != last_color:
+        if c:
             spoken_items.append({
                 "color":    c,
                 "start":    w["start"],
                 "end":      w["end"],
                 "raw_word": w["word"],
             })
-            last_color = c
         if len(spoken_items) == 5:
             break
 
@@ -189,7 +187,7 @@ def analyse_ran(
     if not spoken_items:
         for word in raw_text.split():
             c = map_color(word)
-            if c and (not spoken_items or spoken_items[-1]["color"] != c):
+            if c:
                 spoken_items.append({
                     "color":    c,
                     "start":    None,
@@ -428,7 +426,7 @@ async def analyze_ran_endpoint(
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
         tmp_in.write(await audio.read())
         tmp_in_path = tmp_in.name
-
+    print(f"--> Received audio file size: {os.path.getsize(tmp_in_path)} bytes")
     wav_path = tmp_in_path.replace(suffix, ".wav")
 
     try:

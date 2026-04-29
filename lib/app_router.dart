@@ -270,14 +270,10 @@ class AppRouter {
           builder: (context) => ChildDashboardScreen(
             onLogout: () => Navigator.pushNamedAndRemoveUntil(
               context,
-              AppRoutes.returningUser,
+              AppRoutes.returningUser,  // ← this is the logout destination
                   (route) => false,
             ),
-            onSwitchToParentDashboard: () => Navigator.pushNamed(
-              context,
-              AppRoutes.parentDashboard,
-            ),
-          ),
+        )
         );
 
       case AppRoutes.childActivities:
@@ -382,17 +378,20 @@ class AppRouter {
           settings: settings,
         );
     // ── Teacher placeholders ─────────────────────────────────
-
       case AppRoutes.teacherDashboard:
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => TeacherDashboardScreen(
-            onLogout: () {
-              // Your logout logic here, usually:
-              Navigator.pushReplacementNamed(context, AppRoutes.loginPage);
-            },
+            onLogout: () => Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.masterEntry,
+                  (route) => false,
+            ),
           ),
+
+
         );
+
 
       case AppRoutes.teacherChat:
         return _placeholder('Teacher Chat', settings);

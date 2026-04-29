@@ -428,10 +428,13 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
                           ),
                           const SizedBox(width: 6),
                           if (s.submittedAt != null)
-                            Text(s.submittedAt!,
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFF6B7280))),
+                            Flexible(
+                              child: Text(s.submittedAt!,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF6B7280))),
+                            ),
                         ],
                       ),
                     ] else ...[
@@ -456,6 +459,7 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
               ),
               // Score + arrow
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     s.turnedIn && s.score != null

@@ -88,12 +88,12 @@ class _ChildSideNavState extends State<ChildSideNav>
         break;
       case 'audio':
         Navigator.push(context, MaterialPageRoute(
-          builder: (_) => AudioSettingsSheet(onBack: () => Navigator.pop(context)),
+          builder: (ctx) => AudioSettingsSheet(onBack: () => Navigator.pop(ctx)),
         ));
         break;
       case 'display':
         Navigator.push(context, MaterialPageRoute(
-          builder: (_) => DisplayTextSheet(onBack: () => Navigator.pop(context)),
+          builder: (ctx) => DisplayTextSheet(onBack: () => Navigator.pop(ctx)),
         ));
         break;
       default:

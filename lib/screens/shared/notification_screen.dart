@@ -183,11 +183,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Notifications 🔔',
-                style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF2D3748))),
+            Flexible(
+              child: const Text('Notifications 🔔',
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF2D3748))),
+            ),
             if (_unreadCount > 0)
               TextButton.icon(
                 onPressed: _markAllRead,
