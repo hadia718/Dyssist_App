@@ -718,42 +718,12 @@ class AnswerChecker {
 
     if (mode == QuizMode.letterRecognition) {
       final accepted = _letterNameMap[a] ?? [a];
-      final joined = s.replaceAll(' ', '');
-      final aHash = _getPhoneticHash(a);
-      
-      // 1. Precise & Substring Match
-      if (s == a || words.contains(a) || joined == a || s.contains(a)) return true;
       for (final w in words) { if (accepted.contains(w)) return true; }
+      if (accepted.contains(s)) return true;
+
+      // Substring matching for variations like "A A"
       for (final variant in accepted) {
         if (s.contains(variant)) return true;
-        if (joined.contains(variant)) return true;
-      }
-
-      // 2. Phonetic Hash Match (Whole String & Words)
-      if (_getPhoneticHash(s) == aHash || _getPhoneticHash(joined) == aHash) return true;
-      for (final w in words) {
-        final wh = _getPhoneticHash(w);
-        if (wh.isEmpty) continue;
-        if (wh == aHash) return true;
-        for (final variant in accepted) {
-          if (_getPhoneticHash(variant) == wh) return true;
-        }
-      }
-
-      // 3. Levenshtein & Skeleton Fallback (The Nonsense Strategy)
-      final sCons = s.replaceAll(RegExp(r'[aeiou\s]'), '');
-      final aCons = a.replaceAll(RegExp(r'[aeiou\s]'), '');
-      if (sCons.isNotEmpty && aCons.isNotEmpty) {
-        if (sCons == aCons) return true;
-        if (_levenshtein(sCons, aCons) <= 1) return true;
-      }
-
-      for (final w in words) {
-        for (final variant in accepted) {
-          if (w.length >= 2 && variant.length >= 2) {
-            if (_levenshtein(w, variant) <= 1) return true;
-          }
-        }
       }
       return false;
     }
@@ -796,10 +766,10 @@ class AnswerChecker {
 
     if (mode == QuizMode.nonsenseWord) {
       final joined = s.replaceAll(' ', '');
-      
+
       // 1. Precise match
       if (s == a || words.contains(a) || joined == a || s.contains(a)) return true;
-      
+
       // 2. Phonetic Hash Matching (Entirely New Strategy)
       final aHash = _getPhoneticHash(a);
       for (final w in words) {
@@ -810,7 +780,7 @@ class AnswerChecker {
       // 3. Fallback: Dictionary match
       final accepted = _nonsenseWordMap[a] ?? [a];
       for (final w in words) { if (accepted.contains(w)) return true; }
-      
+
       // 4. Fallback: Skeleton Levenshtein (Lenient)
       final sCons = s.replaceAll(RegExp(r'[aeiou\s]'), '');
       final aCons = a.replaceAll(RegExp(r'[aeiou\s]'), '');
@@ -826,10 +796,10 @@ class AnswerChecker {
   static String _getPhoneticHash(String text) {
     String s = text.toLowerCase().trim();
     if (s.isEmpty) return "";
-    
+
     // If it's a very short word or vowel-heavy, we handle it differently
     final consonants = s.replaceAll(RegExp(r'[aeiou\s\-]'), '');
-    
+
     // For letter names like "A", "E", "I", "O", "U" (Vowel-only hashes)
     if (consonants.isEmpty) return "v-${s.substring(0, min(1, s.length))}";
 
@@ -963,7 +933,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
       onError: (e) {
         debugPrint('STT error: ${e.errorMsg}');
         if (!mounted) return;
-        
+
         // ── FIX #3: Handle error_no_match rescue ──
         if (e.errorMsg == 'error_no_match') {
           if (!_submitted && _spokenText.isNotEmpty) {
@@ -1198,24 +1168,28 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
           if (!mounted || !_listening) return;
           setState(() => _soundLevel = level);
 
-          if (level > 3.0) {
+          if (level > 4.5) {
             if (!_heardSound) setState(() => _heardSound = true);
             _silenceTimer?.cancel();
             _silenceTimer = null;
           }
 
           if (level < 2.0) {
-            // Aggressive 800ms flush to force the engine to yield the result
-            final timeout = _heardSound
+            // Aggressive timeouts ONLY for Sounding and Nonsense
+            final isAggressive = _mode == QuizMode.letterSound || _mode == QuizMode.nonsenseWord;
+            final timeout = isAggressive
                 ? (_spokenText.isEmpty 
                     ? const Duration(milliseconds: 800) 
                     : const Duration(milliseconds: 500))
-                : const Duration(milliseconds: 6000);
+                : (_spokenText.isEmpty 
+                    ? const Duration(milliseconds: 2500) 
+                    : const Duration(milliseconds: 1500));
 
             _silenceTimer ??= Timer(timeout, () {
               if (_listening && mounted && !_submitted) {
                 _speech.stop();
-                Timer(const Duration(milliseconds: 400), () {
+                final submitDelay = isAggressive ? 400 : 800;
+                Timer(Duration(milliseconds: submitDelay), () {
                   if (_listening && mounted && !_submitted) {
                     _doSubmit(_spokenText);
                   }
