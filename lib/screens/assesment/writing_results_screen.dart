@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import '../../services/writing_api_service.dart';
 import '../../services/report_service.dart';
+import '../../services/writing_api_service.dart'; // Make sure this path is correct for your folder structure
 
 class WritingResultsScreen extends StatefulWidget {
   final WritingResult result;
