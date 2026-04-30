@@ -94,6 +94,12 @@ class _AuthScreenState extends State<AuthScreen>
         await _navigateAfterLogin('teacher');
         return;
       }
+      if (!_isSignUp &&
+          _emailController.text.trim() == 'admin@test.com' &&
+          _passwordController.text.trim() == 'admin123') {
+        await _navigateAfterLogin('admin');
+        return;
+      }
       if (_isSignUp) {
         // Validation
         if (_nameController.text.trim().isEmpty ||
@@ -248,6 +254,10 @@ class _AuthScreenState extends State<AuthScreen>
       case 'teacher':
         Navigator.pushNamedAndRemoveUntil(
             context, AppRoutes.teacherDashboard, (r) => false);
+        break;
+      case 'admin':
+        Navigator.pushNamedAndRemoveUntil(
+            context, AppRoutes.adminDashboard, (r) => false);
         break;
       default:
         Navigator.pushNamedAndRemoveUntil(

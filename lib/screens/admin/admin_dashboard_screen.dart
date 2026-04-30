@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../theme/app_theme.dart';
 import 'admin_users_tab.dart';
 import 'admin_ai_tab.dart';
+import '../../screens/shared/settings_screen.dart';
 
 // ─── Data Models ────────────────────────────────────────────────────────────
 
@@ -257,7 +258,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildContent(DashboardData data, List<SystemLog> paginatedLogs, int totalPages, {required bool isMobile}) {
     if (_currentView == 'user-management') return const AdminUsersTab();
     if (_currentView == 'system-health') return const AdminAIModelsTab();
-
+    if (_currentView == 'settings') return SettingsScreen(
+      onBack: () => setState(() => _currentView = 'dashboard'),
+      role: 'admin',
+    );
     return SingleChildScrollView(
       padding: EdgeInsets.all(isMobile ? 16 : 32),
       child: _DashboardContent(

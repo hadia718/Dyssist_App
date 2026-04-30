@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onBack;
+  final String role;
 
-  const SettingsScreen({super.key, required this.onBack});
+  const SettingsScreen({super.key, required this.onBack, this.role = 'parent'});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -15,7 +16,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isDarkMode = false;
   bool _showAddAccountModal = false;
   bool _showPassword = false;
-
+  Map<String, String> get _accountData {
+    switch (widget.role) {
+      case 'admin':
+        return {
+          'initials': 'SA',
+          'name': 'Super Admin',
+          'email': 'admin@test.com',
+        };
+      case 'teacher':
+        return {
+          'initials': 'TJ',
+          'name': 'Teacher John',
+          'email': 'teacher@test.com',
+        };
+      default:
+        return {
+          'initials': 'PJ',
+          'name': 'Parent Jane',
+          'email': 'parent@test.com',
+        };
+    }
+  }
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -315,8 +337,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   height: 40,
                   decoration: const BoxDecoration(
                       color: Color(0xFF667eea), shape: BoxShape.circle),
-                  child: const Center(
-                    child: Text('SJ',
+                  child: Center(
+                    child: Text(_accountData['initials']!,
                         style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -324,17 +346,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Sarah Johnson',
-                          style: TextStyle(
+                      Text(_accountData['name']!,
+                          style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF333333))),
-                      Text('parent@email.com',
-                          style: TextStyle(
+                      Text(_accountData['email']!,
+                          style: const TextStyle(
                               fontSize: 13, color: Color(0xFF6B7280))),
                     ],
                   ),
