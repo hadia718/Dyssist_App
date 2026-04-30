@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the gradient start color in FtueScreen._buildSplash()
+         Color(0xFFA78BFA) = purple = the LEFT side of the gradient.
+         This fills the native window BEFORE Flutter draws its first frame,
+         so the user sees only one seamless splash screen. -->
+    <color name="splash_background">#A78BFA</color>
+</resources>

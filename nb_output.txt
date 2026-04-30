@@ -1,0 +1,389 @@
+# ============================================================
+# FINAL CLASSIFIER — uses best combo from search
+# ============================================================
+
+import re
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.base import clone
+from sklearn.svm import SVC
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import RobustScaler
+from sklearn.pipeline import Pipeline
+from sklearn.model_selection import GroupKFold, cross_val_score
+from sklearn.metrics import (
+    roc_auc_score, f1_score, accuracy_score,
+    confusion_matrix, classification_report,
+    precision_score, recall_score,
+    roc_curve, precision_recall_curve, average_precision_score,
+    ConfusionMatrixDisplay
+)
+import xgboost as xgb
+import matplotlib.pyplot as plt
+import matplotlib.gridspec as gridspec
+import warnings
+warnings.filterwarnings('ignore')
+
+CSV_PATH = f'{work_dir}/combined_features.csv'
+df       = pd.read_csv(CSV_PATH)
+df['group'] = df['filename'].apply(
+    lambda f: re.sub(r'_(orig|aug\d+)\.(jpg|jpeg|png|webp)$', '', f))
+
+# ── Use best features from search ────────────────────────────
+# best_features is set by Cell 6 — if rerunning this cell alone,
+# paste your best combo here manually:
+FEATURES = ['height_cv', 'margin_cv', 'line_straightness', 'text_density', 'reversal_mean_symmetry', 'erasure_blob_count', 'word_gap_std']   # from exhaustive search above
+
+df_train = df[df['split'] == 'train'].copy()
+df_test  = df[df['split'] == 'test'].copy()
+
+X_train  = df_train[FEATURES].values
+y_train  = df_train['label'].values
+groups   = df_train['group'].values
+
+X_test   = df_test[FEATURES].values
+y_test   = df_test['label'].values
+
+gkf      = GroupKFold(n_splits=5)
+
+# ── Three models: SVM added ───────────────────────────────────
+models = {
+    "SVM-RBF": Pipeline([
+        ("scaler", RobustScaler()),
+        ("clf", SVC(kernel='rbf', C=10, gamma='scale',
+                    class_weight='balanced',
+                    probability=True, random_state=42))
+    ]),
+    # "Random Forest": Pipeline([
+    #     ("scaler", RobustScaler()),
+    #     ("clf", RandomForestClassifier(
+    #         n_estimators=500, max_depth=5,
+    #         min_samples_leaf=4, max_features='sqrt',
+    #         class_weight='balanced',
+    #         random_state=42, n_jobs=-1))
+    # ]),
+    # "XGBoost": Pipeline([
+    #     ("scaler", RobustScaler()),
+    #     ("clf", xgb.XGBClassifier(
+    #         n_estimators=300, learning_rate=0.03,
+    #         max_depth=3, subsample=0.7,
+    #         colsample_bytree=0.7,
+    #         eval_metric='logloss',
+    #         random_state=42, n_jobs=-1))
+    # ]),
+}
+
+print("="*65)
+print("  FINAL CLASSIFIER — Best Feature Combo (53-58 dataset)")
+print("="*65)
+print(f"  Features ({len(FEATURES)}): {FEATURES}\n")
+
+best_name, best_auc, best_pipeline = None, 0, None
+
+for name, pipeline in models.items():
+    auc = cross_val_score(pipeline, X_train, y_train, groups=groups,
+                          cv=gkf, scoring='roc_auc', n_jobs=-1)
+    acc = cross_val_score(pipeline, X_train, y_train, groups=groups,
+                          cv=gkf, scoring='accuracy', n_jobs=-1)
+    f1  = cross_val_score(pipeline, X_train, y_train, groups=groups,
+                          cv=gkf, scoring='f1', n_jobs=-1)
+    print(f"  {name:<22}  AUC:{auc.mean():.4f}±{auc.std():.3f}"
+          f"  Acc:{acc.mean():.4f}  F1:{f1.mean():.4f}")
+    if auc.mean() > best_auc:
+        best_auc, best_name, best_pipeline = auc.mean(), name, pipeline
+
+print(f"\n  Best CV model: {best_name} — AUC {best_auc:.4f}")
+
+# ── Full per-fold evaluation ───────────────────────────────────
+print(f"\n{'='*65}")
+print(f"  FULL CV EVALUATION REPORT — {best_name}")
+print(f"{'='*65}")
+
+all_y_true, all_y_pred, all_y_prob = [], [], []
+fold_metrics = []
+
+for fold, (tr_idx, te_idx) in enumerate(
+        gkf.split(X_train, y_train, groups), 1):
+    p = clone(best_pipeline)
+    p.fit(X_train[tr_idx], y_train[tr_idx])
+    y_prob = p.predict_proba(X_train[te_idx])[:, 1]
+    y_pred = p.predict(X_train[te_idx])
+    y_true = y_train[te_idx]
+    all_y_true.extend(y_true)
+    all_y_pred.extend(y_pred)
+    all_y_prob.extend(y_prob)
+    fold_metrics.append({
+        'fold':      fold,
+        'auc':       roc_auc_score(y_true, y_prob),
+        'accuracy':  accuracy_score(y_true, y_pred),
+        'precision': precision_score(y_true, y_pred, zero_division=0),
+        'recall':    recall_score(y_true, y_pred, zero_division=0),
+        'f1':        f1_score(y_true, y_pred, zero_division=0),
+    })
+
+all_y_true = np.array(all_y_true)
+all_y_pred = np.array(all_y_pred)
+all_y_prob = np.array(all_y_prob)
+df_folds   = pd.DataFrame(fold_metrics)
+
+print(f"\n  {'Fold':<6} {'AUC':>7} {'Accuracy':>9} "
+      f"{'Precision':>10} {'Recall':>8} {'F1':>7}")
+print(f"  {'-'*50}")
+for _, row in df_folds.iterrows():
+    print(f"  {int(row['fold']):<6} {row['auc']:>7.4f} {row['accuracy']:>9.4f} "
+          f"{row['precision']:>10.4f} {row['recall']:>8.4f} {row['f1']:>7.4f}")
+print(f"  {'-'*50}")
+print(f"  {'MEAN':<6} {df_folds['auc'].mean():>7.4f} "
+      f"{df_folds['accuracy'].mean():>9.4f} "
+      f"{df_folds['precision'].mean():>10.4f} "
+      f"{df_folds['recall'].mean():>8.4f} "
+      f"{df_folds['f1'].mean():>7.4f}")
+print(f"  {'STD':<6} {df_folds['auc'].std():>7.4f} "
+      f"{df_folds['accuracy'].std():>9.4f} "
+      f"{df_folds['precision'].std():>10.4f} "
+      f"{df_folds['recall'].std():>8.4f} "
+      f"{df_folds['f1'].std():>7.4f}")
+
+print(f"\n  Classification Report (all CV folds combined):")
+print(classification_report(all_y_true, all_y_pred,
+                             target_names=['Normal', 'Dyslexic']))
+
+# ── Train final model on ALL train data ───────────────────────
+print(f"\n{'='*65}")
+print(f"  TRAINING FINAL MODEL ON ALL {len(df_train)} TRAIN IMAGES")
+print(f"{'='*65}")
+
+final_model = clone(best_pipeline)
+final_model.fit(X_train, y_train)
+
+bundle = {'model': final_model, 'features': list(FEATURES)}
+joblib.dump(bundle, f'{work_dir}/model_bundle_final.pkl')
+print(f"  ✅ Saved: model_bundle_final.pkl")
+
+# Feature importances (RF/XGBoost only)
+clf_obj = final_model.named_steps['clf']
+if hasattr(clf_obj, 'feature_importances_'):
+    print(f"\n  Feature importances ({best_name}):")
+    for i in np.argsort(clf_obj.feature_importances_)[::-1]:
+        bar = '█' * int(clf_obj.feature_importances_[i] * 60)
+        print(f"  {FEATURES[i]:<22} {clf_obj.feature_importances_[i]:.4f}  {bar}")
+
+# ── FINAL TEST SET EVALUATION — run once ──────────────────────
+print(f"\n{'='*65}")
+print(f"  FINAL TEST SET RESULTS ({len(df_test)} images — run once)")
+print(f"{'='*65}")
+
+test_probs = final_model.predict_proba(X_test)[:, 1]
+test_preds = (test_probs >= 0.5).astype(int)
+
+print(f"  AUC      : {roc_auc_score(y_test, test_probs):.4f}")
+print(f"  Accuracy : {accuracy_score(y_test, test_preds):.4f}")
+print(f"  F1       : {f1_score(y_test, test_preds, zero_division=0):.4f}")
+print(f"  Precision: {precision_score(y_test, test_preds, zero_division=0):.4f}")
+print(f"  Recall   : {recall_score(y_test, test_preds, zero_division=0):.4f}")
+
+cm_test = confusion_matrix(y_test, test_preds)
+print(f"\n  Confusion Matrix (test set):")
+print(f"                 Pred Normal  Pred Dyslexic")
+print(f"  True Normal  :     {cm_test[0][0]:>3}           {cm_test[0][1]:>3}")
+print(f"  True Dyslexic:     {cm_test[1][0]:>3}           {cm_test[1][1]:>3}")
+print(f"\n  Test Classification Report:")
+print(classification_report(y_test, test_preds,
+                             target_names=['Normal', 'Dyslexic']))
+
+# ── PLOTS ─────────────────────────────────────────────────────
+C_DYS = '#e74c3c'; C_NOR = '#2ecc71'; C_MAIN = '#3498db'
+FOLD_COLORS = ['#3498db','#e74c3c','#2ecc71','#f39c12','#9b59b6']
+
+fig = plt.figure(figsize=(20, 26))
+fig.suptitle(
+    f'Dyslexia Detection — Full Evaluation Report\n'
+    f'Model: {best_name} | Dataset: 53-58 | Features: {list(FEATURES)}',
+    fontsize=13, fontweight='bold', y=0.99)
+gs = gridspec.GridSpec(5, 3, figure=fig, hspace=0.5, wspace=0.35)
+
+# 1. CV Confusion Matrix
+ax1 = fig.add_subplot(gs[0, 0])
+cm_cv = confusion_matrix(all_y_true, all_y_pred)
+ConfusionMatrixDisplay(cm_cv, display_labels=['Normal','Dyslexic']).plot(
+    ax=ax1, cmap='Blues', colorbar=False)
+for i in range(2):
+    for j in range(2):
+        ax1.text(j, i+0.35, f'({cm_cv[i,j]/cm_cv[i].sum()*100:.1f}%)',
+                 ha='center', fontsize=9, color='gray')
+ax1.set_title('CV Confusion Matrix', fontsize=12, fontweight='bold')
+
+# 2. Test Confusion Matrix
+ax2 = fig.add_subplot(gs[0, 1])
+ConfusionMatrixDisplay(cm_test, display_labels=['Normal','Dyslexic']).plot(
+    ax=ax2, cmap='Oranges', colorbar=False)
+for i in range(2):
+    for j in range(2):
+        if cm_test[i].sum() > 0:
+            ax2.text(j, i+0.35,
+                     f'({cm_test[i,j]/cm_test[i].sum()*100:.1f}%)',
+                     ha='center', fontsize=9, color='gray')
+ax2.set_title('Test Set Confusion Matrix', fontsize=12, fontweight='bold')
+
+# 3. ROC Curve
+ax3 = fig.add_subplot(gs[0, 2])
+fpr, tpr, _ = roc_curve(all_y_true, all_y_prob)
+auc_cv = roc_auc_score(all_y_true, all_y_prob)
+fpr_t, tpr_t, _ = roc_curve(y_test, test_probs)
+auc_t = roc_auc_score(y_test, test_probs)
+ax3.plot(fpr,   tpr,   color=C_MAIN, lw=2, label=f'CV AUC={auc_cv:.4f}')
+ax3.plot(fpr_t, tpr_t, color=C_DYS,  lw=2, label=f'Test AUC={auc_t:.4f}',
+         linestyle='--')
+ax3.fill_between(fpr, tpr, alpha=0.08, color=C_MAIN)
+ax3.plot([0,1],[0,1],'k--',lw=1,alpha=0.4)
+ax3.set_xlabel('FPR'); ax3.set_ylabel('TPR')
+ax3.set_title('ROC Curve (CV vs Test)', fontsize=12, fontweight='bold')
+ax3.legend(); ax3.set_xlim([0,1]); ax3.set_ylim([0,1.02])
+
+# 4. Per-fold metrics
+ax4 = fig.add_subplot(gs[1, :2])
+metric_keys = ['auc','accuracy','precision','recall','f1']
+metric_lbls = ['AUC','Accuracy','Precision','Recall','F1']
+x = np.arange(len(metric_keys)); width = 0.15
+for i, (_, row) in enumerate(df_folds.iterrows()):
+    ax4.bar(x + i*width, [row[m] for m in metric_keys],
+            width, label=f'Fold {int(row["fold"])}',
+            color=FOLD_COLORS[i], alpha=0.8)
+means = [df_folds[m].mean() for m in metric_keys]
+ax4.plot(x+2*width, means, 'ko-', lw=2, ms=6, label='Mean', zorder=5)
+for i, m in enumerate(means):
+    ax4.text(x[i]+2*width, m+0.02, f'{m:.3f}',
+             ha='center', fontsize=9, fontweight='bold')
+ax4.set_xticks(x+2*width); ax4.set_xticklabels(metric_lbls, fontsize=11)
+ax4.set_ylabel('Score'); ax4.set_ylim([0,1.15])
+ax4.set_title('Per-Fold Metrics (CV)', fontsize=12, fontweight='bold')
+ax4.legend(fontsize=9, ncol=6)
+
+# 5. Stability boxplot
+ax5 = fig.add_subplot(gs[1, 2])
+bp = ax5.boxplot([df_folds[m].tolist() for m in metric_keys],
+                  labels=metric_lbls, patch_artist=True)
+for patch, color in zip(bp['boxes'], FOLD_COLORS):
+    patch.set_facecolor(color); patch.set_alpha(0.7)
+ax5.set_ylabel('Score'); ax5.set_ylim([0,1.1])
+ax5.set_title('Metric Stability', fontsize=12, fontweight='bold')
+
+# 6. Feature importances
+ax6 = fig.add_subplot(gs[2, 0])
+if hasattr(clf_obj, 'feature_importances_'):
+    imp = clf_obj.feature_importances_
+    idx = np.argsort(imp)
+    bars6 = ax6.barh([FEATURES[i] for i in idx], imp[idx],
+                      color=C_MAIN, alpha=0.8)
+    for bar, val in zip(bars6, imp[idx]):
+        ax6.text(val+0.005, bar.get_y()+bar.get_height()/2,
+                 f'{val:.3f}', va='center', fontsize=10)
+    ax6.set_xlabel('Importance')
+    ax6.set_title('Feature Importances', fontsize=12, fontweight='bold')
+    ax6.set_xlim([0, imp.max()*1.3])
+else:
+    ax6.text(0.5, 0.5, 'SVM: no feature importances\n(use permutation importance)',
+             ha='center', va='center', transform=ax6.transAxes, fontsize=10)
+    ax6.set_title('Feature Importances', fontsize=12, fontweight='bold')
+
+# 7. Probability distribution
+ax7 = fig.add_subplot(gs[2, 1])
+ax7.hist(all_y_prob[all_y_true==0], bins=20, alpha=0.7,
+         color=C_NOR, label='Normal', edgecolor='white')
+ax7.hist(all_y_prob[all_y_true==1], bins=20, alpha=0.7,
+         color=C_DYS, label='Dyslexic', edgecolor='white')
+ax7.axvline(0.5, color='black', linestyle='--', lw=2, label='Threshold')
+ax7.set_xlabel('Predicted Dyslexic Probability')
+ax7.set_ylabel('Count')
+ax7.set_title('Probability Distribution (CV)',
+              fontsize=12, fontweight='bold')
+ax7.legend()
+
+# 8. Feature means by class
+ax8 = fig.add_subplot(gs[2, 2])
+means_d = [df[df['label']==1][f].mean() for f in FEATURES]
+means_n = [df[df['label']==0][f].mean() for f in FEATURES]
+x8 = np.arange(len(FEATURES)); w8 = 0.35
+ax8.bar(x8-w8/2, means_d, w8, label='Dyslexic', color=C_DYS, alpha=0.8)
+ax8.bar(x8+w8/2, means_n, w8, label='Normal',   color=C_NOR, alpha=0.8)
+ax8.set_xticks(x8)
+ax8.set_xticklabels(FEATURES, rotation=25, ha='right', fontsize=8)
+ax8.set_ylabel('Mean Value')
+ax8.set_title('Feature Means by Class', fontsize=12, fontweight='bold')
+ax8.legend()
+
+# 9. Precision-Recall
+ax9 = fig.add_subplot(gs[3, 0])
+prec, rec, _ = precision_recall_curve(all_y_true, all_y_prob)
+ap = average_precision_score(all_y_true, all_y_prob)
+ax9.plot(rec, prec, color=C_DYS, lw=2, label=f'AP={ap:.4f}')
+ax9.fill_between(rec, prec, alpha=0.1, color=C_DYS)
+ax9.axhline(all_y_true.mean(), color='gray', linestyle='--', lw=1)
+ax9.set_xlabel('Recall'); ax9.set_ylabel('Precision')
+ax9.set_title('Precision-Recall Curve', fontsize=12, fontweight='bold')
+ax9.legend(); ax9.set_xlim([0,1]); ax9.set_ylim([0,1.02])
+
+# 10. Summary bar — CV vs Test side by side
+ax10 = fig.add_subplot(gs[3, 1:])
+metrics_cv   = [df_folds['auc'].mean(), df_folds['accuracy'].mean(),
+                df_folds['precision'].mean(), df_folds['recall'].mean(),
+                df_folds['f1'].mean()]
+metrics_test = [roc_auc_score(y_test, test_probs),
+                accuracy_score(y_test, test_preds),
+                precision_score(y_test, test_preds, zero_division=0),
+                recall_score(y_test, test_preds, zero_division=0),
+                f1_score(y_test, test_preds, zero_division=0)]
+x10 = np.arange(len(metric_lbls)); w10 = 0.35
+b1 = ax10.bar(x10-w10/2, metrics_cv,   w10, label='CV mean',  color=C_MAIN, alpha=0.8)
+b2 = ax10.bar(x10+w10/2, metrics_test, w10, label='Test set', color=C_DYS,  alpha=0.8)
+for bar, val in zip(list(b1)+list(b2), metrics_cv+metrics_test):
+    ax10.text(bar.get_x()+bar.get_width()/2, val+0.01,
+              f'{val:.3f}', ha='center', fontsize=9, fontweight='bold')
+ax10.set_xticks(x10); ax10.set_xticklabels(metric_lbls, fontsize=11)
+ax10.set_ylim([0,1.15]); ax10.set_ylabel('Score')
+ax10.set_title('CV vs Test Set Performance',
+               fontsize=12, fontweight='bold')
+ax10.axhline(0.8, color='green', linestyle=':', lw=1, alpha=0.5, label='Good (0.8)')
+ax10.legend()
+
+# 11. Final summary
+ax11 = fig.add_subplot(gs[4, :])
+summary = {'AUC': df_folds['auc'].mean(), 'Accuracy': df_folds['accuracy'].mean(),
+           'Precision': df_folds['precision'].mean(),
+           'Recall': df_folds['recall'].mean(), 'F1': df_folds['f1'].mean()}
+bars11 = ax11.bar(summary.keys(), summary.values(),
+                  color=FOLD_COLORS, alpha=0.85, width=0.5, edgecolor='white')
+for bar, (k, val) in zip(bars11, summary.items()):
+    ax11.text(bar.get_x()+bar.get_width()/2, val+0.01,
+              f'{val:.4f}', ha='center', va='bottom',
+              fontsize=13, fontweight='bold')
+    std_key = {'AUC':'auc','Accuracy':'accuracy','Precision':'precision',
+               'Recall':'recall','F1':'f1'}[k]
+    ax11.text(bar.get_x()+bar.get_width()/2, val/2,
+              f'±{df_folds[std_key].std():.3f}',
+              ha='center', va='center', fontsize=10,
+              color='white', fontweight='bold')
+ax11.set_ylim([0,1.15])
+ax11.axhline(0.5, color='gray', linestyle='--', lw=1, alpha=0.5)
+ax11.axhline(0.8, color='green', linestyle=':', lw=1, alpha=0.5)
+ax11.set_ylabel('Score', fontsize=12)
+ax11.set_title('Final Model CV Performance (Mean ± Std)',
+               fontsize=13, fontweight='bold')
+
+plt.savefig(f'{work_dir}/full_evaluation_report_53_58.png',
+            dpi=150, bbox_inches='tight', facecolor='white')
+plt.show()
+
+print(f"\n  ┌─────────────────────────────────────────────────┐")
+print(f"  │  Model      : {best_name:<34}│")
+print(f"  │  Features   : {str(list(FEATURES))[:34]:<34}│")
+print(f"  ├─────────────────────────────────────────────────┤")
+print(f"  │              CV MEAN          TEST SET          │")
+print(f"  │  AUC      :  {df_folds['auc'].mean():.4f}          {roc_auc_score(y_test,test_probs):.4f}          │")
+print(f"  │  Accuracy :  {df_folds['accuracy'].mean():.4f}          {accuracy_score(y_test,test_preds):.4f}          │")
+print(f"  │  F1       :  {df_folds['f1'].mean():.4f}          {f1_score(y_test,test_preds,zero_division=0):.4f}          │")
+print(f"  │  Recall   :  {df_folds['recall'].mean():.4f}          {recall_score(y_test,test_preds,zero_division=0):.4f}          │")
+print(f"  └─────────────────────────────────────────────────┘")
+print(f"\n  💾 Saved: full_evaluation_report_53_58.png")
+print("="*65)
