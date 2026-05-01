@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Dyssist (App + Backend)",
+            "request": "launch",
+            "type": "dart",
+            "preLaunchTask": "Start Backend"
+        },
+        {
+            "name": "Flutter App Only",
+            "request": "launch",
+            "type": "dart"
+        }
+    ]
+}

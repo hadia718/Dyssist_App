@@ -14,7 +14,11 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+from dotenv import load_dotenv
 import shutil
+
+# Load environment variables from .env
+load_dotenv()
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
