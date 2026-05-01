@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+import shutil
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
@@ -117,15 +118,26 @@ def get_age_norm(age: int) -> tuple[float, float]:
     return AGE_NORMS[closest]
 
 
-def convert_to_wav(input_path: str, output_path: str) -> None:
-    """Convert any audio format to 16 kHz mono WAV using ffmpeg."""
-    result = subprocess.run(
-        ["ffmpeg", "-y", "-i", input_path,
-         "-ar", "16000", "-ac", "1", output_path],
-        capture_output=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg conversion failed: {result.stderr.decode()}")
+def convert_to_wav(input_path: str, output_path: str) -> str:
+    """
+    Try to convert audio to 16 kHz mono WAV using ffmpeg.
+    If ffmpeg is missing or conversion fails, returns the original input_path.
+    """
+    if not shutil.which("ffmpeg"):
+        print("WARNING: ffmpeg not found. Skipping conversion and using original file.")
+        return input_path
+
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-y", "-i", input_path,
+             "-ar", "16000", "-ac", "1", output_path],
+            capture_output=True,
+            check=True
+        )
+        return output_path
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print(f"WARNING: ffmpeg conversion failed ({e}). Using original file.")
+        return input_path
 
 
 # ─── Core analysis logic ──────────────────────────────────────────────────────
@@ -430,12 +442,55 @@ async def analyze_ran_endpoint(
     wav_path = tmp_in_path.replace(suffix, ".wav")
 
     try:
-        # Convert to 16 kHz mono WAV (Whisper requirement)
-        convert_to_wav(tmp_in_path, wav_path)
+        # Try to convert to WAV (Whisper works best with it, but can handle others)
+        final_audio_path = convert_to_wav(tmp_in_path, wav_path)
 
         # Run analysis
-        result = analyse_ran(wav_path, colors, student_age)
+        result = analyse_ran(final_audio_path, colors, student_age)
         return result
+
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        # Clean up temp files
+        for p in [tmp_in_path, wav_path]:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+
+
+@app.post("/transcribe")
+async def transcribe_endpoint(
+    audio: UploadFile = File(...),
+):
+    """
+    Simple transcription endpoint for Phonics / Letter Word Fun modules.
+    - **audio**: audio file
+    Returns: {"text": "transcription"}
+    """
+    suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
+        tmp_in.write(await audio.read())
+        tmp_in_path = tmp_in.name
+
+    wav_path = tmp_in_path.replace(suffix, ".wav")
+
+    try:
+        # Try to convert to WAV
+        final_audio_path = convert_to_wav(tmp_in_path, wav_path)
+
+        # Using the provided key specifically for Letter Word Fun modules
+        groq = Groq(api_key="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")
+        with open(final_audio_path, "rb") as f:
+            transcription = groq.audio.transcriptions.create(
+                model="whisper-large-v3",
+                file=f,
+                response_format="json",
+                language="en",
+            )
+
+        return {"text": transcription.text.strip()}
 
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))

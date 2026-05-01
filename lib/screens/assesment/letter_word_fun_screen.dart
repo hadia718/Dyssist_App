@@ -14,9 +14,15 @@
 
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../services/report_service.dart';
+import '../../services/assessment_models.dart';
+import '../../services/phonics_api_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/report_service.dart';
 import '../../services/assessment_models.dart';
@@ -38,9 +44,7 @@ import '../../services/assessment_models.dart';
 //     anonKey: AppConfig.supabaseAnonKey,
 //   );
 
-// ─── STT locale ───────────────────────────────────────────────────────────────
-// On web, Chrome only passes locale hints; on mobile the OS honours them fully.
-// 'en_US' works everywhere; change to 'en_GB' if you prefer British English.
+// STT locale replaced by Whisper API
 const _kSttLocale = 'en_US';
 
 // ─── Phonics results table name in Supabase ───────────────────────────────────
@@ -293,156 +297,31 @@ class QuestionBank {
   ];
 
   static const List<QuizQuestion> simpleWord = [
-    QuizQuestion(
-        prompt: 'bad',
-        answer: 'bad',
-        display: 'bad',
-        hint: 'Not good — opposite of good',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'dad',
-        answer: 'dad',
-        display: 'dad',
-        hint: 'Your father',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'bed',
-        answer: 'bed',
-        display: 'bed',
-        hint: 'Where you sleep',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'big',
-        answer: 'big',
-        display: 'big',
-        hint: 'Large in size',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'dig',
-        answer: 'dig',
-        display: 'dig',
-        hint: 'To move dirt with a shovel',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'pig',
-        answer: 'pig',
-        display: 'pig',
-        hint: 'A pink farm animal that oinks',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'dog',
-        answer: 'dog',
-        display: 'dog',
-        hint: 'A loyal pet that barks',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'bog',
-        answer: 'bog',
-        display: 'bog',
-        hint: 'Wet, muddy ground',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'pod',
-        answer: 'pod',
-        display: 'pod',
-        hint: 'A pea lives in this',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'was',
-        answer: 'was',
-        display: 'was',
-        hint: 'Past tense of "is"',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'saw',
-        answer: 'saw',
-        display: 'saw',
-        hint: 'Past tense of "see"',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'on',
-        answer: 'on',
-        display: 'on',
-        hint: 'On top of something',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'no',
-        answer: 'no',
-        display: 'no',
-        hint: 'The opposite of yes',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'bat',
-        answer: 'bat',
-        display: 'bat',
-        hint: 'Used to hit a ball',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'tab',
-        answer: 'tab',
-        display: 'tab',
-        hint: 'A small tag or flap',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'pot',
-        answer: 'pot',
-        display: 'pot',
-        hint: 'Used to cook soup',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'top',
-        answer: 'top',
-        display: 'top',
-        hint: 'The highest part',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'bit',
-        answer: 'bit',
-        display: 'bit',
-        hint: 'A tiny piece',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'but',
-        answer: 'but',
-        display: 'but',
-        hint: 'Used to show contrast',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'pat',
-        answer: 'pat',
-        display: 'pat',
-        hint: 'To gently tap something',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'pit',
-        answer: 'pit',
-        display: 'pit',
-        hint: 'A deep hole in the ground',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'put',
-        answer: 'put',
-        display: 'put',
-        hint: 'To place something somewhere',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'net',
-        answer: 'net',
-        display: 'net',
-        hint: 'Used to catch fish or butterflies',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'not',
-        answer: 'not',
-        display: 'not',
-        hint: 'Used for negation',
-        isDyslexiaFocus: true),
-    QuizQuestion(
-        prompt: 'nit',
-        answer: 'nit',
-        display: 'nit',
-        hint: 'A tiny louse egg found in hair',
-        isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'bad',  answer: 'bad',  display: 'bad',  hint: 'Not good — opposite of good',               isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'dad',  answer: 'dad',  display: 'dad',  hint: 'Your father',                               isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'bed',  answer: 'bed',  display: 'bed',  hint: 'Where you sleep',                           isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'big',  answer: 'big',  display: 'big',  hint: 'Large in size',                             isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'dig',  answer: 'dig',  display: 'dig',  hint: 'To move dirt with a shovel',                isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'pig',  answer: 'pig',  display: 'pig',  hint: 'A pink farm animal that oinks',             isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'dog',  answer: 'dog',  display: 'dog',  hint: 'A loyal pet that barks',                    isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'bog',  answer: 'bog',  display: 'bog',  hint: 'Wet, muddy ground',                         isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'pod',  answer: 'pod',  display: 'pod',  hint: 'A pea lives in this',                       isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'was',  answer: 'was',  display: 'was',  hint: 'Past tense of "is"',                        isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'saw',  answer: 'saw',  display: 'saw',  hint: 'Past tense of "see"',                       isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'on',   answer: 'on',   display: 'on',   hint: 'On top of something',                       isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'no',   answer: 'no',   display: 'no',   hint: 'The opposite of yes',                       isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'bat',  answer: 'bat',  display: 'bat',  hint: 'Used to hit a ball',                        isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'tab',  answer: 'tab',  display: 'tab',  hint: 'A small tag or flap',                       isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'pot',  answer: 'pot',  display: 'pot',  hint: 'Used to cook soup',                         isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'top',  answer: 'top',  display: 'top',  hint: 'The highest part',                          isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'bit',  answer: 'bit',  display: 'bit',  hint: 'A tiny piece',                              isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'but',  answer: 'but',  display: 'but',  hint: 'Used to show contrast',                     isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'pat',  answer: 'pat',  display: 'pat',  hint: 'To gently tap something',                   isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'pit',  answer: 'pit',  display: 'pit',  hint: 'A deep hole in the ground',                 isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'put',  answer: 'put',  display: 'put',  hint: 'To place something somewhere',              isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'net',  answer: 'net',  display: 'net',  hint: 'Used to catch fish or butterflies',         isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'not',  answer: 'not',  display: 'not',  hint: 'Used for negation',                         isDyslexiaFocus: true),
+    QuizQuestion(prompt: 'nit',  answer: 'nit',  display: 'nit',  hint: 'A tiny louse egg found in hair',            isDyslexiaFocus: true),
   ];
 
   static const List<QuizQuestion> nonsenseWord = [
@@ -1391,18 +1270,13 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   Timer? _countdownTimer;
 
   // ── Speech ────────────────────────────────────────────────────────────────
-  final stt.SpeechToText _speech = stt.SpeechToText();
-  bool _speechAvailable = false;
+  final _recorder = AudioRecorder();
+  StreamSubscription<Amplitude>? _ampSub;
+  String? _recordingPath;
   bool _listening = false;
   String _spokenText = '';
   double _soundLevel = 0.0;
-
-  // Web-specific: on Chrome/Edge the Web Speech API auto-stops after a pause.
-  // We track whether the user has explicitly stopped to avoid double-submits.
-  bool _webListeningActive = false;
-  bool _heardSound = false;
-  int _charOffset =
-      0; // EXPERT: Track where the current question's speech starts in the continuous stream
+  bool _analyzing = false;
 
   // ── Saving state ──────────────────────────────────────────────────────────
   bool _saving = false;
@@ -1410,8 +1284,6 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   bool _isGeneratingReport = false;
 
   // ── Manual Silence Detection ──────────────────────────────────────────────
-  // Used to "flush" single-syllable inputs like "R" or "Y" that get stuck
-  // in the STT buffer on some devices/browsers.
   Timer? _silenceTimer;
 
   // ── Animation controllers ─────────────────────────────────────────────────
@@ -1443,55 +1315,9 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   void initState() {
     super.initState();
     _initAnimations();
-    _initSpeech();
   }
 
-  // ── Speech initialisation ─────────────────────────────────────────────────
-  Future<void> _initSpeech() async {
-    _speechAvailable = await _speech.initialize(
-      finalTimeout: const Duration(
-          milliseconds: 2000), // Give engine more time to process short letters
-      onError: (e) {
-        debugPrint('STT error: ${e.errorMsg}');
-        if (!mounted) return;
-
-        // ── FIX #3: Handle error_no_match rescue ──
-        if (e.errorMsg == 'error_no_match') {
-          if (!_submitted && _spokenText.isNotEmpty) {
-            _doSubmit(_spokenText);
-            return;
-          }
-        }
-
-        setState(() {
-          _listening = false;
-          _webListeningActive = false;
-          _soundLevel = 0.0;
-        });
-        if (!_submitted && _spokenText.isNotEmpty) {
-          _doSubmit(_spokenText);
-        }
-      },
-      onStatus: (status) {
-        debugPrint('STT status: $status');
-        if ((status == stt.SpeechToText.doneStatus ||
-                status == stt.SpeechToText.notListeningStatus) &&
-            mounted) {
-          if (_listening) {
-            setState(() {
-              _listening = false;
-              _webListeningActive = false;
-              _soundLevel = 0.0;
-            });
-          }
-          if (!_submitted && _spokenText.isNotEmpty) {
-            _doSubmit(_spokenText);
-          }
-        }
-      },
-    );
-    if (mounted) setState(() {});
-  }
+  // ── Animations ────────────────────────────────────────────────────────────
 
   void _initAnimations() {
     _cardCtrl = AnimationController(
@@ -1537,7 +1363,8 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
     _dotCtrl.dispose();
     _countdownTimer?.cancel();
     _silenceTimer?.cancel();
-    _speech.stop();
+    _ampSub?.cancel();
+    _recorder.dispose();
     super.dispose();
   }
 
@@ -1557,15 +1384,12 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
   void _loadQuestion() {
     _countdownTimer?.cancel();
-
-    // ── Reverted to Clean Question-by-Question Transitions ──
-    _speech.cancel();
-    _charOffset = 0;
+    _silenceTimer?.cancel();
 
     setState(() {
       _submitted = false;
       _listening = false;
-      _webListeningActive = false;
+      _analyzing = false;
       _spokenText = '';
       _timeRemaining = _timeLimit;
     });
@@ -1595,7 +1419,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   void _doSubmit(String spoken) {
     if (_submitted) return;
     _countdownTimer?.cancel();
-    _speech.stop();
+    _silenceTimer?.cancel();
 
     final q = _questions[_currentIdx];
     final correct = AnswerChecker.check(_mode, q, spoken);
@@ -1604,7 +1428,6 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
     setState(() {
       _submitted = true;
       _listening = false;
-      _webListeningActive = false;
       _totalScore += score;
       _history.add(QuizHistoryEntry(
         question: q,
@@ -1618,122 +1441,102 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
   // ── Speech ────────────────────────────────────────────────────────────────
 
-  void _handleMicTap() {
-    if (_submitted) return;
+  Future<void> _handleMicTap() async {
+    if (_submitted || _analyzing) return;
 
-    if (!_speechAvailable) {
-      final msg = kIsWeb
-          ? 'Please allow microphone access in your browser and try again.'
-          : 'Microphone not available on this device.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
-      );
+    if (_listening) {
+      await _stopAndAnalyze();
       return;
     }
 
-    if (_listening) {
-      _speech.stop();
+    try {
+      final hasPermission = await _recorder.hasPermission();
+      if (!hasPermission) {
+        final msg = kIsWeb
+            ? 'Please allow microphone access in your browser and try again.'
+            : 'Microphone not available on this device.';
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        return;
+      }
+
+      if (kIsWeb) {
+        _recordingPath = ''; // record package handles blob URLs on web automatically
+      } else {
+        final dir = await getTemporaryDirectory();
+        _recordingPath = '${dir.path}/phonics_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      }
+
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 16000),
+        path: _recordingPath!,
+      );
+
       setState(() {
-        _listening = false;
-        _webListeningActive = false;
+        _listening = true;
+        _spokenText = '';
+        _soundLevel = 0.0;
       });
+
+      _ampSub?.cancel();
+      _ampSub = _recorder.onAmplitudeChanged(const Duration(milliseconds: 100)).listen((amp) {
+        if (!mounted || !_listening) return;
+        // map from roughly -50 to 0 to a positive value
+        double level = (amp.current + 50) / 10;
+        if (level < 0) level = 0;
+        setState(() => _soundLevel = level);
+      });
+
+      _silenceTimer?.cancel();
+      // Auto-stop after 5 seconds to prevent runaway recordings
+      _silenceTimer = Timer(const Duration(seconds: 5), () {
+        if (_listening && mounted) {
+          _stopAndAnalyze();
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not start recording: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _stopAndAnalyze() async {
+    _silenceTimer?.cancel();
+    _ampSub?.cancel();
+    final path = await _recorder.stop();
+    setState(() {
+      _listening = false;
+    });
+
+    if (path == null) {
+      _doSubmit('(no answer)');
       return;
     }
 
     setState(() {
-      _listening = true;
-      _webListeningActive = true;
-      _spokenText = '';
-      _heardSound = false;
+      _analyzing = true;
     });
 
-    final listeningForIdx = _currentIdx;
-    _silenceTimer?.cancel();
-
-    // ── WARM UP DELAY ──
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (!mounted || !_listening) return;
-
-      _speech.listen(
-        onResult: (result) {
-          if (!mounted || _currentIdx != listeningForIdx) return;
-
-          final words = result.recognizedWords;
-          setState(() => _spokenText = words);
-
-          _silenceTimer?.cancel();
-          _silenceTimer = Timer(const Duration(milliseconds: 900), () {
-            if (_listening &&
-                mounted &&
-                !_submitted &&
-                _spokenText.isNotEmpty) {
-              _speech.stop();
-              _doSubmit(_spokenText);
-            }
-          });
-
-          final q = _questions[_currentIdx];
-          if (AnswerChecker.check(_mode, q, words)) {
-            _silenceTimer?.cancel();
-            _speech.stop();
-            _doSubmit(words);
-            return;
-          }
-
-          if (result.finalResult && words.isNotEmpty) {
-            _silenceTimer?.cancel();
-            if (_listening && mounted) {
-              _speech.stop();
-              _doSubmit(words);
-            }
-          }
-        },
-        onSoundLevelChange: (level) {
-          if (!mounted || !_listening) return;
-          setState(() => _soundLevel = level);
-
-          if (level > 4.5) {
-            if (!_heardSound) setState(() => _heardSound = true);
-            _silenceTimer?.cancel();
-            _silenceTimer = null;
-          }
-
-          if (level < 2.0) {
-            // Aggressive timeouts ONLY for Sounding and Nonsense
-            final isAggressive =
-                _mode == QuizMode.letterSound || _mode == QuizMode.nonsenseWord;
-            final timeout = isAggressive
-                ? (_spokenText.isEmpty
-                    ? const Duration(milliseconds: 800)
-                    : const Duration(milliseconds: 500))
-                : (_spokenText.isEmpty
-                    ? const Duration(milliseconds: 2500)
-                    : const Duration(milliseconds: 1500));
-
-            _silenceTimer ??= Timer(timeout, () {
-              if (_listening && mounted && !_submitted) {
-                _speech.stop();
-                final submitDelay = isAggressive ? 400 : 800;
-                Timer(Duration(milliseconds: submitDelay), () {
-                  if (_listening && mounted && !_submitted) {
-                    _doSubmit(_spokenText);
-                  }
-                });
-              }
-            });
-          } else {
-            _silenceTimer?.cancel();
-            _silenceTimer = null;
-          }
-        },
-        listenFor: const Duration(seconds: 15),
-        pauseFor: const Duration(seconds: 10), // Use manual timer instead
-        localeId: _kSttLocale,
-        cancelOnError: false,
-        partialResults: true,
-        listenMode: stt.ListenMode.dictation,
+    try {
+      final transcription = await PhonicsApiService.transcribeAudio(path);
+      if (!mounted) return;
+      setState(() {
+        _spokenText = transcription;
+        _analyzing = false;
+      });
+      _doSubmit(transcription.isEmpty ? '(no answer)' : transcription);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _analyzing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Analysis failed: $e')),
       );
-    });
+      _doSubmit('(error)');
+    }
   }
 
   // ── Feedback overlay ──────────────────────────────────────────────────────
@@ -2066,7 +1869,26 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                     enabled: !_submitted,
                   ),
                   const SizedBox(height: 16),
-                  if (_listening)
+                  if (_analyzing)
+                    const Column(
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 3, color: _purple),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Analyzing audio...',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: _purple,
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (_listening)
                     AnimatedBuilder(
                       animation: _dotOpacity,
                       builder: (_, __) => Opacity(
@@ -2081,11 +1903,9 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                                   color: _red, shape: BoxShape.circle),
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              kIsWeb
-                                  ? 'Listening… (speak clearly into your mic)'
-                                  : 'Listening…',
-                              style: const TextStyle(
+                            const Text(
+                              'Listening...',
+                              style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: _red),
@@ -2094,24 +1914,22 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                         ),
                       ),
                     ),
-                  // Simple Word: Keep original behavior (hide button while listening)
-                  // Other modes: Show button immediately so user isn't stuck
-                  if ((_spokenText.isNotEmpty || _listening) &&
-                      !_submitted) ...[
+                  
+                  if (!_submitted && !_analyzing && _listening) ...[
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () => _doSubmit(_spokenText),
+                        onPressed: () => _stopAndAnalyze(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _purple,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(30)),
                         ),
-                        child: Text(
-                            _listening ? 'Stop & Submit →' : 'Submit Answer →',
-                            style: const TextStyle(
+                        child: const Text(
+                            'Stop & Submit →',
+                            style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white)),
@@ -2252,7 +2070,9 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                                 : 'Consider reviewing this module to improve accuracy.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
+                            fontSize: 14,
+                            color: Color(0xFF6B7280),
+                            height: 1.5),
                       ),
                     ],
                   ),
@@ -2321,9 +2141,12 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
                             child: CircularProgressIndicator(
                                 color: Colors.white, strokeWidth: 2),
                           )
-                        : const Icon(Icons.download_rounded, color: Colors.white),
+                        : const Icon(Icons.download_rounded,
+                            color: Colors.white),
                     label: Text(
-                      _isGeneratingReport ? 'Generating...' : 'Download Report (PDF)',
+                      _isGeneratingReport
+                          ? 'Generating...'
+                          : 'Download Report (PDF)',
                       style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,

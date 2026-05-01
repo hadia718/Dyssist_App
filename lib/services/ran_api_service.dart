@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 class RanApiService {
@@ -33,11 +34,11 @@ class RanApiService {
     }
   }
 
-  /// Upload [audioFile] + metadata and return the full analysis result map.
+  /// Upload audio from [audioPath] + metadata and return the full analysis result map.
   ///
   /// Throws [RanApiException] on network or server error.
   static Future<RanResult> analyzeRan({
-    required File audioFile,
+    required String audioPath,
     required List<String> targetColors,
     required int studentAge,
   }) async {
@@ -46,9 +47,18 @@ class RanApiService {
 
     request.fields['target_colors'] = jsonEncode(targetColors);
     request.fields['student_age']   = studentAge.toString();
-    request.files.add(
-      await http.MultipartFile.fromPath('audio', audioFile.path),
-    );
+    
+    if (kIsWeb) {
+      // On Web, the path is a blob:// URL. We must fetch the bytes.
+      final blobResponse = await http.get(Uri.parse(audioPath));
+      request.files.add(
+        http.MultipartFile.fromBytes('audio', blobResponse.bodyBytes, filename: 'audio.webm'),
+      );
+    } else {
+      request.files.add(
+        await http.MultipartFile.fromPath('audio', audioPath),
+      );
+    }
 
     try {
       final streamed = await request.send().timeout(_timeout);

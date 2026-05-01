@@ -1,6 +1,7 @@
 // lib/screens/assesment/quick_naming_screen.dart
 import 'dart:io';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
@@ -121,8 +122,13 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
       if (mounted) _showError('Microphone permission denied. Please allow it in Settings.');
       return;
     }
-    final dir = await getTemporaryDirectory();
-    _recordingPath = '${dir.path}/ran_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    if (kIsWeb) {
+      _recordingPath = ''; // record package handles blob URLs on web automatically
+    } else {
+      final dir = await getTemporaryDirectory();
+      _recordingPath = '${dir.path}/ran_${DateTime.now().millisecondsSinceEpoch}.m4a';
+    }
+
     await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 16000), path: _recordingPath!);
     setState(() { _phase = _Phase.recording; });
     _setProgress(0.75);
@@ -135,7 +141,7 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
     _setProgress(0.9);
     try {
       final result = await RanApiService.analyzeRan(
-        audioFile: File(path),
+        audioPath: path,
         targetColors: _targetColors,
         studentAge: _studentAge,         // ← now uses real age
       );
