@@ -2,31 +2,39 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class PhonicsApiService {
-  // Use the same base URL approach as RAN
-  static const String baseUrl = String.fromEnvironment(
-    'RAN_API_URL',
-    defaultValue: 'http://127.0.0.1:8000',
-  );
-
+  static const String groqUrl = 'https://api.groq.com/openai/v1/audio/transcriptions';
   static const Duration _timeout = Duration(seconds: 90);
 
   /// Upload audio from [audioPath] and return the raw transcription.
   static Future<String> transcribeAudio(String audioPath) async {
-    // Note: Update this endpoint to match your Python backend's transcription endpoint
-    final uri = Uri.parse('$baseUrl/transcribe');
+    final apiKey = dotenv.env['GROQ_API_KEY'];
+    if (apiKey == null || apiKey.isEmpty) {
+      throw Exception('GROQ_API_KEY not found in .env file');
+    }
+
+    final uri = Uri.parse(groqUrl);
     final request = http.MultipartRequest('POST', uri);
+    
+    // Groq headers
+    request.headers['Authorization'] = 'Bearer $apiKey';
+    
+    // Groq fields
+    request.fields['model'] = 'whisper-large-v3';
+    request.fields['language'] = 'en';
+    request.fields['response_format'] = 'json';
 
     if (kIsWeb) {
       // On Web, the path is a blob:// URL. We must fetch the bytes.
       final blobResponse = await http.get(Uri.parse(audioPath));
       request.files.add(
-        http.MultipartFile.fromBytes('audio', blobResponse.bodyBytes, filename: 'audio.webm'),
+        http.MultipartFile.fromBytes('file', blobResponse.bodyBytes, filename: 'audio.webm'),
       );
     } else {
       request.files.add(
-        await http.MultipartFile.fromPath('audio', audioPath),
+        await http.MultipartFile.fromPath('file', audioPath),
       );
     }
 
@@ -36,14 +44,13 @@ class PhonicsApiService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
-        // Assuming your backend returns {"text": "the spoken word"}
-        // Adjust the key below if your backend uses a different one (e.g. "transcription")
         return json['text'] as String? ?? '';
       }
 
-      throw Exception('Server returned ${response.statusCode}: ${response.body}');
+      throw Exception('Groq API returned ${response.statusCode}: ${response.body}');
     } catch (e) {
       throw Exception('Network error: $e');
     }
   }
 }
+

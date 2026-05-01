@@ -1,62 +1,59 @@
 // lib/services/ran_api_service.dart
 //
-// HTTP client for the Dyssist RAN backend.
-// Swap _baseUrl between local (dev) and Render (production).
+// HTTP client for the Dyssist RAN AI integration.
+// Calls Groq directly and processes results locally using RanAnalyzer.
 
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'ran_analyzer.dart';
 
 class RanApiService {
-  // ── URL Config ──────────────────────────────────────────────────────────────
-  // LOCAL DEV  : set to your PC's local IP, e.g. 'http://192.168.1.10:8000'
-  // PRODUCTION : your Render URL, e.g. 'https://dyssist-ran-api.onrender.com'
-  static const String baseUrl = String.fromEnvironment(
-    'RAN_API_URL',
-    defaultValue: 'http://10.114.45.213:8000',
-  );
-
-  /// Groq/Whisper can take up to ~30 s on a cold Render start.
+  static const String groqUrl = 'https://api.groq.com/openai/v1/audio/transcriptions';
   static const Duration _timeout = Duration(seconds: 90);
 
-  // ── Public API ──────────────────────────────────────────────────────────────
-
-  /// Ping the server — useful to wake Render from sleep before recording.
+  /// Ping the server — always returns true now as we use direct API.
   static Future<bool> ping() async {
-    try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/health'))
-          .timeout(const Duration(seconds: 10));
-      return response.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
+    return true;
   }
 
   /// Upload audio from [audioPath] + metadata and return the full analysis result map.
   ///
-  /// Throws [RanApiException] on network or server error.
+  /// Throws [RanApiException] on network or API error.
   static Future<RanResult> analyzeRan({
     required String audioPath,
     required List<String> targetColors,
     required int studentAge,
   }) async {
-    final uri = Uri.parse('$baseUrl/analyze-ran');
-    final request = http.MultipartRequest('POST', uri);
+    final apiKey = dotenv.env['GROQ_API_KEY'];
+    if (apiKey == null || apiKey.isEmpty) {
+      throw RanApiException('GROQ_API_KEY not found in .env file');
+    }
 
-    request.fields['target_colors'] = jsonEncode(targetColors);
-    request.fields['student_age']   = studentAge.toString();
+    final uri = Uri.parse(groqUrl);
+    final request = http.MultipartRequest('POST', uri);
+    
+    // Groq headers
+    request.headers['Authorization'] = 'Bearer $apiKey';
+    
+    // Groq fields
+    request.fields['model'] = 'whisper-large-v3';
+    request.fields['language'] = 'en';
+    request.fields['response_format'] = 'verbose_json';
+    request.fields['timestamp_granularities[]'] = 'word';
+    request.fields['prompt'] = 'The speaker says color names one by one: red, blue, green, yellow.';
     
     if (kIsWeb) {
       // On Web, the path is a blob:// URL. We must fetch the bytes.
       final blobResponse = await http.get(Uri.parse(audioPath));
       request.files.add(
-        http.MultipartFile.fromBytes('audio', blobResponse.bodyBytes, filename: 'audio.webm'),
+        http.MultipartFile.fromBytes('file', blobResponse.bodyBytes, filename: 'audio.webm'),
       );
     } else {
       request.files.add(
-        await http.MultipartFile.fromPath('audio', audioPath),
+        await http.MultipartFile.fromPath('file', audioPath),
       );
     }
 
@@ -66,21 +63,32 @@ class RanApiService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
-        return RanResult.fromJson(json);
+        
+        final rawText = json['text'] as String? ?? '';
+        final words = (json['words'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [];
+
+        // Analyze locally
+        final analysis = RanAnalyzer.analyze(
+          rawText: rawText,
+          allWords: words,
+          targetColors: targetColors,
+          studentAge: studentAge,
+        );
+
+        return RanResult.fromJson(analysis);
       }
 
       throw RanApiException(
-        'Server returned ${response.statusCode}',
+        'Groq API returned ${response.statusCode}',
         statusCode: response.statusCode,
         body: response.body,
       );
-    } on RanApiException {
-      rethrow;
     } catch (e) {
       throw RanApiException('Network error: $e');
     }
   }
 }
+
 
 // ─── Models ───────────────────────────────────────────────────────────────────
 
