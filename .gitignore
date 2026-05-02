@@ -1,6 +1,9 @@
 ran_api/venv/
 __pycache__/
 *.pyc
-.env
 build/
 .dart_tool/
+
+# Environment files
+.env
+assets/.env
