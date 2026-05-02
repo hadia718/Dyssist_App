@@ -253,7 +253,7 @@ class ReportService {
             final i = entry.key;
             final r = entry.value;
             // Find matching question
-            final matchingQuestions = questions.where((q) => q.id == r.questionId).toList();
+            // Find matching question
             final matching = questions.where((q) => q.id == r.questionId).toList();
             final q = matching.isNotEmpty ? matching.first : questions[i % questions.length];
 
@@ -941,6 +941,171 @@ class ReportService {
     }
   }
 
+  // ── Phonics Quiz Report ───────────────────────────────────────────────────
+
+  // Future<Uint8List> generatePhonicReport({
+  //   required String childName,
+  //   required int? childAge,
+  //   required String modeName,
+  //   required int totalQuestions,
+  //   required int correctAnswers,
+  //   required int accuracyPercent,
+  //   required String grade,
+  //   required String gradeLabel,
+  //   required List<Map<String, dynamic>> breakdown,
+  // }) async {
+  //   final pdf = pw.Document();
+  //
+  //   PdfColor gradeColor;
+  //   if (accuracyPercent >= 80) {
+  //     gradeColor = PdfColors.green700;
+  //   } else if (accuracyPercent >= 60) {
+  //     gradeColor = PdfColors.blue700;
+  //   } else if (accuracyPercent >= 40) {
+  //     gradeColor = PdfColors.orange700;
+  //   } else {
+  //     gradeColor = PdfColors.red700;
+  //   }
+  //
+  //   pdf.addPage(
+  //     pw.MultiPage(
+  //       pageFormat: PdfPageFormat.a4,
+  //       margin: const pw.EdgeInsets.all(40),
+  //       build: (context) => [
+  //         pw.Container(
+  //           padding: const pw.EdgeInsets.all(24),
+  //           decoration: pw.BoxDecoration(
+  //             color: const PdfColor.fromInt(0xFF7C3AED),
+  //             borderRadius: pw.BorderRadius.circular(12),
+  //           ),
+  //           child: pw.Column(
+  //             crossAxisAlignment: pw.CrossAxisAlignment.start,
+  //             children: [
+  //               pw.Text(
+  //                 'Phonics Assessment Report \u2014 $modeName',
+  //                 style: pw.TextStyle(
+  //                   fontSize: 20,
+  //                   fontWeight: pw.FontWeight.bold,
+  //                   color: PdfColors.white,
+  //                 ),
+  //               ),
+  //               pw.SizedBox(height: 4),
+  //               pw.Text(
+  //                 'Dyssist \u2014 AI-Powered Dyslexia Assessment Platform',
+  //                 style: const pw.TextStyle(fontSize: 12, color: PdfColors.white),
+  //               ),
+  //               pw.SizedBox(height: 12),
+  //               pw.Row(children: [
+  //                 pw.Text('Child: $childName',
+  //                     style: const pw.TextStyle(fontSize: 12, color: PdfColors.white)),
+  //                 pw.SizedBox(width: 24),
+  //                 if (childAge != null)
+  //                   pw.Text('Age: $childAge years',
+  //                       style: const pw.TextStyle(fontSize: 12, color: PdfColors.white)),
+  //                 pw.SizedBox(width: 24),
+  //                 pw.Text(
+  //                   'Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+  //                   style: const pw.TextStyle(fontSize: 12, color: PdfColors.white),
+  //                 ),
+  //               ]),
+  //             ],
+  //           ),
+  //         ),
+  //         pw.SizedBox(height: 24),
+  //         pw.Container(
+  //           padding: const pw.EdgeInsets.all(20),
+  //           decoration: pw.BoxDecoration(
+  //             border: pw.Border.all(color: PdfColors.grey300),
+  //             borderRadius: pw.BorderRadius.circular(10),
+  //           ),
+  //           child: pw.Row(
+  //             mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+  //             children: [
+  //               pw.Column(children: [
+  //                 pw.Text('$accuracyPercent%',
+  //                     style: pw.TextStyle(
+  //                         fontSize: 36, fontWeight: pw.FontWeight.bold, color: gradeColor)),
+  //                 pw.Text('Accuracy',
+  //                     style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+  //               ]),
+  //               pw.Column(children: [
+  //                 pw.Text('Grade $grade',
+  //                     style: pw.TextStyle(
+  //                         fontSize: 24, fontWeight: pw.FontWeight.bold, color: gradeColor)),
+  //                 pw.Text(gradeLabel,
+  //                     style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+  //               ]),
+  //               pw.Column(children: [
+  //                 pw.Text('$correctAnswers/$totalQuestions',
+  //                     style: pw.TextStyle(
+  //                         fontSize: 28, fontWeight: pw.FontWeight.bold, color: PdfColors.grey800)),
+  //                 pw.Text('Correct Answers',
+  //                     style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+  //               ]),
+  //             ],
+  //           ),
+  //         ),
+  //         pw.SizedBox(height: 24),
+  //         pw.Text('Question-by-Question Review',
+  //             style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+  //         pw.SizedBox(height: 12),
+  //         ...breakdown.asMap().entries.map((entry) {
+  //           final i = entry.key;
+  //           final r = entry.value;
+  //           final isCorrect = r['isCorrect'] as bool? ?? false;
+  //           final prompt   = r['prompt']?.toString() ?? '';
+  //           final spoken   = r['spoken']?.toString() ?? '(no answer)';
+  //           final expected = r['correct']?.toString() ?? '';
+  //           final ms       = (r['responseTimeMs'] as num?)?.toInt() ?? 0;
+  //           return pw.Container(
+  //             margin: const pw.EdgeInsets.only(bottom: 8),
+  //             padding: const pw.EdgeInsets.all(10),
+  //             decoration: pw.BoxDecoration(
+  //               color: isCorrect ? PdfColor.fromHex('E6F9F0') : PdfColor.fromHex('FDECEA'),
+  //               borderRadius: pw.BorderRadius.circular(8),
+  //             ),
+  //             child: pw.Row(
+  //               crossAxisAlignment: pw.CrossAxisAlignment.start,
+  //               children: [
+  //                 pw.Text(isCorrect ? '\u2713' : '\u2717',
+  //                     style: pw.TextStyle(
+  //                         fontSize: 14, fontWeight: pw.FontWeight.bold,
+  //                         color: isCorrect ? PdfColors.green700 : PdfColors.red700)),
+  //                 pw.SizedBox(width: 10),
+  //                 pw.Expanded(
+  //                   child: pw.Column(
+  //                     crossAxisAlignment: pw.CrossAxisAlignment.start,
+  //                     children: [
+  //                       pw.Text('Q${i + 1}: "$prompt"',
+  //                           style: pw.TextStyle(
+  //                               fontSize: 11, fontWeight: pw.FontWeight.bold)),
+  //                       pw.SizedBox(height: 3),
+  //                       pw.Text(
+  //                         'Heard: $spoken  |  Expected: $expected  |  Time: ${(ms / 1000).toStringAsFixed(1)}s',
+  //                         style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+  //                       ),
+  //                     ],
+  //                   ),
+  //                 ),
+  //               ],
+  //             ),
+  //           );
+  //         }),
+  //         pw.SizedBox(height: 24),
+  //         pw.Divider(),
+  //         pw.SizedBox(height: 8),
+  //         pw.Text(
+  //           'Generated by Dyssist \u2014 AI-Powered Dyslexia Assessment Platform',
+  //           style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey500),
+  //           textAlign: pw.TextAlign.center,
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  //   return pdf.save();
+  // }
+
+
   /// Specialized report for Letter & Word Fun modules
   Future<Uint8List> generateFunReport({
     required String childName,
@@ -1125,6 +1290,7 @@ class ReportService {
 
     return pdf.save();
   }
+
 
   /// Specialized report for the RAN (Rapid Automatized Naming) module
   Future<Uint8List> generateRanReport({

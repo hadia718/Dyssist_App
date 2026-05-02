@@ -1,7 +1,14 @@
-// lib/screens/assessment/writing_quest_screen.dart
-import 'dart:async';
-import 'dart:math';
+// lib/screens/assesment/writing_quest_screen.dart
+//
+// Writing Quest assessment screen.
+// Flow: prompt → camera/gallery → preview → analyze → results
+
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../services/writing_api_service.dart';
+import '../../services/writing_assessment_service.dart';
+import 'writing_results_screen.dart';
 
 class WritingQuestScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -19,43 +26,123 @@ class WritingQuestScreen extends StatefulWidget {
 
 class _WritingQuestScreenState extends State<WritingQuestScreen>
     with SingleTickerProviderStateMixin {
-  bool _imageCaptured = false;
+  // ── State ─────────────────────────────────────────────────────
+  File? _selectedImage;
+  bool _isAnalyzing = false;
+  String? _error;
   double _progress = 0;
 
-  late final String _currentPrompt;
-  late AnimationController _spinController;
+  String? _childName;
+  int? _childAge;
 
-  final List<String> _prompts = [
-    'Write a story about a magical dragon! 🐉',
-    'Describe your favorite day ever! ☀️',
-    'What would you do if you had superpowers? 💪',
-  ];
+  late AnimationController _pulseCtrl;
+  late Animation<double> _pulseAnim;
+
+  // ── Writing prompt (copy-sentence for better screening) ───────
+  static const String _prompt =
+      'The quick brown fox jumps over the lazy dog.';
+
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
-    _currentPrompt = _prompts[Random().nextInt(_prompts.length)];
-
-    _spinController = AnimationController(
+    _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _pulseAnim = Tween<double>(begin: 1.0, end: 1.07).animate(
+      CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
     );
+    _loadChild();
   }
 
   @override
   void dispose() {
-    _spinController.dispose();
+    _pulseCtrl.dispose();
     super.dispose();
   }
 
-  void _handleCameraClick() {
-    setState(() {
-      _imageCaptured = true;
-      _progress = 100;
-    });
-    _spinController.repeat();
-    Timer(const Duration(seconds: 2), widget.onComplete);
+  Future<void> _loadChild() async {
+    try {
+      final child = await writingAssessmentService.getCurrentChild();
+      if (mounted && child != null) {
+        setState(() {
+          _childName = child['name'] as String?;
+          _childAge  = (child['age'] as num?)?.toInt();
+        });
+      }
+    } catch (_) {}
   }
+
+  // ── Image picking ─────────────────────────────────────────────
+
+  void _showImageSourceSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ImageSourceSheet(
+        onCamera:  () { Navigator.pop(context); _pickImage(ImageSource.camera);  },
+        onGallery: () { Navigator.pop(context); _pickImage(ImageSource.gallery); },
+      ),
+    );
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final xfile = await _picker.pickImage(
+        source: source,
+        imageQuality: 90,
+        preferredCameraDevice: CameraDevice.rear,
+      );
+      if (xfile == null) return;
+      setState(() {
+        _selectedImage = File(xfile.path);
+        _progress = 50;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Could not pick image: $e');
+      }
+    }
+  }
+
+  // ── Analysis ──────────────────────────────────────────────────
+
+  Future<void> _analyze() async {
+    if (_selectedImage == null || _isAnalyzing) return;
+    setState(() { _isAnalyzing = true; _error = null; });
+
+    try {
+      final result = await WritingApiService.analyzeWriting(
+        imageFile: _selectedImage!,
+      );
+
+      // Save to Supabase (non-blocking)
+      writingAssessmentService.saveResult(result: result).ignore();
+
+      if (!mounted) return;
+
+      // Navigate to results screen
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => WritingResultsScreen(
+          result:    result,
+          childName: _childName,
+          childAge:  _childAge,
+          onComplete: widget.onComplete,
+        ),
+      ));
+    } on WritingApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Unexpected error: $e');
+    } finally {
+      if (mounted) setState(() => _isAnalyzing = false);
+    }
+  }
+
+  // ── Build ─────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -66,11 +153,27 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
           _buildHeader(),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 672),
-                  child: _imageCaptured ? _buildSuccessState() : _buildInputState(),
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    children: [
+                      _buildPromptCard(),
+                      const SizedBox(height: 16),
+                      _buildInstructions(),
+                      const SizedBox(height: 16),
+                      _selectedImage == null
+                          ? _buildCameraButton()
+                          : _buildPreview(),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        _buildError(),
+                      ],
+                      const SizedBox(height: 16),
+                      _buildTip(),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -79,6 +182,8 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
       ),
     );
   }
+
+  // ── Header ────────────────────────────────────────────────────
 
   Widget _buildHeader() {
     return SafeArea(
@@ -93,12 +198,8 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
                 children: [
                   IconButton(
                     onPressed: widget.onBack,
-                    icon: const Icon(Icons.arrow_back, color: Color(0xFF6366F1)),
-                    style: IconButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                        color: Color(0xFF6366F1)),
                   ),
                   const Expanded(
                     child: Text(
@@ -115,12 +216,11 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
                 ],
               ),
             ),
-            // Progress bar
             TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: _progress / 100),
               duration: const Duration(milliseconds: 500),
-              builder: (context, value, _) => LinearProgressIndicator(
-                value: value,
+              builder: (_, v, __) => LinearProgressIndicator(
+                value: v,
                 minHeight: 4,
                 backgroundColor: const Color(0xFFE5E7EB),
                 valueColor: const AlwaysStoppedAnimation(Color(0xFFFF6B9D)),
@@ -133,247 +233,456 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     );
   }
 
-  Widget _buildInputState() {
-    return Column(
-      children: [
-        // Prompt card
-        AnimatedOpacity(
-          opacity: 1,
-          duration: const Duration(milliseconds: 400),
-          child: Container(
+  // ── Prompt card ───────────────────────────────────────────────
+
+  Widget _buildPromptCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFF6B9D), Color(0xFFC06FD9)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            // FIX: Added 0.3 for a glowing shadow effect
+            color: const Color(0xFFFF6B9D).withValues(alpha: 0.3),
+            blurRadius: 28,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          const Text('✏️', style: TextStyle(fontSize: 44)),
+          const SizedBox(height: 10),
+          const Text(
+            'Copy This Sentence',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFF6B9D), Color(0xFFC06FD9)],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFFF6B9D).withOpacity(0.3),
-                  blurRadius: 32,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              // FIX: Added 0.2 for semi-transparent white background
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Column(
-              children: [
-                const Text('📝', style: TextStyle(fontSize: 48)),
-                const SizedBox(height: 12),
-                const Text(
-                  'Your Writing Challenge',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _currentPrompt,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: Colors.white,
-                    height: 1.5,
-                  ),
-                ),
-              ],
+            child: const Text(
+              _prompt,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                height: 1.5,
+                fontStyle: FontStyle.italic,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-
-        // Instructions card
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+          const SizedBox(height: 8),
+          const Text(
+            'Write it on paper — take your time!',
+            style: TextStyle(fontSize: 13, color: Colors.white70),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '📋 How it works:',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ..._buildSteps([
-                'Write your story on paper',
-                'Take your time and write as much as you can!',
-                'When done, take a picture',
-              ]),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Camera button
-        GestureDetector(
-          onTap: _handleCameraClick,
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 160),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF6366F1).withOpacity(0.4),
-                  blurRadius: 32,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.camera_alt, color: Colors.white, size: 56),
-                SizedBox(height: 12),
-                Text(
-                  '📸 Take Picture',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'of My Paper',
-                  style: TextStyle(fontSize: 14, color: Colors.white70),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Tip box
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF9FAFB),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: const Color(0xFFD8B4FE),
-              width: 2,
-              style: BorderStyle.solid,
-            ),
-          ),
-          child: const Column(
-            children: [
-              Text('🖼️', style: TextStyle(fontSize: 28)),
-              SizedBox(height: 8),
-              Text(
-                'Tip: Make sure your paper is flat and the writing is clear!',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  List<Widget> _buildSteps(List<String> steps) {
-    return steps.asMap().entries.map((e) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${e.key + 1}. ',
-              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+  // ── Instructions ──────────────────────────────────────────────
+
+  Widget _buildInstructions() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            // FIX: Added 0.06 for a soft, professional card shadow
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '📋 How it works:',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF333333),
             ),
+          ),
+          const SizedBox(height: 10),
+          ...[
+            ('✍️', 'Copy the sentence above on a blank piece of paper'),
+            ('📐', 'Write in your normal handwriting — no special effort'),
+            ('📸', 'Take a clear photo of your writing when done'),
+            ('🤖', 'Our AI will analyze your handwriting patterns'),
+          ].map((step) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(step.$1, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    step.$2,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF6B7280),
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+  // ── Camera button ─────────────────────────────────────────────
+
+  Widget _buildCameraButton() {
+    return ScaleTransition(
+      scale: _pulseAnim,
+      child: GestureDetector(
+        onTap: _showImageSourceSheet,
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 160),
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                // FIX: Added 0.3 for a glowing button shadow
+                color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.camera_alt_rounded, color: Colors.white, size: 56),
+              SizedBox(height: 12),
+              Text(
+                '📸 Take / Upload Photo',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'Camera or Gallery',
+                style: TextStyle(fontSize: 13, color: Colors.white70),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Preview ───────────────────────────────────────────────────
+
+  Widget _buildPreview() {
+    return Column(
+      children: [
+        // Image thumbnail
+        Container(
+          height: 240,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                // FIX: Added 0.08 for image drop shadow
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Image.file(
+              _selectedImage!,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Action row
+        Row(
+          children: [
+            // Retake button
             Expanded(
-              child: Text(
-                e.value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF6B7280),
-                  height: 1.5,
+              child: OutlinedButton.icon(
+                onPressed: _isAnalyzing ? null : _showImageSourceSheet,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retake'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: Color(0xFF6366F1), width: 2),
+                  foregroundColor: const Color(0xFF6366F1),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+
+            // Analyze button
+            Expanded(
+              flex: 2,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: _isAnalyzing
+                      ? const LinearGradient(
+                    colors: [Color(0xFF9CA3AF), Color(0xFF6B7280)],
+                  )
+                      : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFFF6B9D), Color(0xFFC06FD9)],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: _isAnalyzing
+                      ? []
+                      : [
+                    BoxShadow(
+                      // FIX: Added 0.3 for a glowing button shadow
+                      color: const Color(0xFFFF6B9D).withValues(alpha: 0.3),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: ElevatedButton.icon(
+                  onPressed: _isAnalyzing ? null : _analyze,
+                  icon: _isAnalyzing
+                      ? const SizedBox(
+                    width: 18, height: 18,
+                    child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2.5,
+                    ),
+                  )
+                      : const Icon(Icons.auto_awesome_rounded,
+                      color: Colors.white, size: 20),
+                  label: Text(
+                    _isAnalyzing ? 'Analyzing…' : 'Analyze Writing',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
         ),
-      );
-    }).toList();
+      ],
+    );
   }
 
-  Widget _buildSuccessState() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 48),
-      child: Column(
+  // ── Error ─────────────────────────────────────────────────────
+
+  Widget _buildError() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDECEA),
+        borderRadius: BorderRadius.circular(12),
+        // FIX: Added 0.4 for error border
+        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+      ),
+      child: Row(
         children: [
-          // Green check circle
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.elasticOut,
-            builder: (context, value, child) => Transform.scale(
-              scale: value,
-              child: child,
-            ),
-            child: Container(
-              width: 100,
-              height: 100,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF10B981), Color(0xFF059669)],
-                ),
-                shape: BoxShape.circle,
+          const Icon(Icons.error_outline_rounded,
+              color: Color(0xFFEF4444), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _error!,
+              style: const TextStyle(
+                fontSize: 13, color: Color(0xFFEF4444), height: 1.4,
               ),
-              child: const Icon(Icons.check_circle, color: Colors.white, size: 56),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Tip ───────────────────────────────────────────────────────
+
+  Widget _buildTip() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD8B4FE), width: 1.5),
+      ),
+      child: const Row(
+        children: [
+          Text('💡', style: TextStyle(fontSize: 24)),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Tip: Place paper flat in good lighting. Make sure all writing is visible and in focus.',
+              style: TextStyle(
+                fontSize: 13, color: Color(0xFF6B7280), height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Image source bottom sheet ────────────────────────────────────────────────
+
+class _ImageSourceSheet extends StatelessWidget {
+  final VoidCallback onCamera;
+  final VoidCallback onGallery;
+
+  const _ImageSourceSheet({required this.onCamera, required this.onGallery});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40, height: 4,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5E7EB),
+              borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(height: 20),
-
           const Text(
-            'Picture Captured! 📸',
+            'Choose Photo Source',
             style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF333333),
+              fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333),
             ),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            "Great job! We're analyzing your writing...",
-            style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                _SourceOption(
+                  icon: Icons.camera_alt_rounded,
+                  label: 'Camera',
+                  color: const Color(0xFF6366F1),
+                  onTap: onCamera,
+                ),
+                const SizedBox(width: 12),
+                _SourceOption(
+                  icon: Icons.photo_library_rounded,
+                  label: 'Gallery',
+                  color: const Color(0xFF10B981),
+                  onTap: onGallery,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 24),
-
-          // Spinning gear
-          RotationTransition(
-            turns: _spinController,
-            child: const Text('⚙️', style: TextStyle(fontSize: 48)),
-          ),
+          const SizedBox(height: 28),
         ],
+      ),
+    );
+  }
+}
+
+class _SourceOption extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _SourceOption({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          decoration: BoxDecoration(
+            // FIX: Added 0.1 for tinted background
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(16),
+            // FIX: Added 0.3 for a slightly darker tinted border
+            border: Border.all(color: color.withValues(alpha: 0.3), width: 1.5),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 36),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

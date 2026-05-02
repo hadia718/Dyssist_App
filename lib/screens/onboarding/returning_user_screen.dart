@@ -5,6 +5,7 @@ import '../../app_router.dart';
 import '../../theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import '../../services/child_service.dart';
 
 class ReturningUserScreen extends StatefulWidget {
   const ReturningUserScreen({super.key});
@@ -59,6 +60,9 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
   }
 
   void _handleChildClick() {
+    if (_child != null) {
+      childService.setCurrentChild(_child!);
+    }
     Navigator.pushReplacementNamed(context, AppRoutes.childDashboard);
   }
 

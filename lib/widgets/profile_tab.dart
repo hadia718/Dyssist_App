@@ -1,6 +1,7 @@
 // lib/widgets/profile_tab.dart
 
 import 'package:flutter/material.dart';
+import '../services/child_service.dart';
 
 // ─── ProfileTabView ───────────────────────────────────────────────────────────
 
@@ -129,6 +130,16 @@ class _ProfileCardState extends State<_ProfileCard>
   late Animation<double> _opacity;
   late Animation<Offset> _slide;
 
+  String _getAvatarEmoji(String avatarName) {
+    switch (avatarName.toLowerCase()) {
+      case 'dino': return '🦖';
+      case 'cat': return '🐱';
+      case 'dog': return '🐶';
+      case 'robot': return '🤖';
+      default: return '👤'; // Default fallback
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -190,15 +201,15 @@ class _ProfileCardState extends State<_ProfileCard>
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const Text('🦕',
-                    style: TextStyle(fontSize: 44)),
+                child: Text(_getAvatarEmoji(childService.currentChild?['avatar'] ?? 'dino'),
+                    style: const TextStyle(fontSize: 44)),
               ),
               const SizedBox(height: 16),
 
               // Name
-              const Text(
-                'Alex',
-                style: TextStyle(
+              Text(
+                childService.currentChild?['name'] ?? 'Alex',
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF333333),

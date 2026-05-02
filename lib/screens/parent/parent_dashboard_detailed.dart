@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../../theme/app_theme.dart';
+import '../../services/child_service.dart';
+import '../../services/dashboard_data_service.dart';
+import '../../services/auth_service.dart';
 
 // ─────────────────────────────────────────
 // Data models
@@ -115,6 +118,9 @@ class ParentDashboardDetailed extends StatefulWidget {
 
 class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   int _tabIndex = 0; // 0=overview 1=assessments 2=activities 3=ai 4=recs
+  bool _isLoading = true;
+  Map<String, dynamic>? _summary;
+  Map<String, dynamic>? _child;
 
   static const _tabs = [
     'Overview',
@@ -241,6 +247,29 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = authService.currentUser;
+      if (user == null) return;
+
+      _child = await childService.getChildByParentId(user.id);
+      if (_child != null) {
+        _summary = await dashboardDataService.getChildAssessmentSummary(_child!['id']);
+      }
+    } catch (e) {
+      debugPrint('Error loading parent detailed data: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   Color _hexColor(String hex) {
     return Color(int.parse(hex.replaceFirst('#', 'FF'), radix: 16));
   }
@@ -254,18 +283,23 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       backgroundColor: const Color(0xFFFAF9F7),
       floatingActionButton: _buildFAB(),
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildTabBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
-                child: _buildTabContent(),
-              ),
+        child: _isLoading 
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                _buildHeader(),
+                _buildTabBar(),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _loadData,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
+                      child: _buildTabContent(),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
       ),
     );
   }
@@ -328,32 +362,32 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             ],
           ),
           const SizedBox(height: 10),
-          const Text('Alex Johnson',
-              style: TextStyle(
+          Text(_child?['name'] ?? 'Alex Johnson',
+              style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF333333))),
           const SizedBox(height: 6),
-          const Wrap(
+          Wrap(
             spacing: 8,
             children: [
-              Text('Grade 3',
-                  style: TextStyle(
+              Text(_child?['grade'] != null ? 'Grade ${_child!['grade']}' : 'No Grade',
+                  style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: Color(0xFF6B7280))),
-              Text('•',
+              const Text('•',
                   style: TextStyle(
                       fontSize: 13, color: Color(0xFFD1D5DB))),
-              Text('8 years old',
-                  style: TextStyle(
+              Text(_child?['age'] != null ? '${_child!['age']} years old' : 'No Age',
+                  style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: Color(0xFF6B7280))),
-              Text('•',
+              const Text('•',
                   style: TextStyle(
                       fontSize: 13, color: Color(0xFFD1D5DB))),
-              Text('Last active: Today at 2:30 PM',
+              const Text('Last active: Today',
                   style: TextStyle(
                       fontSize: 13, color: Color(0xFF6B7280))),
             ],

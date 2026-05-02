@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_router.dart';
+import '../services/child_service.dart';
 import '../widgets/audio_settings_sheet.dart';
 import '../widgets/display_text_sheet.dart';
 
@@ -134,10 +135,13 @@ class _ChildSideNavState extends State<ChildSideNav>
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
             ),
-            child: const CircleAvatar(
+            child: CircleAvatar(
               radius: 24,
-              backgroundColor: Color(0xFFD6F8E8),
-              child: Text('🦕', style: TextStyle(fontSize: 28)),
+              backgroundColor: const Color(0xFFD6F8E8),
+              child: Text(
+                _getAvatarEmoji(childService.currentChild?['avatar'] ?? 'dino'),
+                style: const TextStyle(fontSize: 28),
+              ),
             ),
           ),
 
@@ -395,7 +399,10 @@ class _ChildSideNavState extends State<ChildSideNav>
               ],
             ),
             alignment: Alignment.center,
-            child: const Text('🦕', style: TextStyle(fontSize: 32)),
+            child: Text(
+              _getAvatarEmoji(childService.currentChild?['avatar'] ?? 'dino'),
+              style: const TextStyle(fontSize: 32),
+            ),
           ),
           const SizedBox(height: 4),
           Text(widget.userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
@@ -437,7 +444,10 @@ class _ChildSideNavState extends State<ChildSideNav>
               boxShadow: [BoxShadow(color: const Color(0xFF6366F1).withOpacity(0.25), blurRadius: 12, offset: const Offset(0, 4))],
             ),
             alignment: Alignment.center,
-            child: const Text('🦕', style: TextStyle(fontSize: 38)),
+            child: Text(
+              _getAvatarEmoji(childService.currentChild?['avatar'] ?? 'dino'),
+              style: const TextStyle(fontSize: 38),
+            ),
           ),
           const SizedBox(height: 8),
           Text(widget.userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
@@ -467,6 +477,16 @@ class _ChildSideNavState extends State<ChildSideNav>
       ),
       child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textColor)),
     );
+  }
+
+  String _getAvatarEmoji(String? avatarId) {
+    const emojis = {
+      'dino': '🦕',
+      'robot': '🤖',
+      'cat': '🐱',
+      'rocket': '🚀',
+    };
+    return emojis[avatarId] ?? '🦕';
   }
 
   Widget _menuItem(

@@ -20,6 +20,7 @@ import 'screens/auth/auth_screen.dart';
 import 'screens/auth/login_page.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/email_verification_screen.dart';
+import 'screens/auth/reset_password_screen.dart';
 
 // ── Child screens ──────────────────────────────────────────
 import 'screens/child/child_dashboard_screen.dart';
@@ -93,6 +94,7 @@ class AppRoutes {
   static const String ssoNameCollection  = '/sso-name';
   static const String forgotPassword     = '/forgot-password';
   static const String emailVerification  = '/email-verification';
+  static const String resetPassword      = '/reset-password';
   static const String secureParent       = '/secure-parent';
   static const String setPin             = '/set-pin';
 
@@ -140,6 +142,7 @@ class AppRoutes {
   static const String assessmentModule       = '/assessment/module';
   static const String assessmentComplete     = '/assessment/complete';
   static const String letterWordFun          = '/assessment/letter-word';
+  static const String phonicsComplete        = '/assessment/phonics-complete';
   static const String quickNaming            = '/assessment/quick-naming';
   static const String soundGames             = '/assessment/sound-games';
   static const String writingQuest           = '/assessment/writing-quest';
@@ -199,6 +202,9 @@ class AppRouter {
 
       case AppRoutes.forgotPassword:
         return _route(const ForgotPasswordScreen(), settings);
+
+      case AppRoutes.resetPassword:
+        return _route(const ResetPasswordScreen(), settings);
 
       case AppRoutes.emailVerification:
         return _route(
@@ -436,11 +442,11 @@ class AppRouter {
           settings: settings,
           builder: (context) => SubmissionsTrackerScreen(
             assignment: SubmissionsAssignment(
-              id: args['id'] as int? ?? 0,
+              id: (args['id'] as num? ?? 0).toInt(),
               title: args['title'] as String? ?? '',
               group: args['group'] as String? ?? '',
               dueDate: args['dueDate'] as String? ?? '',
-              totalStudents: args['totalStudents'] as int? ?? 0,
+              totalStudents: (args['totalStudents'] as num? ?? 0).toInt(),
             ),
             onBack: () => Navigator.pop(context),
             onSelectStudent: (StudentSubmission student) {
@@ -467,8 +473,8 @@ class AppRouter {
             studentAvatar: args['studentAvatar'] as String? ?? '😊',
             turnedIn: args['turnedIn'] as bool? ?? false,
             submittedAt: args['submittedAt'] as String?,
-            score: args['score'] as int?,
-            maxScore: args['maxScore'] as int?,
+            score: (args['score'] as num?)?.toInt(),
+            maxScore: (args['maxScore'] as num?)?.toInt(),
             assignmentTitle: args['assignmentTitle'] as String?,
             assignmentDueDate: args['assignmentDueDate'] as String?,
             onBack: () => Navigator.pop(context),
@@ -481,11 +487,11 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => StudentHistoryScreen(
-            studentId:     args['studentId'] as int? ?? 0,
+            studentId:     args['studentId']?.toString() ?? '',
             studentName:   args['studentName'] as String? ?? '',
             studentAvatar: args['studentAvatar'] as String? ?? '😊',
-            studentAge:    args['studentAge'] as int? ?? 0,
-            studentGrade:  args['studentGrade'] as int? ?? 0,
+            studentAge:    (args['studentAge'] as num? ?? 0).toInt(),
+            studentGrade:  (args['studentGrade'] as num? ?? 0).toInt(),
             onBack: () => Navigator.pop(context),
           ),
         );
@@ -560,7 +566,7 @@ class AppRouter {
             results: args['results'] as List<AssessmentResult>?,
             questions: args['questions'] as List<AssessmentQuestion>?,
             childName: args['childName'] as String? ?? 'Child',
-            childAge: args['childAge'] as int?,
+            childAge: (args['childAge'] as num?)?.toInt(),
             onReturnHome: () => Navigator.pushNamedAndRemoveUntil(
               context,
               AppRoutes.childDashboard,
@@ -610,9 +616,10 @@ class AppRouter {
           settings: settings,
           builder: (context) => WritingQuestScreen(
             onBack: () => Navigator.pop(context),
-            onComplete: () => Navigator.pushNamed(
+            onComplete: () => Navigator.pushNamedAndRemoveUntil(
               context,
-              AppRoutes.assessmentComplete,
+              AppRoutes.childDashboard,
+              (route) => false,
             ),
           ),
         );

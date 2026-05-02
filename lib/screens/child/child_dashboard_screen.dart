@@ -13,6 +13,7 @@ import '../../widgets/profile_tab.dart';
 import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
+import '../../services/child_service.dart';
 import '../teacher/assignment_details_screen.dart';
 
 class ChildDashboardScreen extends StatefulWidget {
@@ -261,7 +262,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               currentView: _currentView,
               onNavigate: _handleTabChange,
               onLogout: widget.onLogout,
-              userName: 'Alex',
+              userName: childService.currentChild?['name'] ?? 'Alex',
               level: _level,
               points: _points,
               streak: _streak,
@@ -471,7 +472,10 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     ],
                   ),
                   alignment: Alignment.center,
-                  child: const Text('🦕', style: TextStyle(fontSize: 24)),
+                  child: Text(
+                    _getAvatarEmoji(childService.currentChild?['avatar'] ?? 'dino'),
+                    style: const TextStyle(fontSize: 24),
+                  ),
                 ),
               ),
             ],
@@ -479,6 +483,16 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         ],
       ),
     );
+  }
+
+  String _getAvatarEmoji(String avatarId) {
+    const emojis = {
+      'dino': '🦕',
+      'robot': '🤖',
+      'cat': '🐱',
+      'rocket': '🚀',
+    };
+    return emojis[avatarId] ?? '🦕';
   }
 
   Widget _buildTabContent() {
@@ -547,9 +561,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Good morning, Alex! 👋',
-                  style: TextStyle(
+                Text(
+                  'Good morning, ${childService.currentChild?['name'] ?? 'Alex'}! 👋',
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF333333),

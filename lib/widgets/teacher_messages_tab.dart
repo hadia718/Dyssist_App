@@ -100,8 +100,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
         avatar: p['avatar'],
         time: p['time'],
         preview: p['lastMessage'],
-        hasUnread: (p['unreadCount'] as int) > 0,
-        unreadCount: p['unreadCount'],
+        hasUnread: (p['unreadCount'] as num).toInt() > 0,
+        unreadCount: (p['unreadCount'] as num).toInt(),
       );
 
   void _handleSelectParent(Map<String, dynamic> parent) {
@@ -277,7 +277,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
             itemCount: _parentsList.length,
             itemBuilder: (context, index) {
               final parent = _parentsList[index];
-              final hasUnread = (parent['unreadCount'] as int) > 0;
+              final hasUnread = (parent['unreadCount'] as num).toInt() > 0;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: GestureDetector(

@@ -152,12 +152,12 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
     final screenW = MediaQuery.of(context).size.width;
     final isWide = screenW > 700;
     final double totalPercentage = _accuracySegments.fold(
-        0.0, (sum, s) => sum + (s['percentage'] as double));
+        0.0, (sum, s) => sum + (s['percentage'] as num).toDouble());
     final int minBiasScore = _biasData
-        .map((d) => d['score'] as int)
+        .map((d) => (d['score'] as num).toInt())
         .reduce((a, b) => a < b ? a : b);
     final bool hasLowEngagement =
-    _dyslexiaProfiles.any((p) => (p['engagement'] as int) < 70);
+    _dyslexiaProfiles.any((p) => (p['engagement'] as num).toInt() < 70);
 
     return Container(
       color: const Color(0xFFF1F3F9),
@@ -374,7 +374,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                   ),
                   const SizedBox(height: 16),
                   ..._dyslexiaProfiles.map((profile) {
-                    final int eng = profile['engagement'] as int;
+                    final int eng = (profile['engagement'] as num).toInt();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Column(
@@ -544,7 +544,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                   ),
                   const SizedBox(height: 16),
                   ..._biasData.map((d) {
-                    final int score = d['score'] as int;
+                    final int score = (d['score'] as num).toInt();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(

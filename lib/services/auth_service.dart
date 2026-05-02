@@ -67,9 +67,17 @@ class AuthService {
     );
   }
 
-  /// Refresh the session so we can re-check emailConfirmedAt.
+  /// Refresh the session AND re-fetch the user from the server so that
+  /// [isEmailVerified] reflects the actual confirmed state (not a stale cache).
   Future<void> refreshSession() async {
-    await supabase.auth.refreshSession();
+    try {
+      await supabase.auth.refreshSession();
+    } catch (_) {
+      // refreshSession may throw if session is expired; that's ok, fall through
+    }
+    // getUser() makes a live API call and updates supabase.auth.currentUser
+    // with the latest emailConfirmedAt from the server.
+    await supabase.auth.getUser();
   }
 
   // ── Child profile check ──────────────────────────────────────
@@ -150,7 +158,7 @@ class AuthService {
 
   // ── Helpers ──────────────────────────────────────────────────
   /// Deep-link redirect URL used for password reset / email verify callbacks
-  String get _redirectUrl => 'com.example.dyssist_app://login-callback';
+  String get _redirectUrl => 'com.example.dyssistapp://login-callback';
 }
 
 final authService = AuthService();

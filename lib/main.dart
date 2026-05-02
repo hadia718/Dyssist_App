@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,8 +16,15 @@ Future<void> main() async {
   await Supabase.initialize(
     url: dotenv.env['SUPABASE_URL']!,
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+    authOptions: const FlutterAuthClientOptions(
+      // Using implicit flow because PKCE tokens are one-time-use — email
+      // scanners (Gmail, etc.) prefetch the Supabase verify URL and consume
+      // the PKCE token before the user ever taps it, causing "otp_expired".
+      authFlowType: AuthFlowType.implicit,
+    ),
   );
 
+  // YOUR CODE: Wrapped the app in the FontProvider
   runApp(
     ChangeNotifierProvider(
       create: (_) => FontProvider(),
@@ -33,13 +42,133 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class DyssistApp extends StatelessWidget {
+// TEAMMATE'S CODE: Made DyssistApp Stateful to handle auth/link streams
+class DyssistApp extends StatefulWidget {
   const DyssistApp({super.key});
 
   @override
+  State<DyssistApp> createState() => _DyssistAppState();
+}
+
+class _DyssistAppState extends State<DyssistApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final StreamSubscription<AuthState> _authSubscription;
+  late final AppLinks _appLinks;
+  StreamSubscription<Uri>? _linkSubscription;
+
+  bool _handlingDeepLink = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSubscription = _listenToAuthStateChanges();
+    _initDeepLinks();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    _linkSubscription?.cancel();
+    super.dispose();
+  }
+
+  // ── Deep link handler ─────────────────────────────────────────
+
+  void _initDeepLinks() {
+    _appLinks = AppLinks();
+
+    _appLinks.getInitialLink().then((uri) {
+      if (uri != null) _handleIncomingLink(uri);
+    });
+
+    _linkSubscription = _appLinks.uriLinkStream.listen(
+      _handleIncomingLink,
+      onError: (_) {},
+    );
+  }
+
+  Future<void> _handleIncomingLink(Uri uri) async {
+    _handlingDeepLink = true;
+    try {
+      await Supabase.instance.client.auth.getSessionFromUrl(uri);
+    } catch (_) {
+      _handlingDeepLink = false;
+    }
+  }
+
+  // ── Auth state listener ───────────────────────────────────────
+
+  StreamSubscription<AuthState> _listenToAuthStateChanges() {
+    return Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      final event = data.event;
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) return;
+
+      // Password reset link tapped
+      if (event == AuthChangeEvent.passwordRecovery) {
+        _handlingDeepLink = false;
+        Future.delayed(const Duration(milliseconds: 300), () {
+          navigator.pushNamedAndRemoveUntil(
+            AppRoutes.resetPassword,
+                (r) => false,
+          );
+        });
+        return;
+      }
+
+      // Email verification link tapped
+      if (event == AuthChangeEvent.signedIn && _handlingDeepLink) {
+        _handlingDeepLink = false;
+        final user = data.session?.user;
+        if (user == null) return;
+
+        if (user.emailConfirmedAt == null) return;
+
+        final role = user.userMetadata?['role'] as String? ?? 'parent';
+        Future.delayed(const Duration(milliseconds: 300), () {
+          switch (role) {
+            case 'teacher':
+              navigator.pushNamedAndRemoveUntil(
+                  AppRoutes.teacherDashboard, (r) => false);
+              break;
+            case 'admin':
+              navigator.pushNamedAndRemoveUntil(
+                  AppRoutes.adminDashboard, (r) => false);
+              break;
+            default: // parent
+              _routeParentAfterLogin(navigator, user.id);
+          }
+        });
+      }
+    });
+  }
+
+  Future<void> _routeParentAfterLogin(
+      NavigatorState navigator, String userId) async {
+    try {
+      final existing = await Supabase.instance.client
+          .from('children')
+          .select('id')
+          .eq('parent_id', userId)
+          .maybeSingle();
+
+      final destination = existing != null
+          ? AppRoutes.returningUser
+          : AppRoutes.childProfileSetup;
+
+      navigator.pushNamedAndRemoveUntil(destination, (r) => false);
+    } catch (_) {
+      navigator.pushNamedAndRemoveUntil(AppRoutes.returningUser, (r) => false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // YOUR CODE: Fetching the dynamic font family
     final fontFamily = context.watch<FontProvider>().fontFamily;
+
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'Dyssist',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.getLight(fontFamily: fontFamily),

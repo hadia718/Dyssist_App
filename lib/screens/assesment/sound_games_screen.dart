@@ -121,7 +121,7 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
           _questions = questions;
           _sessionId = sessionId;
           _childName = child?['name'] as String?;
-          _childAge = child?['age'] as int?;
+          _childAge = (child?['age'] as num?)?.toInt();
           _isLoadingData = false;
         });
         _updateProgress();

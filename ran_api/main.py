@@ -14,28 +14,23 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
-from dotenv import load_dotenv
-import shutil
-
-# Load environment variables from .env
-load_dotenv()
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
 app = FastAPI(
     title="Dyssist RAN API",
     description="RAN assessment backend using Groq Whisper large-v3",
-    version="2.0.0",
+    version="1.0.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"],   # tighten in production if needed
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# ─── Groq client ──────────────────────────────────────────────────────────────
+# ─── Groq client (loaded once at startup) ─────────────────────────────────────
 
 _groq_client: Groq | None = None
 
@@ -51,77 +46,39 @@ def get_groq() -> Groq:
 
 # ─── RAN Configuration ────────────────────────────────────────────────────────
 
-CATEGORY_POOLS: dict[str, list[str]] = {
-    "colors":  ["red", "blue", "green", "yellow"],
-    "animals": ["cat", "dog", "bird", "fish", "horse"],
-    "shapes":  ["circle", "square", "triangle", "star", "diamond"],
+COLOR_POOL = ["red", "blue", "green", "yellow"]
+
+COLOR_HEX = {
+    "red":    "#e74c3c",
+    "blue":   "#2980b9",
+    "green":  "#27ae60",
+    "yellow": "#f1c40f",
+    "nothing":"#555555",
 }
 
-# Whisper prompt hints per category
-CATEGORY_PROMPTS: dict[str, str] = {
-    "colors":  "The speaker says color names one by one: red, blue, green, yellow.",
-    "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse.",
-    "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond.",
+# Phonetic aliases — maps mishearing / mispronunciation → canonical color
+COLOR_ALIASES: dict[str, str | None] = {
+    # BLUE
+    "blue":"blue","blew":"blue","bloo":"blue","bluu":"blue","blu":"blue",
+    "blou":"blue","blo":"blue","lu":"blue","loo":"blue","lue":"blue",
+    "blooey":"blue","blye":"blue",
+    # RED
+    "red":"red","reed":"red","read":"red","rad":"red","rid":"red",
+    "redd":"red","ret":"red","rred":"red",
+    # GREEN
+    "green":"green","gren":"green","gween":"green","grean":"green",
+    "greeen":"green","grene":"green","grin":"green","geen":"green",
+    "reen":"green","greet":"green","grain":"green","grn":"green",
+    "greene":"green","gree":"green",
+    # YELLOW
+    "yellow":"yellow","yelo":"yellow","yedow":"yellow","yello":"yellow",
+    "yelow":"yellow","yelloo":"yellow","yeloo":"yellow","yeloe":"yellow",
+    "yell":"yellow","yallow":"yellow","jello":"yellow","yew":"yellow",
+    # FILLER / DISFLUENCY — flag as intrusion
+    "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
 }
 
-# Phonetic aliases per category → canonical item (None = filler/disfluency)
-ITEM_ALIASES: dict[str, dict[str, str | None]] = {
-    "colors": {
-        # BLUE
-        "blue":"blue","blew":"blue","bloo":"blue","bluu":"blue","blu":"blue",
-        "blou":"blue","blo":"blue","lu":"blue","loo":"blue","lue":"blue",
-        "blooey":"blue","blye":"blue",
-        # RED
-        "red":"red","reed":"red","read":"red","rad":"red","rid":"red",
-        "redd":"red","ret":"red","rred":"red",
-        # GREEN
-        "green":"green","gren":"green","gween":"green","grean":"green",
-        "greeen":"green","grene":"green","grin":"green","geen":"green",
-        "reen":"green","greet":"green","grain":"green","grn":"green",
-        "greene":"green","gree":"green","leen":"green",
-        # YELLOW
-        "yellow":"yellow","yelo":"yellow","yedow":"yellow","yello":"yellow",
-        "yelow":"yellow","yelloo":"yellow","yeloo":"yellow","yeloe":"yellow",
-        "yell":"yellow","yallow":"yellow","jello":"yellow","yew":"yellow",
-        # FILLERS
-        "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
-    },
-    "animals": {
-        # CAT
-        "cat":"cat","kat":"cat","catt":"cat","katt":"cat","caat":"cat",
-        # DOG
-        "dog":"dog","dawg":"dog","dogg":"dog","ddog":"dog","dag":"dog",
-        # BIRD
-        "bird":"bird","burd":"bird","byrd":"bird","birdd":"bird","berd":"bird",
-        "brid":"bird",
-        # FISH
-        "fish":"fish","fisch":"fish","fiss":"fish","fishy":"fish","phish":"fish",
-        # HORSE
-        "horse":"horse","hourse":"horse","horss":"horse","hors":"horse",
-        "hoarse":"horse","hose":"horse",
-        # FILLERS
-        "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
-    },
-    "shapes": {
-        # CIRCLE
-        "circle":"circle","circl":"circle","sircle":"circle","cercle":"circle",
-        "sircle":"circle","circul":"circle","cirkle":"circle",
-        # SQUARE
-        "square":"square","sqare":"square","squere":"square","squair":"square",
-        "squar":"square","squaer":"square",
-        # TRIANGLE
-        "triangle":"triangle","triangl":"triangle","trangle":"triangle",
-        "triange":"triangle","triangel":"triangle","triangule":"triangle",
-        "trinagle":"triangle",
-        # STAR
-        "star":"star","starr":"star","ster":"star","staar":"star",
-        # DIAMOND
-        "diamond":"diamond","dimond":"diamond","diamend":"diamond",
-        "dymond":"diamond","diamand":"diamond","dimand":"diamond",
-        # FILLERS
-        "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
-    },
-}
+VALID_COLORS = set(COLOR_POOL)
 
 # Age norms: age → (mean_seconds, std_dev) for 5-item sequence
 # Derived from Denckla & Rudel (1976) + Wolf (1986)
@@ -137,73 +94,61 @@ AGE_NORMS: dict[int, tuple[float, float]] = {
     14: ( 5.8, 1.2),
 }
 
-HESITATION_MULTIPLIER  = 2.0   # pause > 2× student's own mean → hesitation
-ABSOLUTE_HESITATION_S  = 1.5   # also flag if pause > 1.5 s regardless
+HESITATION_MULTIPLIER = 2.0   # pause > 2× student's own mean → hesitation
+ABSOLUTE_HESITATION_S = 1.5   # also flag if pause > 1.5 s regardless
 
 
 # ─── Helper functions ─────────────────────────────────────────────────────────
 
-def map_item(word: str, category: str) -> str | None:
-    """
-    Return canonical item string for the given category, or None for fillers.
-    Falls back to substring matching when the word isn't in the alias table.
-    """
-    aliases = ITEM_ALIASES.get(category, {})
-    valid   = set(CATEGORY_POOLS.get(category, []))
-
+def map_color(word: str) -> str | None:
+    """Return canonical color string or None. None = filler/disfluency."""
     w = word.lower().strip().strip(".,!?-'\"")
-
-    if w in aliases:
-        return aliases[w]
-
-    # Substring / partial match fallback
-    for item in valid:
-        if item in w or w in item:
-            return item
-
+    if w in COLOR_ALIASES:
+        return COLOR_ALIASES[w]
+    for color in VALID_COLORS:
+        if color in w or w in color:
+            return color
     return None
 
 
 def get_age_norm(age: int) -> tuple[float, float]:
-    keys    = sorted(AGE_NORMS.keys())
+    keys = sorted(AGE_NORMS.keys())
     closest = min(keys, key=lambda k: abs(k - age))
     return AGE_NORMS[closest]
 
 
-def convert_to_wav(input_path: str, output_path: str) -> str:
-    if not shutil.which("ffmpeg"):
-        print("WARNING: ffmpeg not found. Using original file.")
-        return input_path
-    try:
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", input_path,
-             "-ar", "16000", "-ac", "1", output_path],
-            capture_output=True,
-            check=True,
-        )
-        return output_path
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        print(f"WARNING: ffmpeg conversion failed ({e}). Using original file.")
-        return input_path
+def convert_to_wav(input_path: str, output_path: str) -> None:
+    """Convert any audio format to 16 kHz mono WAV using ffmpeg."""
+    result = subprocess.run(
+        ["ffmpeg", "-y", "-i", input_path,
+         "-ar", "16000", "-ac", "1", output_path],
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg conversion failed: {result.stderr.decode()}")
 
 
 # ─── Core analysis logic ──────────────────────────────────────────────────────
 
 def analyse_ran(
-    audio_path:   str,
-    category:     str,
-    target_items: list[str],
-    student_age:  int,
+    audio_path: str,
+    target_colors: list[str],
+    student_age: int,
 ) -> dict:
     """
-    Full RAN pipeline for any supported category (colors / animals / shapes).
+    Full RAN pipeline:
+      1. Transcribe with Groq Whisper large-v3 (word timestamps)
+      2. Extract spoken color sequence
+      3. Per-item accuracy + timing
+      4. Hesitation detection
+      5. Age-norm comparison
+      6. Composite RAN Risk Score (0–100)
+    Returns a structured dict ready to JSON-serialize back to Flutter.
     """
 
-    valid_items = set(CATEGORY_POOLS.get(category, []))
-    groq        = get_groq()
+    groq = get_groq()
 
     # ── 1. Transcribe ──────────────────────────────────────────────────────────
-    prompt = CATEGORY_PROMPTS.get(category, "The speaker names items one by one.")
     with open(audio_path, "rb") as f:
         transcription = groq.audio.transcriptions.create(
             model="whisper-large-v3",
@@ -211,26 +156,26 @@ def analyse_ran(
             response_format="verbose_json",
             timestamp_granularities=["word"],
             language="en",
-            prompt=prompt,
+            prompt="The speaker says color names one by one: red, blue, green, yellow.",
         )
 
-    raw_text  = transcription.text.strip().lower()
-    all_words = [
-        {
-            "word":  w["word"].strip(),
-            "start": float(w["start"]),
-            "end":   float(w["end"]),
-        }
-        for w in transcription.words
-    ]
+    raw_text = transcription.text.strip().lower()
+    all_words: list[dict] = []
+    for w in transcription.words:
+                all_words.append({
+                    'word':  w['word'].strip(),
+                    'start': float(w['start']),
+                    'end':   float(w['end']),
+                })
 
-    # ── 2. Extract item sequence with timing ───────────────────────────────────
+    # ── 2. Extract color sequence with timing ──────────────────────────────────
     spoken_items: list[dict] = []
+    last_color = None
     for w in all_words:
-        c = map_item(w["word"], category)
-        if c is not None:                        # None = filler, skip
+        c = map_color(w["word"])
+        if c:
             spoken_items.append({
-                "item":     c,
+                "color":    c,
                 "start":    w["start"],
                 "end":      w["end"],
                 "raw_word": w["word"],
@@ -238,13 +183,13 @@ def analyse_ran(
         if len(spoken_items) == 5:
             break
 
-    # Fallback — no word timestamps
+    # Fallback — if no word timestamps came back, parse raw text
     if not spoken_items:
         for word in raw_text.split():
-            c = map_item(word, category)
-            if c is not None:
+            c = map_color(word)
+            if c:
                 spoken_items.append({
-                    "item":     c,
+                    "color":    c,
                     "start":    None,
                     "end":      None,
                     "raw_word": word,
@@ -252,7 +197,7 @@ def analyse_ran(
             if len(spoken_items) == 5:
                 break
 
-    spoken_colors = [it["item"] for it in spoken_items]   # kept for compat
+    spoken_colors = [item["color"] for item in spoken_items]
 
     # ── 3. Per-item timing ────────────────────────────────────────────────────
     audio_start = (
@@ -264,20 +209,19 @@ def analyse_ran(
     for i, item in enumerate(spoken_items):
         if item["start"] is not None:
             item["articulation_time"] = round(item["end"] - item["start"], 3)
-            item["pause_before"] = round(
-                item["start"] - audio_start if i == 0
-                else item["start"] - (spoken_items[i - 1]["end"] or 0.0),
-                3,
-            )
+            if i == 0:
+                item["pause_before"] = round(item["start"] - audio_start, 3)
+            else:
+                prev_end = spoken_items[i - 1]["end"] or 0.0
+                item["pause_before"] = round(item["start"] - prev_end, 3)
         else:
             item["articulation_time"] = None
             item["pause_before"]      = None
 
     naming_time = (
         round(spoken_items[-1]["end"] - spoken_items[0]["start"], 2)
-        if spoken_items
-           and spoken_items[0]["start"] is not None
-           and spoken_items[-1]["end"]  is not None
+        if spoken_items and spoken_items[0]["start"] is not None
+           and spoken_items[-1]["end"] is not None
         else None
     )
 
@@ -286,7 +230,7 @@ def analyse_ran(
     accuracy_count = 0
 
     for i in range(5):
-        expected = target_items[i]
+        expected = target_colors[i]
         spoken   = spoken_colors[i] if i < len(spoken_colors) else "nothing"
         timing   = spoken_items[i]  if i < len(spoken_items)  else {}
         correct  = expected == spoken
@@ -297,9 +241,9 @@ def analyse_ran(
             error_type = "correct"
         elif spoken == "nothing":
             error_type = "omission"
-        elif spoken in valid_items:
-            prev = spoken_colors[i - 1] if i > 0 else None
-            error_type = "perseveration" if spoken == prev else "substitution"
+        elif spoken in VALID_COLORS:
+            prev_spoken = spoken_colors[i - 1] if i > 0 else None
+            error_type  = "perseveration" if spoken == prev_spoken else "substitution"
         else:
             error_type = "intrusion"
 
@@ -374,6 +318,10 @@ def analyse_ran(
         norm_color  = "#888888"
 
     # ── 8. Composite RAN Risk Score (0–100) ───────────────────────────────────
+    # Accuracy   0–40 pts  (8 per correct item)
+    # Speed      0–30 pts  (30 within norm / 15 borderline / 0 below)
+    # Hesitations 0–15 pts (15 - 5 × hesitations, min 0)
+    # Error pattern 0–15 pts (perseveration + omission weighted highest)
     accuracy_pts = accuracy_count * 8
     speed_pts = (
         30 if z_score is not None and z_score <= 1.0
@@ -396,47 +344,43 @@ def analyse_ran(
         risk_color = "#e74c3c"
 
     # ── 9. Timing summary ─────────────────────────────────────────────────────
-    artic_times   = [r["articulation_ms"] for r in item_results
-                     if r["articulation_ms"] is not None]
+    artic_times = [r["articulation_ms"] for r in item_results
+                   if r["articulation_ms"] is not None]
     mean_artic_ms = round(statistics.mean(artic_times)) if artic_times else None
 
     return {
         # Raw transcript
         "raw_transcription": raw_text,
-        # Category (new)
-        "category":          category,
-        # Spoken sequence — new keys + legacy keys for old clients
-        "spoken_items":      spoken_colors,   # new
-        "spoken_colors":     spoken_colors,   # legacy fallback
-        "target_items":      target_items,    # new
-        "target_colors":     target_items,    # legacy fallback
+        # Spoken sequence
+        "spoken_colors":    spoken_colors,
+        "target_colors":    target_colors,
         # Timing
-        "naming_time_s":     naming_time,
-        "mean_pause_ms":     round(mean_pause_ms) if mean_pause_ms else None,
-        "mean_artic_ms":     mean_artic_ms,
+        "naming_time_s":    naming_time,
+        "mean_pause_ms":    round(mean_pause_ms) if mean_pause_ms else None,
+        "mean_artic_ms":    mean_artic_ms,
         "hesitation_threshold_ms": round(hesitation_threshold),
         # Per-item
-        "item_results":      item_results,
+        "item_results":     item_results,
         # Summary
-        "accuracy_count":    accuracy_count,
-        "hesitation_count":  hesitation_count,
-        "error_types":       error_types,
+        "accuracy_count":   accuracy_count,
+        "hesitation_count": hesitation_count,
+        "error_types":      error_types,
         # Age norms
-        "student_age":       student_age,
-        "norm_mean_s":       norm_mean,
-        "norm_lower_s":      norm_lower,
-        "norm_upper_s":      norm_upper,
-        "z_score":           z_score,
-        "norm_status":       norm_status,
-        "norm_color":        norm_color,
+        "student_age":      student_age,
+        "norm_mean_s":      norm_mean,
+        "norm_lower_s":     norm_lower,
+        "norm_upper_s":     norm_upper,
+        "z_score":          z_score,
+        "norm_status":      norm_status,
+        "norm_color":       norm_color,
         # Score
-        "accuracy_pts":      accuracy_pts,
-        "speed_pts":         speed_pts,
-        "hesit_pts":         hesit_pts,
-        "error_pts":         error_pts,
-        "ran_score":         ran_score,
-        "risk_level":        risk_level,
-        "risk_color":        risk_color,
+        "accuracy_pts":     accuracy_pts,
+        "speed_pts":        speed_pts,
+        "hesit_pts":        hesit_pts,
+        "error_pts":        error_pts,
+        "ran_score":        ran_score,
+        "risk_level":       risk_level,
+        "risk_color":       risk_color,
     }
 
 
@@ -444,112 +388,59 @@ def analyse_ran(
 
 @app.get("/health")
 def health():
+    """Keep-alive ping endpoint (used by cron-job.org to prevent Render sleep)."""
     return {"status": "ok", "service": "dyssist-ran-api"}
 
 
 @app.post("/analyze-ran")
 async def analyze_ran_endpoint(
-    audio:        UploadFile = File(...),
-    category:     str        = Form("colors"),   # ← NEW (default keeps old clients working)
-    target_items: str        = Form(None),        # ← NEW key
-    target_colors: str       = Form(None),        # ← legacy key still accepted
-    student_age:  int        = Form(9),
+    audio:         UploadFile = File(...),
+    target_colors: str        = Form(...),   # JSON array e.g. '["blue","red","green","yellow","red"]'
+    student_age:   int        = Form(9),
 ):
     """
     Analyze a RAN audio recording.
 
-    - **audio**: audio file (wav, m4a, mp3, ogg, webm)
-    - **category**: 'colors' | 'animals' | 'shapes'
-    - **target_items**: JSON array of 5 item strings shown to the student
-    - **target_colors**: legacy alias for target_items (still accepted)
-    - **student_age**: student's age in years
+    - **audio**: audio file (wav, m4a, mp3, ogg, webm — any format ffmpeg understands)
+    - **target_colors**: JSON array of 5 color strings shown to the student
+    - **student_age**: student's age in years (for age-norm comparison)
     """
-
-    # Accept either target_items (new) or target_colors (legacy)
-    raw_items = target_items or target_colors
-    if not raw_items:
-        raise HTTPException(
-            status_code=422,
-            detail="Provide target_items (or legacy target_colors) as a JSON array of 5 strings.",
-        )
-
-    # Validate category
-    if category not in CATEGORY_POOLS:
-        raise HTTPException(
-            status_code=422,
-            detail=f"category must be one of: {list(CATEGORY_POOLS.keys())}",
-        )
-
-    valid_pool = set(CATEGORY_POOLS[category])
-
-    # Parse and validate items
+    # Parse target_colors
     try:
-        items: list[str] = json.loads(raw_items)
-        if len(items) != 5 or not all(it in valid_pool for it in items):
+        colors: list[str] = json.loads(target_colors)
+        if len(colors) != 5 or not all(c in VALID_COLORS for c in colors):
             raise ValueError()
     except Exception:
         raise HTTPException(
             status_code=422,
-            detail=f"target_items must be a JSON array of exactly 5 items "
-                   f"from {sorted(valid_pool)} for category '{category}'.",
+            detail="target_colors must be a JSON array of 5 valid colors "
+                   "(red, blue, green, yellow)",
         )
 
     if student_age < 5 or student_age > 18:
         raise HTTPException(status_code=422,
                             detail="student_age must be between 5 and 18")
 
-    # Save uploaded audio
+    # Save uploaded audio to a temp file
     suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
         tmp_in.write(await audio.read())
         tmp_in_path = tmp_in.name
-
-    print(f"--> Received audio ({category}): {os.path.getsize(tmp_in_path)} bytes")
+    print(f"--> Received audio file size: {os.path.getsize(tmp_in_path)} bytes")
     wav_path = tmp_in_path.replace(suffix, ".wav")
 
     try:
-        final_audio_path = convert_to_wav(tmp_in_path, wav_path)
-        result = analyse_ran(final_audio_path, category, items, student_age)
+        # Convert to 16 kHz mono WAV (Whisper requirement)
+        convert_to_wav(tmp_in_path, wav_path)
+
+        # Run analysis
+        result = analyse_ran(wav_path, colors, student_age)
         return result
+
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        for p in [tmp_in_path, wav_path]:
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
-
-
-@app.post("/transcribe")
-async def transcribe_endpoint(
-    audio: UploadFile = File(...),
-):
-    """
-    Simple transcription endpoint for Phonics / Letter Word Fun modules.
-    Returns: {"text": "transcription"}
-    """
-    suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
-        tmp_in.write(await audio.read())
-        tmp_in_path = tmp_in.name
-
-    wav_path = tmp_in_path.replace(suffix, ".wav")
-
-    try:
-        final_audio_path = convert_to_wav(tmp_in_path, wav_path)
-        groq = get_groq()
-        with open(final_audio_path, "rb") as f:
-            transcription = groq.audio.transcriptions.create(
-                model="whisper-large-v3",
-                file=f,
-                response_format="json",
-                language="en",
-            )
-        return {"text": transcription.text.strip()}
-    except RuntimeError as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    finally:
+        # Clean up temp files
         for p in [tmp_in_path, wav_path]:
             try:
                 os.unlink(p)

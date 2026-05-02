@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'student_work_screen.dart';
+import '../../services/dashboard_data_service.dart';
+import 'package:intl/intl.dart';
 
 // ─── Data Model ───────────────────────────────────────────────────────────────
 
 enum _AssignmentStatus { completed, pending, overdue }
 
 class _Assignment {
-  final int id;
+  final String id;
   final String title;
   final String dueDate;
   final _AssignmentStatus status;
@@ -28,7 +30,7 @@ class _Assignment {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 class StudentHistoryScreen extends StatefulWidget {
-  final int studentId;
+  final String studentId;
   final String studentName;
   final String studentAvatar;
   final int studentAge;
@@ -52,79 +54,51 @@ class StudentHistoryScreen extends StatefulWidget {
 class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
   _AssignmentStatus? _activeFilter; // null = all
   _Assignment? _selectedAssignment;
+  bool _isLoading = true;
+  List<_Assignment> _realAssignments = [];
 
-  static const List<_Assignment> _assignments = [
-    _Assignment(
-      id: 1,
-      title: 'Phonics Practice Module',
-      dueDate: 'Feb 28, 2026',
-      status: _AssignmentStatus.completed,
-      score: 10,
-      maxScore: 10,
-      submittedAt: 'Feb 27, 2026 at 3:45 PM',
-    ),
-    _Assignment(
-      id: 2,
-      title: 'Reading Comprehension Test',
-      dueDate: 'Mar 2, 2026',
-      status: _AssignmentStatus.completed,
-      score: 8,
-      maxScore: 10,
-      submittedAt: 'Mar 1, 2026 at 2:15 PM',
-    ),
-    _Assignment(
-      id: 3,
-      title: 'Spelling Challenge',
-      dueDate: 'Feb 25, 2026',
-      status: _AssignmentStatus.completed,
-      score: 9,
-      maxScore: 10,
-      submittedAt: 'Feb 24, 2026 at 11:20 AM',
-    ),
-    _Assignment(
-      id: 4,
-      title: 'Word Recognition Game',
-      dueDate: 'Mar 10, 2026',
-      status: _AssignmentStatus.pending,
-    ),
-    _Assignment(
-      id: 5,
-      title: 'Vowel Sound Practice',
-      dueDate: 'Feb 20, 2026',
-      status: _AssignmentStatus.overdue,
-    ),
-    _Assignment(
-      id: 6,
-      title: 'Story Writing Assignment',
-      dueDate: 'Mar 15, 2026',
-      status: _AssignmentStatus.pending,
-    ),
-    _Assignment(
-      id: 7,
-      title: 'Rhyming Words Quiz',
-      dueDate: 'Feb 18, 2026',
-      status: _AssignmentStatus.completed,
-      score: 10,
-      maxScore: 10,
-      submittedAt: 'Feb 17, 2026 at 9:30 AM',
-    ),
-    _Assignment(
-      id: 8,
-      title: 'Sentence Building Exercise',
-      dueDate: 'Mar 5, 2026',
-      status: _AssignmentStatus.pending,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() => _isLoading = true);
+    try {
+      final data = await dashboardDataService.getChildAssignments(widget.studentId);
+      setState(() {
+        _realAssignments = data.map((a) {
+          final completed = a['completed_at'] != null;
+          return _Assignment(
+            id: a['id'].toString(),
+            title: 'Assessment Session',
+            dueDate: 'N/A',
+            status: completed ? _AssignmentStatus.completed : _AssignmentStatus.pending,
+            score: (a['total_score'] as num?)?.toInt(),
+            maxScore: 10, // Assuming 10 for now
+            submittedAt: a['completed_at'] != null 
+              ? DateFormat('MMM d, yyyy at h:mm a').format(DateTime.parse(a['completed_at']))
+              : null,
+          );
+        }).toList();
+      });
+    } catch (e) {
+      debugPrint('Error loading student history: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
   List<_Assignment> get _filtered => _activeFilter == null
-      ? _assignments
-      : _assignments.where((a) => a.status == _activeFilter).toList();
+      ? _realAssignments
+      : _realAssignments.where((a) => a.status == _activeFilter).toList();
 
   int _count(_AssignmentStatus? s) => s == null
-      ? _assignments.length
-      : _assignments.where((a) => a.status == s).length;
+      ? _realAssignments.length
+      : _realAssignments.where((a) => a.status == s).length;
 
   String get _firstName => widget.studentName.split(' ').first;
 
@@ -181,16 +155,21 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: _filtered.isEmpty
-                  ? _buildEmptyState()
-                  : _buildList(),
+        child: _isLoading 
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                _buildHeader(),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _loadHistory,
+                    child: _filtered.isEmpty
+                        ? _buildEmptyState()
+                        : _buildList(),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
       ),
     );
   }

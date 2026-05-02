@@ -23,8 +23,8 @@ class AssessmentQuestion {
 
   factory AssessmentQuestion.fromMap(Map<String, dynamic> m) {
     return AssessmentQuestion(
-      id: m['id'] as int,
-      level: m['level'] as int,
+      id: (m['id'] as num).toInt(),
+      level: (m['level'] as num).toInt(),
       type: m['type'] as String,
       taskCategory: m['task_category'] as String,
       instructionText: m['instruction_text'] as String,

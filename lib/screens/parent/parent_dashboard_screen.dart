@@ -7,6 +7,9 @@ import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
 import '../../widgets/assignments_detail_view.dart';
+import '../../services/child_service.dart';
+import '../../services/dashboard_data_service.dart';
+import '../../services/auth_service.dart';
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -113,6 +116,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   String _selectedYear = '2026';
   bool _showAchievements = false;
   int _unreadNotifications = 3;
+  bool _isLoading = true;
+  Map<String, dynamic>? _summary;
+  Map<String, dynamic>? _child;
 
   late AnimationController _fadeCtrl;
   late Animation<double> _fadeAnim;
@@ -184,6 +190,25 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _fadeCtrl.forward();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = authService.currentUser;
+      if (user == null) return;
+
+      // Get child
+      _child = await childService.getChildByParentId(user.id);
+      if (_child != null) {
+        _summary = await dashboardDataService.getChildAssessmentSummary(_child!['id']);
+      }
+    } catch (e) {
+      debugPrint('Error loading parent dashboard data: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -222,30 +247,35 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       backgroundColor: const Color(0xFFF8FAFC),
       floatingActionButton: _buildFAB(),
       body: SafeArea(
-        child: FadeTransition(
-          opacity: _fadeAnim,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(),
-                const SizedBox(height: 20),
-                _buildPeriodRow(),
-                const SizedBox(height: 20),
-                _buildPracticeCard(),
-                const SizedBox(height: 16),
-                _buildTimeSpentCard(),
-                const SizedBox(height: 16),
-                _buildStrengthsRow(),
-                const SizedBox(height: 16),
-                _buildMilestoneCard(),
-                const SizedBox(height: 16),
-                _buildAssignmentsCard(),
-              ],
+        child: _isLoading 
+          ? const Center(child: CircularProgressIndicator())
+          : FadeTransition(
+              opacity: _fadeAnim,
+              child: RefreshIndicator(
+                onRefresh: _loadData,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(),
+                      const SizedBox(height: 20),
+                      _buildPeriodRow(),
+                      const SizedBox(height: 20),
+                      _buildPracticeCard(),
+                      const SizedBox(height: 16),
+                      _buildTimeSpentCard(),
+                      const SizedBox(height: 16),
+                      _buildStrengthsRow(),
+                      const SizedBox(height: 16),
+                      _buildMilestoneCard(),
+                      const SizedBox(height: 16),
+                      _buildAssignmentsCard(),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
       ),
     );
   }
@@ -832,7 +862,41 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           ),
           const SizedBox(height: 16),
           if (!_showAchievements) ...[
-            ..._assessments.map((a) => _assessmentTile(a)),
+            if (_summary != null && _summary!.values.any((v) => v != null)) 
+              ..._summary!.entries.where((e) => e.value != null).map((e) {
+                final val = e.value as Map<String, dynamic>;
+                String name = 'Assessment';
+                int score = 0;
+                int maxScore = 10;
+                
+                if (e.key == 'sound_game') {
+                  name = 'Sound Game';
+                  score = (val['total_score'] as num? ?? 0).toInt();
+                } else if (e.key == 'writing') {
+                  name = 'Writing Assessment';
+                  score = (val['risk_score'] as num? ?? 0).toInt();
+                } else if (e.key == 'phonics') {
+                  name = 'Phonics Quiz';
+                  score = (val['score'] as num? ?? 0).toInt();
+                  maxScore = (val['total_questions'] as num? ?? 10).toInt();
+                } else if (e.key == 'ran') {
+                  name = 'Quick Naming (RAN)';
+                  score = (val['total_time'] as num? ?? 0).toInt();
+                  maxScore = 60; // Just for visualization
+                }
+
+                return _assessmentTile(_Assessment(
+                  name: name,
+                  progress: (score / maxScore * 100).clamp(0, 100).toInt(),
+                  date: 'Recent',
+                  status: 'Completed',
+                  aiScore: score,
+                  aiMaxScore: maxScore,
+                  timeSpent: 'N/A',
+                ));
+              })
+            else
+              ..._assessments.map((a) => _assessmentTile(a)),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,

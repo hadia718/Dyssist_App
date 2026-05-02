@@ -20,7 +20,6 @@ class FtueScreen extends StatefulWidget {
 }
 
 class _FtueScreenState extends State<FtueScreen> {
-  bool _showSplash = true;
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
@@ -52,12 +51,6 @@ class _FtueScreenState extends State<FtueScreen> {
   @override
   void initState() {
     super.initState();
-    // Auto-advance splash → carousel after 2 seconds (mirrors React useEffect)
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() => _showSplash = false);
-      }
-    });
   }
 
   @override
@@ -80,84 +73,7 @@ class _FtueScreenState extends State<FtueScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        child: _showSplash ? _buildSplash() : _buildCarousel(),
-      ),
-    );
-  }
-
-  // ── Splash Screen ────────────────────────────────────────────
-  // Mirrors: gradient background + logo + "Dyssist" text + pulsing dot
-  Widget _buildSplash() {
-    return Container(
-      key: const ValueKey('splash'),
-      width: double.infinity,
-      height: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFA78BFA), Color(0xFF93C5FD)], // purple → blue
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Logo placeholder (replace with Image.asset when logo is added)
-          Image.asset(
-            'assets/images/logo_splash.png',
-            width: 120,
-            height: 120,
-          )
-              .animate()
-              .scale(
-            begin: const Offset(0.5, 0.5),
-            duration: 600.ms,
-            curve: Curves.elasticOut,
-            delay: 300.ms,
-          )
-              .fadeIn(duration: 400.ms, delay: 300.ms),
-
-          const SizedBox(height: 24),
-
-          // "Dyssist" title
-          const Text(
-            'Dyssist',
-            style: TextStyle(
-              fontSize: 48,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.02 * 48,
-              fontFamily: 'Nunito',
-            ),
-          )
-              .animate()
-              .fadeIn(duration: 400.ms, delay: 500.ms)
-              .slideY(begin: 0.2, duration: 400.ms, delay: 500.ms),
-
-          const SizedBox(height: 24),
-
-          // Pulsing loading dot
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(180),
-              shape: BoxShape.circle,
-            ),
-          )
-              .animate(onPlay: (c) => c.repeat())
-              .scaleXY(
-            begin: 1,
-            end: 1.2,
-            duration: 750.ms,
-            curve: Curves.easeInOut,
-          )
-              .then()
-              .scaleXY(begin: 1.2, end: 1, duration: 750.ms),
-        ],
-      ),
+      body: _buildCarousel(),
     );
   }
 

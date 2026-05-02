@@ -552,7 +552,7 @@ class _TeacherChatViewState extends State<TeacherChatView> {
   }
 
   Widget _buildVoiceNote(ChatMessage msg, bool isTeacher) {
-    final duration = msg.voiceNote!['duration'] as int;
+    final duration = (msg.voiceNote!['duration'] as num).toInt();
     final progress = _voiceNoteProgress[msg.id] ?? 0.0;
     final isPlaying = _playingVoiceNote == msg.id;
 
