@@ -1,18 +1,52 @@
 // lib/screens/assesment/ran_results_widget.dart
-// Full results view for the RAN color-naming assessment.
+// Full results view for the RAN quick-naming assessment.
 
 import 'package:flutter/material.dart';
 import '../../services/ran_api_service.dart';
+import '../../services/report_service.dart';
 
-class RanResultsWidget extends StatelessWidget {
+class RanResultsWidget extends StatefulWidget {
   final RanResult result;
+  final String? childName;
+  final int? childAge;
   final VoidCallback onComplete;
 
   const RanResultsWidget({
     super.key,
     required this.result,
+    this.childName,
+    this.childAge,
     required this.onComplete,
   });
+
+  @override
+  State<RanResultsWidget> createState() => _RanResultsWidgetState();
+}
+
+class _RanResultsWidgetState extends State<RanResultsWidget> {
+  bool _isGenerating = false;
+
+  Future<void> _handleDownload() async {
+    setState(() => _isGenerating = true);
+    try {
+      final bytes = await reportService.generateRanReport(
+        childName: widget.childName ?? 'Child',
+        childAge:  widget.childAge,
+        result:    widget.result,
+      );
+      await reportService.downloadReport(bytes, widget.childName ?? 'child');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not generate report: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
+  }
+
+  // ── Colour helpers (kept as instance methods) ─────────────────────────────
 
   static const Map<String, Color> _colorMap = {
     'red':     Color(0xFFE74C3C),
@@ -44,11 +78,13 @@ class RanResultsWidget extends StatelessWidget {
           const SizedBox(height: 12),
           _sectionCard('🏷️ Error Breakdown', _errorContent()),
           const SizedBox(height: 12),
-          _sectionCard('📊 Age Norm (Age ${result.studentAge})', _normContent()),
+          _sectionCard('📊 Age Norm (Age ${widget.result.studentAge})', _normContent()),
           const SizedBox(height: 12),
           _sectionCard('🧮 Score Breakdown', _scoreBreakdown()),
           const SizedBox(height: 24),
-          _completeButton(),
+          _downloadButton(),
+          const SizedBox(height: 12),
+          _continueButton(),
         ],
       ),
     );
@@ -61,16 +97,16 @@ class RanResultsWidget extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _scoreCircle(
-          '${result.accuracyCount}/5',
+          '${widget.result.accuracyCount}/5',
           'Accuracy',
-          result.accuracyCount == 5
+          widget.result.accuracyCount == 5
               ? const Color(0xFF27AE60)
-              : result.accuracyCount >= 3
+              : widget.result.accuracyCount >= 3
                   ? const Color(0xFFE67E22)
                   : const Color(0xFFE74C3C),
         ),
         _scoreCircle(
-          result.namingTimeS != null ? '${result.namingTimeS!.toStringAsFixed(1)}s' : '—',
+          widget.result.namingTimeS != null ? '${widget.result.namingTimeS!.toStringAsFixed(1)}s' : '—',
           'Naming Time',
           const Color(0xFF2C3E50),
         ),
@@ -98,19 +134,19 @@ class RanResultsWidget extends StatelessWidget {
   }
 
   Widget _ranScoreBadge() {
-    final color = _hex(result.riskColor);
+    final color = _hex(widget.result.riskColor);
     return Column(children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
         child: Column(children: [
-          Text('${result.ranScore}',
+          Text('${widget.result.ranScore}',
               style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
           const Text('RAN Score', style: TextStyle(color: Colors.white70, fontSize: 10)),
         ]),
       ),
       const SizedBox(height: 4),
-      Text(result.riskLevel, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
+      Text(widget.result.riskLevel, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
     ]);
   }
 
@@ -118,7 +154,7 @@ class RanResultsWidget extends StatelessWidget {
 
   Widget _itemTable() {
     return Column(
-      children: result.itemResults.map((item) => _itemRow(item)).toList(),
+      children: widget.result.itemResults.map((item) => _itemRow(item)).toList(),
     );
   }
 
@@ -132,19 +168,15 @@ class RanResultsWidget extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
-        // Position
         SizedBox(
           width: 28,
           child: Text('#${item.position}',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         ),
-        // Expected color chip
         _colorChip(item.expected),
         const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF9CA3AF)),
-        // Spoken color chip
         _colorChip(item.spoken),
         const Spacer(),
-        // Error badge
         _errorBadge(item.errorType),
         if (item.hesitation) ...[
           const SizedBox(width: 4),
@@ -189,18 +221,18 @@ class RanResultsWidget extends StatelessWidget {
 
   Widget _timingContent() {
     return Wrap(spacing: 20, runSpacing: 8, children: [
-      _stat('Mean pause',       result.meanPauseMs != null ? '${result.meanPauseMs}ms' : '—'),
-      _stat('Mean articulation', result.meanArticMs != null ? '${result.meanArticMs}ms' : '—'),
+      _stat('Mean pause', widget.result.meanPauseMs != null ? '${widget.result.meanPauseMs}ms' : '—'),
+      _stat('Mean articulation', widget.result.meanArticMs != null ? '${widget.result.meanArticMs}ms' : '—'),
       _stat('Hesitations',
-          result.hesitationCount > 0 ? '⚠️ ${result.hesitationCount}' : '0',
-          valueColor: result.hesitationCount > 0 ? const Color(0xFFE74C3C) : const Color(0xFF27AE60)),
+          widget.result.hesitationCount > 0 ? '⚠️ ${widget.result.hesitationCount}' : '0',
+          valueColor: widget.result.hesitationCount > 0 ? const Color(0xFFE74C3C) : const Color(0xFF27AE60)),
     ]);
   }
 
   // ── Error breakdown ─────────────────────────────────────────────────────────
 
   Widget _errorContent() {
-    final e = result.errorTypes;
+    final e = widget.result.errorTypes;
     return Wrap(spacing: 20, runSpacing: 8, children: [
       _stat('Substitutions',  '${e['substitution'] ?? 0}'),
       _stat('Omissions',      '${e['omission'] ?? 0}'),
@@ -213,24 +245,24 @@ class RanResultsWidget extends StatelessWidget {
 
   Widget _normContent() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (result.normLowerS != null)
-        _stat('Expected range', '${result.normLowerS}s – ${result.normUpperS}s'),
+      if (widget.result.normLowerS != null)
+        _stat('Expected range', '${widget.result.normLowerS}s – ${widget.result.normUpperS}s'),
       const SizedBox(height: 4),
-      if (result.namingTimeS != null)
-        _stat('Student time', '${result.namingTimeS!.toStringAsFixed(2)}s'),
+      if (widget.result.namingTimeS != null)
+        _stat('Student time', '${widget.result.namingTimeS!.toStringAsFixed(2)}s'),
       const SizedBox(height: 4),
-      if (result.zScore != null)
-        _stat('z-score', '${result.zScore}'),
+      if (widget.result.zScore != null)
+        _stat('z-score', '${widget.result.zScore}'),
       const SizedBox(height: 8),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: _hex(result.normColor).withValues(alpha: 0.12),
+          color: _hex(widget.result.normColor).withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: _hex(result.normColor), width: 1),
+          border: Border.all(color: _hex(widget.result.normColor), width: 1),
         ),
-        child: Text(result.normStatus,
-            style: TextStyle(color: _hex(result.normColor), fontWeight: FontWeight.w600, fontSize: 13)),
+        child: Text(widget.result.normStatus,
+            style: TextStyle(color: _hex(widget.result.normColor), fontWeight: FontWeight.w600, fontSize: 13)),
       ),
     ]);
   }
@@ -240,43 +272,83 @@ class RanResultsWidget extends StatelessWidget {
   Widget _scoreBreakdown() {
     return Column(children: [
       Wrap(spacing: 20, runSpacing: 8, children: [
-        _stat('Accuracy (max 40)',    '${result.accuracyPts}'),
-        _stat('Speed vs norm (max 30)', '${result.speedPts}'),
-        _stat('Hesitations (max 15)', '${result.hesitPts}'),
-        _stat('Error pattern (max 15)', '${result.errorPts}'),
+        _stat('Accuracy (max 40)',      '${widget.result.accuracyPts}'),
+        _stat('Speed vs norm (max 30)', '${widget.result.speedPts}'),
+        _stat('Hesitations (max 15)',   '${widget.result.hesitPts}'),
+        _stat('Error pattern (max 15)', '${widget.result.errorPts}'),
       ]),
       const SizedBox(height: 12),
       ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: LinearProgressIndicator(
-          value: result.ranScore / 100,
+          value: widget.result.ranScore / 100,
           minHeight: 10,
           backgroundColor: const Color(0xFFE5E7EB),
-          valueColor: AlwaysStoppedAnimation<Color>(_hex(result.riskColor)),
+          valueColor: AlwaysStoppedAnimation<Color>(_hex(widget.result.riskColor)),
         ),
       ),
       const SizedBox(height: 8),
-      Text('Total: ${result.ranScore}/100 — ${result.riskLevel}',
+      Text('Total: ${widget.result.ranScore}/100 — ${widget.result.riskLevel}',
           style: TextStyle(
-              color: _hex(result.riskColor),
+              color: _hex(widget.result.riskColor),
               fontWeight: FontWeight.w700,
               fontSize: 14)),
     ]);
   }
 
-  // ── Complete button ─────────────────────────────────────────────────────────
+  // ── Buttons ──────────────────────────────────────────────────────────────────
 
-  Widget _completeButton() {
-    return ElevatedButton(
-      onPressed: onComplete,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF6366F1),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  Widget _downloadButton() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: const Text('Complete Assessment',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      child: ElevatedButton.icon(
+        onPressed: _isGenerating ? null : _handleDownload,
+        icon: _isGenerating
+            ? const SizedBox(
+                width: 18, height: 18,
+                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+              )
+            : const Icon(Icons.download_rounded, color: Colors.white),
+        label: Text(
+          _isGenerating ? 'Generating…' : 'Download Report (PDF)',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      ),
+    );
+  }
+
+  Widget _continueButton() {
+    return OutlinedButton(
+      onPressed: widget.onComplete,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        side: const BorderSide(color: Color(0xFF6366F1), width: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      child: const Text(
+        'Continue',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF6366F1)),
+      ),
     );
   }
 
@@ -309,3 +381,4 @@ class RanResultsWidget extends StatelessWidget {
     ]);
   }
 }
+

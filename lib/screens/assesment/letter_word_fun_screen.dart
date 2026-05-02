@@ -23,9 +23,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/report_service.dart';
 import '../../services/assessment_models.dart';
 import '../../services/phonics_api_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../services/report_service.dart';
-import '../../services/assessment_models.dart';
+import '../../services/phonics_storage_service.dart';
+import '../../services/auth_service.dart';
+import '../../services/supabase_client.dart';
 
 // ─── App Config  ──────────────────────────────────────────────────────────────
 // Create  lib/config/app_config.dart  with the content below and load these
@@ -44,11 +44,7 @@ import '../../services/assessment_models.dart';
 //     anonKey: AppConfig.supabaseAnonKey,
 //   );
 
-// STT locale replaced by Whisper API
-const _kSttLocale = 'en_US';
 
-// ─── Phonics results table name in Supabase ───────────────────────────────────
-const _kResultsTable = 'phonics_assessment_results';
 
 // ─── Quiz Mode ────────────────────────────────────────────────────────────────
 
@@ -1283,6 +1279,11 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   bool _saved = false;
   bool _isGeneratingReport = false;
 
+  // ── Child profile ─────────────────────────────────────────────────────────
+  String? _childId;
+  String? _childName;
+  int _childAge = 9;
+
   // ── Manual Silence Detection ──────────────────────────────────────────────
   Timer? _silenceTimer;
 
@@ -1315,6 +1316,24 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   void initState() {
     super.initState();
     _initAnimations();
+    _loadChild();
+  }
+
+  Future<void> _loadChild() async {
+    final user = authService.currentUser;
+    if (user == null) return;
+    final data = await supabase
+        .from('children')
+        .select('id, age, name')
+        .eq('parent_id', user.id)
+        .maybeSingle();
+    if (data != null && mounted) {
+      setState(() {
+        _childId   = data['id'] as String?;
+        _childName = data['name'] as String?;
+        _childAge  = (data['age'] as int?) ?? 9;
+      });
+    }
   }
 
   // ── Animations ────────────────────────────────────────────────────────────
@@ -1572,46 +1591,34 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
   void _showResults() {
     setState(() => _screen = 2);
-    _saveToSupabase();
+    _saveToSupabase().catchError((e) {
+      debugPrint('Phonics save failed: $e');
+    });
   }
 
   Future<void> _saveToSupabase() async {
-    setState(() => _saving = true);
-    try {
-      final supabase = Supabase.instance.client;
-      final userId = supabase.auth.currentUser?.id;
+    final correct = _history.where((h) => h.correct).length;
+    final total = _questions.length;
+    final pct = total > 0 ? (correct / total * 100).round() : 0;
 
-      final correct = _history.where((h) => h.correct).length;
-      final total = _questions.length;
-      final pct = (correct / total * 100).round();
+    await PhonicsStorageService.saveResult(
+      childId:        _childId,
+      mode:           _mode.name,
+      totalQuestions: total,
+      correctAnswers: correct,
+      score:          _totalScore,
+      accuracyPercent: pct,
+      history: _history
+          .map((h) => {
+                'prompt':  h.question.display,
+                'answer':  h.question.answer,
+                'spoken':  h.spoken,
+                'correct': h.correct,
+              })
+          .toList(),
+    );
 
-      await supabase.from(_kResultsTable).insert({
-        'user_id': userId,
-        'mode': _mode.name,
-        'total_questions': total,
-        'correct_answers': correct,
-        'score': _totalScore,
-        'accuracy_percent': pct,
-        'question_breakdown': _history
-            .map((h) => {
-                  'prompt': h.question.display,
-                  'answer': h.question.answer,
-                  'spoken': h.spoken,
-                  'correct': h.correct,
-                })
-            .toList(),
-        'created_at': DateTime.now().toIso8601String(),
-      });
-
-      if (mounted)
-        setState(() {
-          _saving = false;
-          _saved = true;
-        });
-    } catch (e) {
-      debugPrint('Supabase save error: $e');
-      if (mounted) setState(() => _saving = false);
-    }
+    if (mounted) setState(() { _saving = false; _saved = true; });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -2233,19 +2240,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   Future<void> _downloadPDFReport() async {
     setState(() => _isGeneratingReport = true);
     try {
-      String studentName = 'Student';
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user != null) {
-        final profile = await Supabase.instance.client
-            .from('profiles')
-            .select('full_name')
-            .eq('id', user.id)
-            .maybeSingle();
-        if (profile != null && profile['full_name'] != null) {
-          studentName = profile['full_name'];
-        }
-      }
-
+      // Use already-loaded child profile — same pattern as Quick Naming
       final total = _questions.length;
       final correctCount = _history.where((h) => h.correct).length;
       final pct = total > 0 ? (correctCount / total * 100) : 0.0;
@@ -2273,14 +2268,15 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
               : 'Word';
 
       final pdfBytes = await reportService.generateFunReport(
-        childName: studentName,
-        modeName: modeLabel,
-        itemLabel: itemLabel,
+        childName:    _childName ?? 'Student',
+        childAge:     _childAge,
+        modeName:     modeLabel,
+        itemLabel:    itemLabel,
         scorePercent: pct,
-        history: historyData,
+        history:      historyData,
       );
 
-      await reportService.downloadReport(pdfBytes, studentName);
+      await reportService.downloadReport(pdfBytes, _childName ?? 'student');
     } catch (e) {
       debugPrint('Error generating report: $e');
       if (mounted) {
@@ -2570,46 +2566,7 @@ class _MicButton extends StatelessWidget {
   }
 }
 
-// ── Stat Box ──────────────────────────────────────────────────────────────────
 
-class _StatBox extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color color;
-
-  const _StatBox({
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
-        ),
-        child: Column(
-          children: [
-            Text(value,
-                style: TextStyle(
-                    fontSize: 28, fontWeight: FontWeight.w800, color: color)),
-            const SizedBox(height: 4),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF6B7280))),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 // ── Feedback Dialog ───────────────────────────────────────────────────────────
 

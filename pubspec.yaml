@@ -58,6 +58,7 @@ flutter_launcher_icons:
 
 dependency_overrides:
   http: ^1.2.1
+  permission_handler: ^11.3.1
 
 flutter:
   uses-material-design: true

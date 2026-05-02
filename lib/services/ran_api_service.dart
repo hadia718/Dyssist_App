@@ -1,7 +1,4 @@
 // lib/services/ran_api_service.dart
-//
-// HTTP client for the Dyssist RAN backend.
-// Swap _baseUrl between local (dev) and Render (production).
 
 import 'dart:convert';
 import 'dart:io';
@@ -9,20 +6,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 class RanApiService {
-  // ── URL Config ──────────────────────────────────────────────────────────────
-  // LOCAL DEV  : set to your PC's local IP, e.g. 'http://192.168.1.10:8000'
-  // PRODUCTION : your Render URL, e.g. 'https://dyssist-ran-api.onrender.com'
   static const String baseUrl = String.fromEnvironment(
     'RAN_API_URL',
-    defaultValue: 'http://10.114.45.213:8000',
+    defaultValue: 'http://192.168.1.11:8000',
   );
 
-  /// Groq/Whisper can take up to ~30 s on a cold Render start.
   static const Duration _timeout = Duration(seconds: 90);
 
-  // ── Public API ──────────────────────────────────────────────────────────────
-
-  /// Ping the server — useful to wake Render from sleep before recording.
   static Future<bool> ping() async {
     try {
       final response = await http
@@ -34,22 +24,22 @@ class RanApiService {
     }
   }
 
-  /// Upload audio from [audioPath] + metadata and return the full analysis result map.
-  ///
-  /// Throws [RanApiException] on network or server error.
+  /// [category] = 'colors' | 'animals' | 'shapes'
+  /// [targetItems] = the list of items shown to the student (e.g. ['red','blue',...])
   static Future<RanResult> analyzeRan({
     required String audioPath,
-    required List<String> targetColors,
+    required String category,           // ← NEW
+    required List<String> targetItems,  // ← renamed from targetColors
     required int studentAge,
   }) async {
     final uri = Uri.parse('$baseUrl/analyze-ran');
     final request = http.MultipartRequest('POST', uri);
 
-    request.fields['target_colors'] = jsonEncode(targetColors);
-    request.fields['student_age']   = studentAge.toString();
-    
+    request.fields['category']     = category;       // ← NEW
+    request.fields['target_items'] = jsonEncode(targetItems); // ← renamed
+    request.fields['student_age']  = studentAge.toString();
+
     if (kIsWeb) {
-      // On Web, the path is a blob:// URL. We must fetch the bytes.
       final blobResponse = await http.get(Uri.parse(audioPath));
       request.files.add(
         http.MultipartFile.fromBytes('audio', blobResponse.bodyBytes, filename: 'audio.webm'),
@@ -119,22 +109,23 @@ class RanItemResult {
   });
 
   factory RanItemResult.fromJson(Map<String, dynamic> j) => RanItemResult(
-        position:       j['position']        as int,
-        expected:       j['expected']        as String,
-        spoken:         j['spoken']          as String,
-        rawWord:        j['raw_word']        as String? ?? '',
-        correct:        j['correct']         as bool,
-        errorType:      j['error_type']      as String,
-        articulationMs: j['articulation_ms'] as int?,
-        pauseBeforeMs:  j['pause_before_ms'] as int?,
-        hesitation:     j['hesitation']      as bool? ?? false,
-      );
+    position:       j['position']        as int,
+    expected:       j['expected']        as String,
+    spoken:         j['spoken']          as String,
+    rawWord:        j['raw_word']        as String? ?? '',
+    correct:        j['correct']         as bool,
+    errorType:      j['error_type']      as String,
+    articulationMs: j['articulation_ms'] as int?,
+    pauseBeforeMs:  j['pause_before_ms'] as int?,
+    hesitation:     j['hesitation']      as bool? ?? false,
+  );
 }
 
 class RanResult {
   final String       rawTranscription;
-  final List<String> spokenColors;
-  final List<String> targetColors;
+  final String       category;          // ← NEW
+  final List<String> spokenItems;       // ← renamed from spokenColors
+  final List<String> targetItems;       // ← renamed from targetColors
   final double?      namingTimeS;
   final int?         meanPauseMs;
   final int?         meanArticMs;
@@ -159,8 +150,9 @@ class RanResult {
 
   const RanResult({
     required this.rawTranscription,
-    required this.spokenColors,
-    required this.targetColors,
+    required this.category,
+    required this.spokenItems,
+    required this.targetItems,
     required this.namingTimeS,
     required this.meanPauseMs,
     required this.meanArticMs,
@@ -187,14 +179,18 @@ class RanResult {
   factory RanResult.fromJson(Map<String, dynamic> j) {
     return RanResult(
       rawTranscription: j['raw_transcription'] as String? ?? '',
-      spokenColors:     List<String>.from(j['spoken_colors'] as List),
-      targetColors:     List<String>.from(j['target_colors'] as List),
+      category:         j['category']          as String? ?? 'colors',
+      // Backend sends either spoken_items (new) or spoken_colors (old fallback)
+      spokenItems:      List<String>.from(
+          j['spoken_items'] ?? j['spoken_colors'] ?? []),
+      targetItems:      List<String>.from(
+          j['target_items'] ?? j['target_colors'] ?? []),
       namingTimeS:      (j['naming_time_s'] as num?)?.toDouble(),
       meanPauseMs:      j['mean_pause_ms']  as int?,
       meanArticMs:      j['mean_artic_ms']  as int?,
       itemResults:      (j['item_results']  as List)
-                          .map((e) => RanItemResult.fromJson(e as Map<String, dynamic>))
-                          .toList(),
+          .map((e) => RanItemResult.fromJson(e as Map<String, dynamic>))
+          .toList(),
       accuracyCount:    j['accuracy_count']    as int,
       hesitationCount:  j['hesitation_count']  as int,
       errorTypes:       Map<String, int>.from(j['error_types'] as Map),

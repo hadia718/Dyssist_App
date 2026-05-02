@@ -33,17 +33,18 @@ class QuickNamingScreen extends StatefulWidget {
 class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProviderStateMixin {
   static const _categories = [
     _Category('colors', 'Colors', '🎨', ['red','blue','green','yellow'], aiPowered: true),
-    _Category('animals', 'Animals', '🦁', ['🐕','🐈','🐘','🦒','🐻','🐼']),
-    _Category('shapes', 'Shapes', '⭐', ['⭐','❤️','⬛','🔺','🔷','⚫']),
+    _Category('animals', 'Animals', '🦁', ['cat','dog','bird','fish','horse'], aiPowered: true),
+    _Category('shapes',  'Shapes',  '⭐', ['circle','square','triangle','star','diamond'], aiPowered: true),
   ];
 
   _Category? _cat;
   _Phase _phase = _Phase.categorySelect;
-  List<String> _targetColors = [];
+  List<String> _targetItems = [];
   RanResult? _result;
   String? _errorMsg;
 
   String? _childId;
+  String? _childName;
   int _studentAge = 9;
 
   // Recordings
@@ -80,12 +81,13 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
     if (user == null) return;
     final data = await supabase
         .from('children')
-        .select('id, age')
+        .select('id, age, name')
         .eq('parent_id', user.id)
         .maybeSingle();
     if (data != null && mounted) {
       setState(() {
         _childId    = data['id'] as String?;
+        _childName  = data['name'] as String?;
         _studentAge = (data['age'] as int?) ?? 9;
       });
     }
@@ -111,8 +113,15 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
     _setProgress(0.4);
     if (c.aiPowered) {
       final rng = Random();
-      final pool = ['red','blue','green','yellow'];
-      _targetColors = List.generate(5, (_) => pool[rng.nextInt(pool.length)]);
+      // For colors: pick 5 random from the color pool (with repetition)
+      // For animals/shapes: shuffle and pick up to 5 items from the category
+      if (c.id == 'colors') {
+        final pool = c.items;
+        _targetItems = List.generate(5, (_) => pool[rng.nextInt(pool.length)]);
+      } else {
+        final shuffled = List<String>.from(c.items)..shuffle(rng);
+        _targetItems = shuffled.take(5).toList();
+      }
     }
   }
 
@@ -142,10 +151,10 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
     try {
       final result = await RanApiService.analyzeRan(
         audioPath: path,
-        targetColors: _targetColors,
-        studentAge: _studentAge,         // ← now uses real age
+        category: _cat?.id ?? 'colors',
+        targetItems: _targetItems,
+        studentAge: _studentAge,
       );
-
       // Save to Supabase (fire-and-forget — don't block the UI)
       if (_childId != null) {
         RanStorageService.saveResult(
@@ -238,15 +247,26 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
           errorMsg: _errorMsg,
           onStart: _cat!.aiPowered ? _startRecording : _handleTimedStart);
       case _Phase.recording:
-        return _cat!.aiPowered
-            ? _RecordingView(key: const ValueKey('rec'), colors: _targetColors,
-                lightScale: _lightScale, waveScales: _waveScale, onStop: _stopAndAnalyze)
-            : _TimedView(key: const ValueKey('timed'), cat: _cat!,
-                lightScale: _lightScale, waveScales: _waveScale);
+        if (!_cat!.aiPowered) {
+          return _TimedView(key: const ValueKey('timed'), cat: _cat!,
+              lightScale: _lightScale, waveScales: _waveScale);
+        }
+        if (_cat!.id == 'colors') {
+          return _RecordingView(key: const ValueKey('rec'), colors: _targetItems,
+              lightScale: _lightScale, waveScales: _waveScale, onStop: _stopAndAnalyze);
+        }
+        return _ItemRecordingView(key: const ValueKey('rec-items'), cat: _cat!, items: _targetItems,
+            lightScale: _lightScale, waveScales: _waveScale, onStop: _stopAndAnalyze);
       case _Phase.analyzing:
         return const _AnalyzingView(key: ValueKey('analyzing'));
       case _Phase.results:
-        return RanResultsWidget(key: const ValueKey('results'), result: _result!, onComplete: widget.onComplete);
+        return RanResultsWidget(
+          key: const ValueKey('results'),
+          result: _result!,
+          childName: _childName,
+          childAge: _studentAge,
+          onComplete: widget.onComplete,
+        );
       case _Phase.timedDone:
         return _TimedDoneView(key: const ValueKey('done'), onComplete: widget.onComplete);
     }
@@ -317,9 +337,9 @@ class _ReadyView extends StatelessWidget {
         const Text('Get Ready!', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
         const SizedBox(height: 12),
         Text(
-          cat.aiPowered
+          cat.id == 'colors'
               ? 'Name each colored box as fast as you can when you see the green light!'
-              : 'Name each ${cat.name.toLowerCase()} as fast as you can when you see the green light!',
+              : 'Name each ${cat.name.toLowerCase().endsWith('s') ? cat.name.toLowerCase().substring(0, cat.name.length - 1) : cat.name.toLowerCase()} as fast as you can when you see the green light!',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
         ),
@@ -407,6 +427,113 @@ class _RecordingView extends StatelessWidget {
                 boxShadow: [BoxShadow(color: bg.withValues(alpha: 0.4), blurRadius: 10)]),
               alignment: Alignment.center,
               child: Text('${e.key + 1}', style: TextStyle(color: fg, fontSize: 22, fontWeight: FontWeight.w700)),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 24),
+        const Icon(Icons.mic_rounded, size: 36, color: Color(0xFFEF4444)),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center,
+          children: waveScales.map((a) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: AnimatedBuilder(
+              animation: a,
+              builder: (_, __) => Transform.scale(scaleY: a.value,
+                child: Container(width: 6, height: 22,
+                  decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(4))),
+              ),
+            ),
+          )).toList(),
+        ),
+        const SizedBox(height: 8),
+        const Text('Recording...', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          onPressed: onStop,
+          icon: const Icon(Icons.stop_rounded),
+          label: const Text('Stop & Analyze', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ── AI Recording (Animals / Shapes) ──────────────────────────────────────────
+
+class _ItemRecordingView extends StatelessWidget {
+  final _Category cat;
+  final List<String> items;
+  final Animation<double> lightScale;
+  final List<Animation<double>> waveScales;
+  final VoidCallback onStop;
+
+  // Emoji maps for each supported item
+  static const _animalEmoji = {
+    'cat': '🐱', 'dog': '🐶', 'bird': '🐦', 'fish': '🐟', 'horse': '🐴',
+    'cow': '🐄', 'pig': '🐷', 'lion': '🦁', 'tiger': '🐯', 'bear': '🐻',
+  };
+  static const _shapeEmoji = {
+    'circle': '⭕', 'square': '🟦', 'triangle': '🔺', 'star': '⭐',
+    'diamond': '💎', 'rectangle': '▬', 'oval': '🥚', 'heart': '❤️',
+  };
+
+  const _ItemRecordingView({
+    super.key,
+    required this.cat,
+    required this.items,
+    required this.lightScale,
+    required this.waveScales,
+    required this.onStop,
+  });
+
+  String _emojiFor(String item) {
+    if (cat.id == 'animals') return _animalEmoji[item] ?? '🐾';
+    if (cat.id == 'shapes')  return _shapeEmoji[item]  ?? '🔷';
+    return item;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      child: Column(children: [
+        AnimatedBuilder(
+          animation: lightScale,
+          builder: (_, __) => Transform.scale(
+            scale: lightScale.value,
+            child: Container(width: 72, height: 72,
+              decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0xAA10B981), blurRadius: 36, spreadRadius: 4)]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text('GO! Name each ${cat.name.toLowerCase().substring(0, cat.name.length - 1)}!',
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
+        const SizedBox(height: 20),
+        // Item cards
+        Wrap(
+          spacing: 10, runSpacing: 10,
+          alignment: WrapAlignment.center,
+          children: items.asMap().entries.map((e) {
+            return Container(
+              width: 90, height: 90,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 3))],
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(_emojiFor(e.value), style: const TextStyle(fontSize: 36)),
+                const SizedBox(height: 4),
+                Text('${e.key + 1}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF6B7280))),
+              ]),
             );
           }).toList(),
         ),

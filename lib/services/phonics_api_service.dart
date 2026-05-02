@@ -7,7 +7,7 @@ class PhonicsApiService {
   // Use the same base URL approach as RAN
   static const String baseUrl = String.fromEnvironment(
     'RAN_API_URL',
-    defaultValue: 'http://127.0.0.1:8000',
+    defaultValue: 'http://192.168.1.11:8000',
   );
 
   static const Duration _timeout = Duration(seconds: 90);

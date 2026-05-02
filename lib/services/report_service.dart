@@ -4,7 +4,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'assessment_models.dart'; // ← replace assessment_service import
 import 'package:flutter/foundation.dart';
-import '../../services/writing_api_service.dart';
+import 'writing_api_service.dart';
 
 class ReportService {
   Future<Uint8List> generateReport({
@@ -544,7 +544,392 @@ class ReportService {
     return pdf.save();
   }
 
-  /// Download PDF on web / share on mobile
+  /// Specialized report for the Quick Naming (RAN) Assessment module
+  Future<Uint8List> generateRanReport({
+    required String childName,
+    required int? childAge,
+    required dynamic result, // RanResult — dynamic to avoid circular imports
+  }) async {
+    final pdf = pw.Document();
+
+    // Parse risk color from hex string (e.g. "#27AE60")
+    PdfColor _hexColor(String hex) {
+      try {
+        return PdfColor.fromHex(hex.replaceAll('#', ''));
+      } catch (_) {
+        return PdfColors.grey700;
+      }
+    }
+
+    final riskColor = _hexColor(result.riskColor as String);
+    final normColor = _hexColor(result.normColor as String);
+    final isGoodScore = (result.ranScore as int) >= 70;
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(40),
+        build: (context) => [
+          // ── Header ──────────────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(24),
+            decoration: pw.BoxDecoration(
+              color: const PdfColor.fromInt(0xFFF59E0B), // Amber for RAN
+              borderRadius: pw.BorderRadius.circular(12),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'Quick Naming (RAN) Assessment Report',
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Dyssist — Rapid Automatized Naming',
+                  style: const pw.TextStyle(fontSize: 13, color: PdfColors.white),
+                ),
+                pw.SizedBox(height: 12),
+                pw.Row(children: [
+                  pw.Text('Child: $childName',
+                      style: const pw.TextStyle(fontSize: 13, color: PdfColors.white)),
+                  pw.SizedBox(width: 24),
+                  if (childAge != null)
+                    pw.Text('Age: $childAge years',
+                        style: const pw.TextStyle(fontSize: 13, color: PdfColors.white)),
+                  pw.SizedBox(width: 24),
+                  pw.Text(
+                    'Category: ${(result.category as String).toUpperCase()}',
+                    style: const pw.TextStyle(fontSize: 13, color: PdfColors.white),
+                  ),
+                  pw.SizedBox(width: 24),
+                  pw.Text(
+                    'Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                    style: const pw.TextStyle(fontSize: 13, color: PdfColors.white),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 24),
+
+          // ── Score Summary ────────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(20),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300),
+              borderRadius: pw.BorderRadius.circular(10),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+              children: [
+                pw.Column(children: [
+                  pw.Text(
+                    '${result.ranScore}/100',
+                    style: pw.TextStyle(
+                      fontSize: 36, fontWeight: pw.FontWeight.bold,
+                      color: riskColor,
+                    ),
+                  ),
+                  pw.Text('RAN Score',
+                      style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+                ]),
+                pw.Column(children: [
+                  pw.Text(
+                    '${result.accuracyCount}/5',
+                    style: pw.TextStyle(
+                      fontSize: 28, fontWeight: pw.FontWeight.bold,
+                      color: (result.accuracyCount as int) == 5
+                          ? PdfColors.green700 : PdfColors.orange700,
+                    ),
+                  ),
+                  pw.Text('Accuracy',
+                      style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+                ]),
+                pw.Column(children: [
+                  pw.Text(
+                    result.namingTimeS != null
+                        ? '${(result.namingTimeS as double).toStringAsFixed(1)}s'
+                        : '—',
+                    style: pw.TextStyle(
+                      fontSize: 28, fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.blueGrey700,
+                    ),
+                  ),
+                  pw.Text('Naming Time',
+                      style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+                ]),
+                pw.Column(children: [
+                  pw.Text(
+                    result.riskLevel as String,
+                    style: pw.TextStyle(
+                      fontSize: 18, fontWeight: pw.FontWeight.bold,
+                      color: riskColor,
+                    ),
+                  ),
+                  pw.Text('Risk Level',
+                      style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+                ]),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 16),
+
+          // ── Transcription ────────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey100,
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Transcription',
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  '"${result.rawTranscription}"',
+                  style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey800),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 20),
+
+          // ── Per-Item Results ─────────────────────────────
+          pw.Text('Per-Item Results',
+              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 10),
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey300),
+            columnWidths: {
+              0: const pw.FlexColumnWidth(0.5),
+              1: const pw.FlexColumnWidth(1.5),
+              2: const pw.FlexColumnWidth(1.5),
+              3: const pw.FlexColumnWidth(1.5),
+              4: const pw.FlexColumnWidth(1),
+            },
+            children: [
+              pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                children: ['#', 'Expected', 'Spoken', 'Error Type', 'Hesitation']
+                    .map((h) => pw.Padding(
+                  padding: const pw.EdgeInsets.all(8),
+                  child: pw.Text(h,
+                      style: pw.TextStyle(
+                          fontWeight: pw.FontWeight.bold, fontSize: 11)),
+                ))
+                    .toList(),
+              ),
+              ...(result.itemResults as List).map((item) {
+                final isCorrect = item.correct as bool;
+                return pw.TableRow(
+                  decoration: pw.BoxDecoration(
+                    color: isCorrect
+                        ? PdfColor.fromHex('E6F9F0')
+                        : PdfColor.fromHex('FDECEA'),
+                  ),
+                  children: [
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text('#${item.position}',
+                          style: const pw.TextStyle(fontSize: 11)),
+                    ),
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text(item.expected as String,
+                          style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold, fontSize: 11)),
+                    ),
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text(item.spoken as String,
+                          style: const pw.TextStyle(fontSize: 11)),
+                    ),
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text(item.errorType as String,
+                          style: pw.TextStyle(
+                            fontSize: 11,
+                            color: isCorrect ? PdfColors.green700 : PdfColors.orange700,
+                          )),
+                    ),
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text(
+                        (item.hesitation as bool) ? 'Yes' : 'No',
+                        style: pw.TextStyle(
+                          fontSize: 11,
+                          color: (item.hesitation as bool)
+                              ? PdfColors.orange700 : PdfColors.grey700,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
+          ),
+          pw.SizedBox(height: 20),
+
+          // ── Timing & Errors ──────────────────────────────
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Container(
+                  padding: const pw.EdgeInsets.all(14),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.grey300),
+                    borderRadius: pw.BorderRadius.circular(8),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('Timing',
+                          style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold, fontSize: 13)),
+                      pw.SizedBox(height: 8),
+                      pw.Text(
+                          'Mean pause: ${result.meanPauseMs != null ? "${result.meanPauseMs}ms" : "—"}',
+                          style: const pw.TextStyle(fontSize: 11)),
+                      pw.Text(
+                          'Mean articulation: ${result.meanArticMs != null ? "${result.meanArticMs}ms" : "—"}',
+                          style: const pw.TextStyle(fontSize: 11)),
+                      pw.Text(
+                          'Hesitations: ${result.hesitationCount}',
+                          style: const pw.TextStyle(fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                child: pw.Container(
+                  padding: const pw.EdgeInsets.all(14),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.grey300),
+                    borderRadius: pw.BorderRadius.circular(8),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('Error Breakdown',
+                          style: pw.TextStyle(
+                              fontWeight: pw.FontWeight.bold, fontSize: 13)),
+                      pw.SizedBox(height: 8),
+                      ...(result.errorTypes as Map<String, int>).entries.map(
+                            (e) => pw.Text('${e.key}: ${e.value}',
+                            style: const pw.TextStyle(fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 20),
+
+          // ── Age Norm ─────────────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              border: pw.Border.all(color: normColor),
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Age Norm (Age ${result.studentAge})',
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+                pw.SizedBox(height: 6),
+                if (result.normLowerS != null)
+                  pw.Text(
+                    'Expected range: ${result.normLowerS}s – ${result.normUpperS}s',
+                    style: const pw.TextStyle(fontSize: 11),
+                  ),
+                if (result.namingTimeS != null)
+                  pw.Text(
+                    'Student time: ${(result.namingTimeS as double).toStringAsFixed(2)}s',
+                    style: const pw.TextStyle(fontSize: 11),
+                  ),
+                if (result.zScore != null)
+                  pw.Text('z-score: ${result.zScore}',
+                      style: const pw.TextStyle(fontSize: 11)),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  result.normStatus as String,
+                  style: pw.TextStyle(
+                      fontWeight: pw.FontWeight.bold, fontSize: 12, color: normColor),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 20),
+
+          // ── Score Breakdown ──────────────────────────────
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300),
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Score Breakdown',
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+                pw.SizedBox(height: 8),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                  children: [
+                    _pdfScoreStat('Accuracy (max 40)', '${result.accuracyPts}'),
+                    _pdfScoreStat('Speed vs norm (max 30)', '${result.speedPts}'),
+                    _pdfScoreStat('Hesitations (max 15)', '${result.hesitPts}'),
+                    _pdfScoreStat('Error pattern (max 15)', '${result.errorPts}'),
+                  ],
+                ),
+                pw.SizedBox(height: 8),
+                pw.Text(
+                  'Total: ${result.ranScore}/100 — ${result.riskLevel}',
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold, fontSize: 14, color: riskColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          pw.SizedBox(height: 24),
+          pw.Divider(),
+          pw.SizedBox(height: 6),
+          pw.Text(
+            'Generated by Dyssist — Quick Naming Assessment Module  |  This is a screening tool, not a clinical diagnosis.',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey500),
+            textAlign: pw.TextAlign.center,
+          ),
+        ],
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  pw.Widget _pdfScoreStat(String label, String value) {
+    return pw.Column(children: [
+      pw.Text(value,
+          style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 18)),
+      pw.Text(label,
+          style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+    ]);
+  }
+
   Future<void> downloadReport(Uint8List pdfBytes, String childName) async {
     final filename =
         'dyssist_report_${childName.toLowerCase().replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
@@ -559,10 +944,11 @@ class ReportService {
   /// Specialized report for Letter & Word Fun modules
   Future<Uint8List> generateFunReport({
     required String childName,
+    int? childAge,
     required String modeName,
-    required String itemLabel, // New parameter
+    required String itemLabel,
     required double scorePercent,
-    required List<Map<String, dynamic>> history, // [{prompt, answer, spoken, correct}]
+    required List<Map<String, dynamic>> history,
   }) async {
     final pdf = pw.Document();
 
@@ -605,6 +991,13 @@ class ReportService {
                       style: const pw.TextStyle(
                           fontSize: 13, color: PdfColors.white),
                     ),
+                    pw.SizedBox(width: 24),
+                    if (childAge != null)
+                      pw.Text(
+                        'Age: $childAge years',
+                        style: const pw.TextStyle(
+                            fontSize: 13, color: PdfColors.white),
+                      ),
                     pw.SizedBox(width: 24),
                     pw.Text(
                       'Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
