@@ -27,6 +27,7 @@ class WritingAssessmentService {
   Future<String?> saveResult({
     required WritingResult result,
     String? imageUrl,
+    int? timeSpentSeconds,
   }) async {
     final user = authService.currentUser;
     if (user == null) return null;
@@ -34,6 +35,7 @@ class WritingAssessmentService {
     final child = await getCurrentChild();
 
     try {
+      final now = DateTime.now().toIso8601String();
       final row = await supabase
           .from('writing_assessments')
           .insert({
@@ -51,6 +53,7 @@ class WritingAssessmentService {
             'summary':              result.summary,
             'image_quality':        result.imageQuality,
             'image_url':            imageUrl,
+            'time_spent_seconds':   timeSpentSeconds ?? 0,
           })
           .select('id')
           .single();

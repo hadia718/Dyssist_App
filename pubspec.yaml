@@ -25,8 +25,14 @@ dependencies:
   provider: ^6.1.2
 
   # Utilities
+<<<<<<< Updated upstream
   shared_preferences: ^2.3.2
   smooth_page_indicator: ^1.1.0
+=======
+  shared_preferences: ^2.3.2    
+  smooth_page_indicator: ^1.1.0 
+  intl: ^0.19.0
+>>>>>>> Stashed changes
 
   supabase_flutter: ^2.8.0
   google_sign_in: ^6.2.1

@@ -25,6 +25,7 @@ class DashboardDataService {
           .from('assessment_sessions')
           .select()
           .eq('child_id', childId)
+          .not('completed_at', 'is', null)
           .order('completed_at', ascending: false)
           .limit(1)
           .maybeSingle();
@@ -89,13 +90,80 @@ class DashboardDataService {
 
   Future<List<Map<String, dynamic>>> getChildAssignments(String childId) async {
     try {
-      // For now, we'll treat assessment_sessions as assignments
-      final data = await supabase
+      final List<Map<String, dynamic>> allAssignments = [];
+
+      // 1. Sound Games
+      final soundGames = await supabase
           .from('assessment_sessions')
           .select()
           .eq('child_id', childId)
-          .order('completed_at', ascending: false);
-      return List<Map<String, dynamic>>.from(data);
+          .not('completed_at', 'is', null);
+      for (var s in soundGames) {
+        allAssignments.add({
+          'task_category': 'Sound Games',
+          'total_score': s['total_score'],
+          'session_duration_ms': s['session_duration_ms'],
+          'created_at': s['created_at'],
+          'completed_at': s['completed_at'],
+        });
+      }
+
+      // 2. Writing
+      final writing = await supabase
+          .from('writing_assessments')
+          .select()
+          .eq('child_id', childId);
+      for (var w in writing) {
+        allAssignments.add({
+          'task_category': 'Writing Quest',
+          'total_score': w['risk_level'] == 'Low Risk' ? 90 : 50,
+          'session_duration_ms': ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0) * 1000,
+          'created_at': w['created_at'],
+          'completed_at': w['created_at'],
+        });
+      }
+
+      // 3. Phonics (Reading Fun)
+      final user = supabase.auth.currentUser;
+      if (user != null) {
+        final phonics = await supabase
+            .from('phonics_assessment_results')
+            .select()
+            .eq('user_id', user.id);
+        for (var p in phonics) {
+          allAssignments.add({
+            'task_category': 'Reading Fun',
+            'total_score': p['accuracy_percent'],
+            'session_duration_ms': p['session_duration_ms'],
+            'created_at': p['created_at'],
+            'completed_at': p['completed_at'] ?? p['created_at'],
+          });
+        }
+      }
+
+      // 4. Quick Naming (RAN)
+      final ran = await supabase
+          .from('ran_results')
+          .select()
+          .eq('child_id', childId);
+      for (var r in ran) {
+        allAssignments.add({
+          'task_category': 'Quick Naming',
+          'total_score': r['ran_score'],
+          'session_duration_ms': ((r['naming_time_s'] as num?)?.toDouble() ?? 0) * 1000,
+          'created_at': r['created_at'],
+          'completed_at': r['created_at'],
+        });
+      }
+
+      // Sort by completed_at descending
+      allAssignments.sort((a, b) {
+        final dateA = DateTime.tryParse(a['completed_at'] ?? a['created_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final dateB = DateTime.tryParse(b['completed_at'] ?? b['created_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return dateB.compareTo(dateA);
+      });
+
+      return allAssignments;
     } catch (e) {
       return [];
     }

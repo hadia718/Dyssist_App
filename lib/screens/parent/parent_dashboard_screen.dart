@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../shared/ai_assistant_popup.dart';
@@ -7,9 +8,16 @@ import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
 import '../../widgets/assignments_detail_view.dart';
+<<<<<<< Updated upstream
 import '../../services/child_service.dart';
 import '../../services/dashboard_data_service.dart';
 import '../../services/auth_service.dart';
+=======
+import '../../services/dashboard_data_service.dart';
+import '../../services/supabase_client.dart';
+import '../../services/auth_service.dart';
+import 'package:intl/intl.dart';
+>>>>>>> Stashed changes
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -117,8 +125,13 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   bool _showAchievements = false;
   int _unreadNotifications = 3;
   bool _isLoading = true;
+<<<<<<< Updated upstream
   Map<String, dynamic>? _summary;
   Map<String, dynamic>? _child;
+=======
+  Map<String, dynamic>? _child;
+  List<_Assessment> _realAssessments = [];
+>>>>>>> Stashed changes
 
   late AnimationController _fadeCtrl;
   late Animation<double> _fadeAnim;
@@ -190,6 +203,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _fadeCtrl.forward();
+<<<<<<< Updated upstream
     _loadData();
   }
 
@@ -207,6 +221,156 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     } catch (e) {
       debugPrint('Error loading parent dashboard data: $e');
     } finally {
+=======
+    _fetchData();
+  }
+
+  Future<void> _fetchData() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = authService.currentUser;
+      debugPrint('Dashboard: Current user ID: ${user?.id}');
+      if (user == null) return;
+
+      // 1. Get the child
+      final childData = await supabase
+          .from('children')
+          .select()
+          .eq('parent_id', user.id)
+          .limit(1)
+          .maybeSingle();
+
+      debugPrint('Dashboard: Child data: $childData');
+      if (childData == null) {
+        debugPrint('Dashboard: No child found for parent ${user.id}');
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      _child = childData;
+
+      // 2. Get assessment summary
+      final summary = await dashboardDataService.getChildAssessmentSummary(childData['id']);
+      debugPrint('Dashboard: Raw summary keys: ${summary.keys}');
+      debugPrint('Dashboard: Raw phonics: ${summary['phonics']}');
+      debugPrint('Dashboard: Raw ran: ${summary['ran']}');
+
+      // 3. Map to UI models
+      final List<_Assessment> assessments = [];
+
+      // Phonics
+      if (summary['phonics'] != null) {
+        final p = summary['phonics'];
+        final rawDate = p['created_at'] ?? p['completed_at'];
+        final date = rawDate != null 
+            ? DateFormat('MMM d').format(DateTime.parse(rawDate))
+            : 'Recently';
+        double durationS = ((p['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
+        if (durationS == 0 && p['created_at'] != null && p['completed_at'] != null) {
+          final start = DateTime.tryParse(p['created_at']);
+          final end = DateTime.tryParse(p['completed_at']);
+          if (start != null && end != null) {
+            durationS = end.difference(start).inSeconds.toDouble();
+          }
+        }
+        
+        assessments.add(_Assessment(
+          name: 'Letter & Word Fun',
+          progress: (p['accuracy_percent'] as num?)?.toInt() ?? 0,
+          date: date,
+          status: 'Completed',
+          aiScore: (p['correct_answers'] as num?)?.toInt() ?? 0,
+          aiMaxScore: (p['total_questions'] as num?)?.toInt() ?? 1,
+          timeSpent: durationS > 60 
+            ? '${(durationS / 60).toStringAsFixed(1)} min'
+            : durationS > 0 ? '${durationS.toStringAsFixed(1)}s' : '< 1s',
+        ));
+
+      }
+
+      // RAN
+      if (summary['ran'] != null) {
+        final r = summary['ran'];
+        final rawDate = r['created_at'] ?? r['completed_at'];
+        final date = rawDate != null 
+            ? DateFormat('MMM d').format(DateTime.parse(rawDate))
+            : 'Recently';
+        final timeS = (r['naming_time_s'] as num?)?.toDouble() ?? 0;
+
+        assessments.add(_Assessment(
+          name: 'Quick Naming',
+          progress: (r['ran_score'] as num?)?.toInt() ?? 0,
+          date: date,
+          status: 'Completed',
+          aiScore: (r['accuracy_count'] as num?)?.toInt() ?? 0,
+          aiMaxScore: 5,
+          timeSpent: timeS > 0 ? '${timeS.toStringAsFixed(1)}s' : '< 1s',
+        ));
+
+      }
+
+      // Sound Games
+      if (summary['sound_game'] != null) {
+        final s = summary['sound_game'];
+        final dateStr = s['completed_at'] ?? s['created_at'] ?? DateTime.now().toIso8601String();
+        final date = dateStr != null 
+            ? DateFormat('MMM d').format(DateTime.parse(dateStr))
+            : 'Recently';
+        double durationS = ((s['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
+        if (durationS == 0 && s['created_at'] != null && s['completed_at'] != null) {
+          final start = DateTime.tryParse(s['created_at']);
+          final end = DateTime.tryParse(s['completed_at']);
+          if (start != null && end != null) {
+            durationS = end.difference(start).inSeconds.toDouble();
+          }
+        }
+
+        assessments.add(_Assessment(
+          name: 'Sound Games',
+          progress: (s['total_score'] as num?)?.toInt() ?? 0,
+          date: date,
+          status: 'Completed',
+          aiScore: (s['total_score'] as num?)?.toInt() ?? 0,
+          aiMaxScore: 100,
+          timeSpent: durationS > 60 
+            ? '${(durationS / 60).toStringAsFixed(1)} min'
+            : durationS > 0 ? '${durationS.toStringAsFixed(1)}s' : '< 1s',
+        ));
+
+      }
+
+      // Writing
+      if (summary['writing'] != null) {
+        final w = summary['writing'];
+        final rawDate = w['created_at'];
+        final date = rawDate != null 
+            ? DateFormat('MMM d').format(DateTime.parse(rawDate))
+            : 'Recently';
+        final durationS = (w['time_spent_seconds'] as num?)?.toDouble() ?? 0;
+
+        assessments.add(_Assessment(
+          name: 'Writing Quest',
+          progress: w['risk_level'] == 'Low Risk' ? 100 : 50,
+          date: date,
+          status: 'Completed',
+          aiScore: (w['final_score'] as num?)?.toInt() ?? 0,
+          aiMaxScore: 100,
+          timeSpent: durationS > 60 
+            ? '${(durationS / 60).toStringAsFixed(1)} min'
+            : durationS > 0 ? '${durationS.toStringAsFixed(1)}s' : '< 1s',
+        ));
+
+      }
+
+      if (mounted) {
+        setState(() {
+          _realAssessments = assessments;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Dashboard fetch error: $e');
+>>>>>>> Stashed changes
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -247,6 +411,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       backgroundColor: const Color(0xFFF8FAFC),
       floatingActionButton: _buildFAB(),
       body: SafeArea(
+<<<<<<< Updated upstream
         child: _isLoading 
           ? const Center(child: CircularProgressIndicator())
           : FadeTransition(
@@ -254,6 +419,13 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
               child: RefreshIndicator(
                 onRefresh: _loadData,
                 child: SingleChildScrollView(
+=======
+        child: FadeTransition(
+          opacity: _fadeAnim,
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+>>>>>>> Stashed changes
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,8 +446,12 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                     ],
                   ),
                 ),
+<<<<<<< Updated upstream
               ),
             ),
+=======
+        ),
+>>>>>>> Stashed changes
       ),
     );
   }
@@ -862,6 +1038,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           ),
           const SizedBox(height: 16),
           if (!_showAchievements) ...[
+<<<<<<< Updated upstream
             if (_summary != null && _summary!.values.any((v) => v != null)) 
               ..._summary!.entries.where((e) => e.value != null).map((e) {
                 final val = e.value as Map<String, dynamic>;
@@ -897,6 +1074,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
               })
             else
               ..._assessments.map((a) => _assessmentTile(a)),
+=======
+            if (_realAssessments.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                    child: Text('No assessments completed yet',
+                        style: TextStyle(color: Colors.grey))),
+              )
+            else
+              ..._realAssessments.take(3).map((a) => _assessmentTile(a)),
+>>>>>>> Stashed changes
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
@@ -1144,7 +1332,7 @@ class _LineChartPainter extends CustomPainter {
       text: TextSpan(
           text: text,
           style: TextStyle(fontSize: size, color: color)),
-      textDirection: TextDirection.ltr,
+      textDirection: ui.TextDirection.ltr,
     )..layout();
     return tp;
   }

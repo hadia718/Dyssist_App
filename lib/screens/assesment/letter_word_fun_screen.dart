@@ -1256,6 +1256,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   int _totalScore = 0;
   List<QuizHistoryEntry> _history = [];
   bool _submitted = false;
+  DateTime? _sessionStartTime;
 
   // ── Font size ─────────────────────────────────────────────────────────────
   double _fontSize = 72;
@@ -1396,6 +1397,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
       _currentIdx = 0;
       _totalScore = 0;
       _history = [];
+      _sessionStartTime = DateTime.now();
       _screen = 1;
     });
     _loadQuestion();
@@ -1601,6 +1603,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
     final total = _questions.length;
     final pct = total > 0 ? (correct / total * 100).round() : 0;
 
+<<<<<<< Updated upstream
     await PhonicsStorageService.saveResult(
       childId:        _childId,
       mode:           _mode.name,
@@ -1619,6 +1622,47 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
     );
 
     if (mounted) setState(() { _saving = false; _saved = true; });
+=======
+      final correct = _history.where((h) => h.correct).length;
+      final total = _questions.length;
+      final pct = (correct / total * 100).round();
+      final endTime = DateTime.now();
+      final durationMs = _sessionStartTime != null 
+          ? endTime.difference(_sessionStartTime!).inMilliseconds 
+          : 0;
+
+
+
+      await supabase.from(_kResultsTable).insert({
+        'user_id': userId,
+        'mode': _mode.name,
+        'total_questions': total,
+        'correct_answers': correct,
+        'score': _totalScore,
+        'accuracy_percent': pct,
+        'session_duration_ms': durationMs,
+        'question_breakdown': _history
+            .map((h) => {
+                  'prompt': h.question.display,
+                  'answer': h.question.answer,
+                  'spoken': h.spoken,
+                  'correct': h.correct,
+                })
+            .toList(),
+        'created_at': _sessionStartTime?.toIso8601String() ?? endTime.toIso8601String(),
+        'completed_at': endTime.toIso8601String(),
+      });
+
+      if (mounted)
+        setState(() {
+          _saving = false;
+          _saved = true;
+        });
+    } catch (e) {
+      debugPrint('Supabase save error: $e');
+      if (mounted) setState(() => _saving = false);
+    }
+>>>>>>> Stashed changes
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
