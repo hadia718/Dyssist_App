@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 class RanApiService {
   static const String baseUrl = String.fromEnvironment(
     'RAN_API_URL',
-    defaultValue: 'http://192.168.1.11:8000',
+    defaultValue: 'http://192.168.1.14:8000',
   );
 
   static const Duration _timeout = Duration(seconds: 90);

@@ -10,6 +10,7 @@ import 'ran_results_widget.dart';
 import '../../services/ran_storage_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import '../../services/notification_service.dart';
 
 enum _Phase { categorySelect, ready, recording, analyzing, results, timedDone }
 
@@ -32,9 +33,15 @@ class QuickNamingScreen extends StatefulWidget {
 
 class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProviderStateMixin {
   static const _categories = [
-    _Category('colors', 'Colors', '🎨', ['red','blue','green','yellow'], aiPowered: true),
-    _Category('animals', 'Animals', '🦁', ['cat','dog','bird','fish','horse'], aiPowered: true),
-    _Category('shapes',  'Shapes',  '⭐', ['circle','square','triangle','star','diamond'], aiPowered: true),
+    _Category('colors', 'Colors', '🎨',
+        ['red','blue','green','yellow','orange','purple','pink','black','white','brown'],
+        aiPowered: true),
+    _Category('animals', 'Animals', '🦁',
+        ['cat','dog','bird','fish','horse','cow','pig','lion','tiger','bear'],
+        aiPowered: true),
+    _Category('shapes',  'Shapes',  '⭐',
+        ['circle','square','triangle','star','diamond','rectangle','oval','heart'],
+        aiPowered: true),
   ];
 
   _Category? _cat;
@@ -155,6 +162,15 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
         targetItems: _targetItems,
         studentAge: _studentAge,
       );
+
+      // Fire notification immediately (tied to API success, not DB save)
+      NotificationService.sendAssessmentNotification(
+        childId:        _childId,
+        assessmentType: 'Quick Naming',
+        score:          result.ranScore,
+        riskLevel:      result.riskLevel,
+      );
+
       // Save to Supabase (fire-and-forget — don't block the UI)
       if (_childId != null) {
         RanStorageService.saveResult(
@@ -391,6 +407,12 @@ class _RecordingView extends StatelessWidget {
     'blue':   Color(0xFF2980B9),
     'green':  Color(0xFF27AE60),
     'yellow': Color(0xFFF1C40F),
+    'orange': Color(0xFFE67E22),  // ← missing
+    'purple': Color(0xFF8E44AD),  // ← missing
+    'pink':   Color(0xFFE91E8C),  // ← missing
+    'black':  Color(0xFF2C2C2C),  // ← missing
+    'white':  Color(0xFFEEEEEE),  // ← missing (use light grey so it's visible)
+    'brown':  Color(0xFF795548),  // ← missing
   };
 
   const _RecordingView({super.key, required this.colors, required this.lightScale,
@@ -420,7 +442,9 @@ class _RecordingView extends StatelessWidget {
           alignment: WrapAlignment.center,
           children: colors.asMap().entries.map((e) {
             final bg = _colorHex[e.value] ?? const Color(0xFF777777);
-            final fg = e.value == 'yellow' ? Colors.black87 : Colors.white;
+            final fg = (e.value == 'yellow' || e.value == 'white')
+                ? Colors.black87
+                : Colors.white;
             return Container(
               width: 80, height: 80,
               decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14),

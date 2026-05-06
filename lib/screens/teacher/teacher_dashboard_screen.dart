@@ -8,13 +8,12 @@ import 'assignment_details_screen.dart';
 import '../../widgets/assignments_detail_view.dart';
 import 'student_history_screen.dart';
 import 'create_assignment_screen.dart';
-import '../../services/dashboard_data_service.dart';
-import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
 class _Student {
-  final String id;
+  final int id;
   final String name;
   final int age;
   final int grade;
@@ -135,53 +134,19 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   final Set<int> _badgeAssigned = {};
   bool _showLogoutConfirm = false;
   bool _showSidebar = false;
-  bool _isLoading = true;
-  List<Map<String, dynamic>> _realStudents = [];
 
-  List<_Student> _students = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTeacherData();
-  }
-
-  Future<void> _loadTeacherData() async {
-    setState(() => _isLoading = true);
-    try {
-      final realData = await dashboardDataService.getTeacherStudents();
-      setState(() {
-        _students = realData.map((s) {
-          return _Student(
-            id: s['id'],
-            name: s['name'] ?? 'Unknown',
-            age: (s['age'] as num? ?? 0).toInt(),
-            grade: int.tryParse(s['grade']?.toString() ?? '0') ?? 0,
-            progress: 0, // Need to calculate or fetch
-            status: 'active',
-            lastActive: 'Recently',
-            email: s['profiles']?['email'] ?? '',
-            avatar: _getAvatarEmoji(s['avatar']),
-            groupId: 1, // Default or fetch
-          );
-        }).toList();
-      });
-    } catch (e) {
-      debugPrint('Error loading teacher data: $e');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  String _getAvatarEmoji(String? avatarId) {
-    const emojis = {
-      'dino': '🦕',
-      'robot': '🤖',
-      'cat': '🐱',
-      'rocket': '🚀',
-    };
-    return emojis[avatarId] ?? '👦';
-  }
+  final List<_Student> _students = const [
+    _Student(id: 1, name: 'Alex Johnson', age: 8, grade: 3, progress: 78, status: 'active', lastActive: 'Today, 2:30 PM', email: 'alex.parent@email.com', avatar: '👦', groupId: 1),
+    _Student(id: 2, name: 'Sarah Williams', age: 10, grade: 5, progress: 85, status: 'excellent', lastActive: 'Today, 1:00 PM', email: 'sarah.parent@email.com', avatar: '👧', groupId: 2),
+    _Student(id: 3, name: 'Michael Brown', age: 9, grade: 4, progress: 55, status: 'needs attention', lastActive: '3 days ago', email: 'michael.parent@email.com', avatar: '👦', groupId: 3),
+    _Student(id: 4, name: 'Emma Davis', age: 7, grade: 2, progress: 90, status: 'excellent', lastActive: 'Today, 11:30 AM', email: 'emma.parent@email.com', avatar: '👧', groupId: 1),
+    _Student(id: 5, name: 'James Wilson', age: 8, grade: 3, progress: 72, status: 'active', lastActive: 'Yesterday, 4:00 PM', email: 'james.parent@email.com', avatar: '👦', groupId: 2),
+    _Student(id: 6, name: 'Olivia Martinez', age: 8, grade: 3, progress: 88, status: 'excellent', lastActive: 'Today, 10:15 AM', email: 'olivia.parent@email.com', avatar: '👧', groupId: 1),
+    _Student(id: 7, name: 'Noah Anderson', age: 8, grade: 3, progress: 45, status: 'needs attention', lastActive: '2 days ago', email: 'noah.parent@email.com', avatar: '👦', groupId: 1),
+    _Student(id: 8, name: 'Sophia Taylor', age: 8, grade: 3, progress: 92, status: 'excellent', lastActive: 'Today, 3:45 PM', email: 'sophia.parent@email.com', avatar: '👧', groupId: 1),
+    _Student(id: 9, name: 'Liam Garcia', age: 8, grade: 3, progress: 68, status: 'active', lastActive: 'Today, 12:00 PM', email: 'liam.parent@email.com', avatar: '👦', groupId: 1),
+    _Student(id: 10, name: 'Ava Rodriguez', age: 8, grade: 3, progress: 58, status: 'needs attention', lastActive: 'Yesterday, 2:00 PM', email: 'ava.parent@email.com', avatar: '👧', groupId: 1),
+  ];
 
   final List<_Group> _groups = const [
     _Group(id: 1, name: 'Grade 3 - Group A', studentCount: 12, avgProgress: 75, color: Color(0xFFA5B4FC), emoji: '📘'),
@@ -195,12 +160,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     _Assignment(id: 3, title: 'Spelling Challenge', group: 'Phonics Focus', dueDate: 'Feb 25, 2026', completed: 10, total: 10, status: 'completed', color: Color(0xFFFDE68A), iconType: 'zap'),
   ];
 
-  final List<_Notification> _notifications = const [
-    _Notification(id: 1, type: 'achievement', student: 'Alex Johnson', message: 'completed Phonics Training with 85% score', time: '2 hours ago', read: false),
-    _Notification(id: 2, type: 'alert', student: 'Michael Brown', message: 'has not logged in for 3 days', time: '5 hours ago', read: false),
-    _Notification(id: 3, type: 'message', student: 'Sarah Williams (Parent)', message: 'sent you a message about homework', time: '1 day ago', read: true),
-    _Notification(id: 4, type: 'achievement', student: 'Emma Davis', message: 'earned a new badge: Reading Master', time: '1 day ago', read: true),
-  ];
+  List<_Notification> _notifications = [];
+  bool _notifLoading = true;
 
   List<_Student> get _filteredStudents => _selectedClass == null
       ? _students
@@ -219,6 +180,40 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       }
       _activeView = view;
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final live = await NotificationService.fetchNotifications();
+      if (!mounted) return;
+      setState(() {
+        _notifications = live.asMap().entries.map((e) {
+          final n = e.value;
+          final childName = n.metadata['child_name'] as String? ?? 'A student';
+          final assessType = n.metadata['assessment_type'] as String? ?? 'an assessment';
+          final score = n.metadata['score'];
+          return _Notification(
+            id: e.key + 1,
+            type: n.type == 'assessment_complete' ? 'achievement' : n.type,
+            student: childName,
+            message: score != null
+                ? 'completed $assessType with $score% score'
+                : n.body,
+            time: n.relativeTime,
+            read: n.isRead,
+          );
+        }).toList();
+        _notifLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _notifLoading = false);
+    }
   }
 
   @override
@@ -249,10 +244,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F8),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              children: [
+      body: Stack(
+          children: [
       Column(
       children: [
       if (!isMessages) _buildHeader(),
@@ -1234,21 +1227,66 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('🔔 Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-        const Text('Stay updated on student activities', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFFEF3C7), width: 3),
-          ),
-          child: Column(
-            children: _notifications.map((n) => _buildFullNotificationItem(n)).toList(),
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('🔔 Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text('Stay updated on student activities', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+                ],
+              ),
+            ),
+            GestureDetector(
+              onTap: _loadNotifications,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(10)),
+                child: const Icon(Icons.refresh, color: Color(0xFF4338CA), size: 20),
+              ),
+            ),
+          ],
         ),
-        // Badge modal
+        const SizedBox(height: 16),
+        if (_notifLoading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+            ),
+          )
+        else if (_notifications.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(32),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFFEF3C7), width: 3),
+            ),
+            child: const Column(
+              children: [
+                Text('🔔', style: TextStyle(fontSize: 40)),
+                SizedBox(height: 12),
+                Text('No notifications yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                SizedBox(height: 4),
+                Text('Assessment completions will appear here.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+              ],
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFFEF3C7), width: 3),
+            ),
+            child: Column(
+              children: _notifications.map((n) => _buildFullNotificationItem(n)).toList(),
+            ),
+          ),
         if (_showBadgeModal != null) _buildBadgeModal(),
       ],
     );
@@ -1709,7 +1747,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               context,
               MaterialPageRoute(
                 builder: (_) => StudentHistoryScreen(
-                  studentId: s.id,
+                  studentId: s.id.toString(),
                   studentName: s.name,
                   studentAvatar: s.avatar,
                   studentAge: s.age,

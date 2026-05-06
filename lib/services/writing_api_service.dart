@@ -14,7 +14,7 @@ class WritingApiService {
   /// PRODUCTION : your Render URL, e.g. 'https://dyssist-ran-api.onrender.com'
   static const String baseUrl = String.fromEnvironment(
     'RAN_API_URL',
-    defaultValue: 'http://192.168.0.104:8000',
+    defaultValue: 'http://192.168.1.14:8000',
   );
 
   static const Duration _timeout = Duration(seconds: 120);

@@ -55,8 +55,8 @@ class RanStorageService {
       // Full payload — preserves item_results, error_types, spoken_colors, etc.
       'raw_result': {
         'raw_transcription': result.rawTranscription,
-        'spoken_items': result.spokenItems,
-        'target_items': result.targetItems,
+        'spoken_items':      result.spokenItems,
+        'target_items':      result.targetItems,
         'error_types':       result.errorTypes,
         'item_results': result.itemResults.map((item) => {
           'position':        item.position,

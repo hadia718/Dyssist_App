@@ -1,6 +1,7 @@
 // lib/screens/assessment/assessment_module_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../services/notification_service.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -110,6 +111,10 @@ class _AssessmentModuleScreenState extends State<AssessmentModuleScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
+              NotificationService.sendAssessmentNotification(
+                assessmentType: 'Dyslexia Screening',
+                score: 0,
+              );
               widget.onBack();
             },
             child: const Text('OK'),

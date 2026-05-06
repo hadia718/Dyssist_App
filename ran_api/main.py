@@ -14,23 +14,28 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+from dotenv import load_dotenv
+import shutil
+
+# Load environment variables from .env
+load_dotenv()
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
 app = FastAPI(
     title="Dyssist RAN API",
     description="RAN assessment backend using Groq Whisper large-v3",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],   # tighten in production if needed
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# ─── Groq client (loaded once at startup) ─────────────────────────────────────
+# ─── Groq client ──────────────────────────────────────────────────────────────
 
 _groq_client: Groq | None = None
 
@@ -46,39 +51,117 @@ def get_groq() -> Groq:
 
 # ─── RAN Configuration ────────────────────────────────────────────────────────
 
-COLOR_POOL = ["red", "blue", "green", "yellow"]
-
-COLOR_HEX = {
-    "red":    "#e74c3c",
-    "blue":   "#2980b9",
-    "green":  "#27ae60",
-    "yellow": "#f1c40f",
-    "nothing":"#555555",
+CATEGORY_POOLS: dict[str, list[str]] = {
+    "colors":  ["red", "blue", "green", "yellow", "orange", "purple", "pink", "black", "white", "brown"],
+    "animals": ["cat", "dog", "bird", "fish", "horse", "cow", "pig", "lion", "tiger", "bear"],
+    "shapes":  ["circle", "square", "triangle", "star", "diamond", "rectangle", "oval", "heart"],
 }
 
-# Phonetic aliases — maps mishearing / mispronunciation → canonical color
-COLOR_ALIASES: dict[str, str | None] = {
-    # BLUE
-    "blue":"blue","blew":"blue","bloo":"blue","bluu":"blue","blu":"blue",
-    "blou":"blue","blo":"blue","lu":"blue","loo":"blue","lue":"blue",
-    "blooey":"blue","blye":"blue",
-    # RED
-    "red":"red","reed":"red","read":"red","rad":"red","rid":"red",
-    "redd":"red","ret":"red","rred":"red",
-    # GREEN
-    "green":"green","gren":"green","gween":"green","grean":"green",
-    "greeen":"green","grene":"green","grin":"green","geen":"green",
-    "reen":"green","greet":"green","grain":"green","grn":"green",
-    "greene":"green","gree":"green",
-    # YELLOW
-    "yellow":"yellow","yelo":"yellow","yedow":"yellow","yello":"yellow",
-    "yelow":"yellow","yelloo":"yellow","yeloo":"yellow","yeloe":"yellow",
-    "yell":"yellow","yallow":"yellow","jello":"yellow","yew":"yellow",
-    # FILLER / DISFLUENCY — flag as intrusion
-    "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
+# Whisper prompt hints per category
+CATEGORY_PROMPTS: dict[str, str] = {
+    "colors":  "The speaker says color names one by one: red, blue, green, yellow, orange, purple, pink, black, white, brown.",
+    "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse, cow, pig, lion, tiger, bear.",
+    "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond, rectangle, oval, heart.",
 }
 
-VALID_COLORS = set(COLOR_POOL)
+# Sentinel returned by map_item when a word is not a filler but also not recognized.
+# Using a sentinel (instead of None) keeps position alignment intact.
+_UNKNOWN = "__unknown__"
+
+# Phonetic aliases per category → canonical item
+# None = pure filler/disfluency (skip entirely — does NOT consume a position)
+# Absent key → treated as _UNKNOWN (word is "heard" but unrecognized; DOES consume a position)
+ITEM_ALIASES: dict[str, dict[str, str | None]] = {
+    "colors": {
+        # BLUE
+        "blue":"blue","blew":"blue","bloo":"blue","bluu":"blue","blu":"blue",
+        "blou":"blue","blo":"blue","lu":"blue","loo":"blue","lue":"blue",
+        "blooey":"blue","blye":"blue",
+        # RED
+        "red":"red","reed":"red","read":"red","rad":"red","rid":"red",
+        "redd":"red","ret":"red","rred":"red",
+        # GREEN
+        "green":"green","gren":"green","gween":"green","grean":"green",
+        "greeen":"green","grene":"green","grin":"green","geen":"green",
+        "reen":"green","greet":"green","grain":"green","grn":"green",
+        "greene":"green","gree":"green","leen":"green",
+        # YELLOW
+        "yellow":"yellow","yelo":"yellow","yedow":"yellow","yello":"yellow",
+        "yelow":"yellow","yelloo":"yellow","yeloo":"yellow","yeloe":"yellow",
+        "yell":"yellow","yallow":"yellow","jello":"yellow","yew":"yellow",
+        # ORANGE
+        "orange":"orange","ornge":"orange","orenge":"orange","ornge":"orange",
+        "orang":"orange","oranje":"orange","arange":"orange",
+        # PURPLE
+        "purple":"purple","purpl":"purple","perpul":"purple","purpel":"purple",
+        "perple":"purple","purp":"purple","puple":"purple","purpule":"purple",
+        # PINK
+        "pink":"pink","pnk":"pink","piink":"pink","pinkk":"pink",
+        # BLACK
+        "black":"black","blak":"black","blaack":"black","blac":"black",
+        # WHITE
+        "white":"white","wite":"white","whit":"white","wight":"white",
+        "withe":"white",
+        # BROWN
+        "brown":"brown","brwn":"brown","braun":"brown","bron":"brown",
+        "broun":"brown",
+        # FILLERS — skip entirely (None)
+        "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
+    },
+    "animals": {
+        # CAT
+        "cat":"cat","kat":"cat","catt":"cat","katt":"cat","caat":"cat",
+        # DOG
+        "dog":"dog","dawg":"dog","dogg":"dog","ddog":"dog","dag":"dog",
+        # BIRD
+        "bird":"bird","burd":"bird","byrd":"bird","birdd":"bird","berd":"bird",
+        "brid":"bird",
+        # FISH
+        "fish":"fish","fisch":"fish","fiss":"fish","fishy":"fish","phish":"fish",
+        # HORSE
+        "horse":"horse","hourse":"horse","horss":"horse","hors":"horse",
+        "hoarse":"horse","hose":"horse",
+        # COW
+        "cow":"cow","kow":"cow","couw":"cow","caw":"cow",
+        # PIG
+        "pig":"pig","pigg":"pig","piig":"pig",
+        # LION
+        "lion":"lion","loin":"lion","liyon":"lion","lyun":"lion","lian":"lion",
+        # TIGER
+        "tiger":"tiger","tigger":"tiger","tiegr":"tiger","tigr":"tiger",
+        "tyger":"tiger",
+        # BEAR
+        "bear":"bear","bare":"bear","baer":"bear","beare":"bear",
+        # FILLERS
+        "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
+    },
+    "shapes": {
+        # CIRCLE
+        "circle":"circle","circl":"circle","sircle":"circle","cercle":"circle",
+        "circul":"circle","cirkle":"circle",
+        # SQUARE
+        "square":"square","sqare":"square","squere":"square","squair":"square",
+        "squar":"square","squaer":"square",
+        # TRIANGLE
+        "triangle":"triangle","triangl":"triangle","trangle":"triangle",
+        "triange":"triangle","triangel":"triangle","triangule":"triangle",
+        "trinagle":"triangle",
+        # STAR
+        "star":"star","starr":"star","ster":"star","staar":"star",
+        # DIAMOND
+        "diamond":"diamond","dimond":"diamond","diamend":"diamond",
+        "dymond":"diamond","diamand":"diamond","dimand":"diamond",
+        # RECTANGLE
+        "rectangle":"rectangle","rectangl":"rectangle","recangle":"rectangle",
+        "rectange":"rectangle","rectanguler":"rectangle","rektangle":"rectangle",
+        # OVAL
+        "oval":"oval","ovul":"oval","ovall":"oval","ovle":"oval",
+        # HEART
+        "heart":"heart","hert":"heart","haert":"heart","heartt":"heart",
+        # FILLERS
+        "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
+    },
+}
 
 # Age norms: age → (mean_seconds, std_dev) for 5-item sequence
 # Derived from Denckla & Rudel (1976) + Wolf (1986)
@@ -94,61 +177,84 @@ AGE_NORMS: dict[int, tuple[float, float]] = {
     14: ( 5.8, 1.2),
 }
 
-HESITATION_MULTIPLIER = 2.0   # pause > 2× student's own mean → hesitation
-ABSOLUTE_HESITATION_S = 1.5   # also flag if pause > 1.5 s regardless
+HESITATION_MULTIPLIER  = 2.0   # pause > 2× student's own mean → hesitation
+ABSOLUTE_HESITATION_S  = 1.5   # also flag if pause > 1.5 s regardless
 
 
 # ─── Helper functions ─────────────────────────────────────────────────────────
 
-def map_color(word: str) -> str | None:
-    """Return canonical color string or None. None = filler/disfluency."""
+def map_item(word: str, category: str) -> str | None:
+    """
+    Map a spoken word to its canonical item name for the given category.
+
+    Returns:
+        - The canonical item string (e.g. "red", "purple") if recognized.
+        - None  if the word is a pure filler ("uh", "um" …) — these are
+          skipped entirely and do NOT consume a position slot.
+        - _UNKNOWN sentinel string if the word is audible but unrecognized.
+          This DOES consume a position slot so subsequent alignments stay
+          correct (fixes the "purple skips and shifts every other item" bug).
+    """
+    aliases = ITEM_ALIASES.get(category, {})
+    valid   = set(CATEGORY_POOLS.get(category, []))
+
     w = word.lower().strip().strip(".,!?-'\"")
-    if w in COLOR_ALIASES:
-        return COLOR_ALIASES[w]
-    for color in VALID_COLORS:
-        if color in w or w in color:
-            return color
-    return None
+
+    # 1. Exact alias or filler lookup
+    if w in aliases:
+        return aliases[w]  # None for fillers, canonical string otherwise
+
+    # 2. Substring / partial match against known valid items
+    for item in valid:
+        if item in w or w in item:
+            return item
+
+    # 3. Word is audible but not in our vocabulary → occupy the slot as unknown
+    #    (returning None here was the original bug — it dropped the word and
+    #    shifted all subsequent comparisons by one position)
+    return _UNKNOWN
 
 
 def get_age_norm(age: int) -> tuple[float, float]:
-    keys = sorted(AGE_NORMS.keys())
+    keys    = sorted(AGE_NORMS.keys())
     closest = min(keys, key=lambda k: abs(k - age))
     return AGE_NORMS[closest]
 
 
-def convert_to_wav(input_path: str, output_path: str) -> None:
-    """Convert any audio format to 16 kHz mono WAV using ffmpeg."""
-    result = subprocess.run(
-        ["ffmpeg", "-y", "-i", input_path,
-         "-ar", "16000", "-ac", "1", output_path],
-        capture_output=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg conversion failed: {result.stderr.decode()}")
+def convert_to_wav(input_path: str, output_path: str) -> str:
+    if not shutil.which("ffmpeg"):
+        print("WARNING: ffmpeg not found. Using original file.")
+        return input_path
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", input_path,
+             "-ar", "16000", "-ac", "1", output_path],
+            capture_output=True,
+            check=True,
+        )
+        return output_path
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print(f"WARNING: ffmpeg conversion failed ({e}). Using original file.")
+        return input_path
 
 
 # ─── Core analysis logic ──────────────────────────────────────────────────────
 
 def analyse_ran(
-    audio_path: str,
-    target_colors: list[str],
-    student_age: int,
+    audio_path:   str,
+    category:     str,
+    target_items: list[str],
+    student_age:  int,
 ) -> dict:
     """
-    Full RAN pipeline:
-      1. Transcribe with Groq Whisper large-v3 (word timestamps)
-      2. Extract spoken color sequence
-      3. Per-item accuracy + timing
-      4. Hesitation detection
-      5. Age-norm comparison
-      6. Composite RAN Risk Score (0–100)
-    Returns a structured dict ready to JSON-serialize back to Flutter.
+    Full RAN pipeline for any supported category (colors / animals / shapes).
     """
 
-    groq = get_groq()
+    valid_items = set(CATEGORY_POOLS.get(category, []))
+    groq        = get_groq()
 
     # ── 1. Transcribe ──────────────────────────────────────────────────────────
+    prompt = CATEGORY_PROMPTS.get(category, "The speaker names items one by one.")
     with open(audio_path, "rb") as f:
         transcription = groq.audio.transcriptions.create(
             model="whisper-large-v3",
@@ -156,48 +262,52 @@ def analyse_ran(
             response_format="verbose_json",
             timestamp_granularities=["word"],
             language="en",
-            prompt="The speaker says color names one by one: red, blue, green, yellow.",
+            prompt=prompt,
         )
 
-    raw_text = transcription.text.strip().lower()
-    all_words: list[dict] = []
-    for w in transcription.words:
-                all_words.append({
-                    'word':  w['word'].strip(),
-                    'start': float(w['start']),
-                    'end':   float(w['end']),
-                })
+    raw_text  = transcription.text.strip().lower()
+    all_words = [
+        {
+            "word":  w["word"].strip(),
+            "start": float(w["start"]),
+            "end":   float(w["end"]),
+        }
+        for w in transcription.words
+    ]
 
-    # ── 2. Extract color sequence with timing ──────────────────────────────────
+    # ── 2. Extract item sequence with timing ───────────────────────────────────
+    # IMPORTANT: map_item now returns _UNKNOWN (not None) for audible-but-unrecognized
+    # words, so we only skip pure fillers (None).  This preserves position alignment.
     spoken_items: list[dict] = []
-    last_color = None
     for w in all_words:
-        c = map_color(w["word"])
-        if c:
-            spoken_items.append({
-                "color":    c,
-                "start":    w["start"],
-                "end":      w["end"],
-                "raw_word": w["word"],
-            })
+        c = map_item(w["word"], category)
+        if c is None:
+            continue                              # pure filler — skip, no slot
+        spoken_items.append({
+            "item":     c,                       # may be _UNKNOWN
+            "start":    w["start"],
+            "end":      w["end"],
+            "raw_word": w["word"],
+        })
         if len(spoken_items) == 5:
             break
 
-    # Fallback — if no word timestamps came back, parse raw text
+    # Fallback — no word timestamps
     if not spoken_items:
         for word in raw_text.split():
-            c = map_color(word)
-            if c:
-                spoken_items.append({
-                    "color":    c,
-                    "start":    None,
-                    "end":      None,
-                    "raw_word": word,
-                })
+            c = map_item(word, category)
+            if c is None:
+                continue                          # filler — skip
+            spoken_items.append({
+                "item":     c,
+                "start":    None,
+                "end":      None,
+                "raw_word": word,
+            })
             if len(spoken_items) == 5:
                 break
 
-    spoken_colors = [item["color"] for item in spoken_items]
+    spoken_colors = [it["item"] for it in spoken_items]   # kept for compat
 
     # ── 3. Per-item timing ────────────────────────────────────────────────────
     audio_start = (
@@ -209,19 +319,20 @@ def analyse_ran(
     for i, item in enumerate(spoken_items):
         if item["start"] is not None:
             item["articulation_time"] = round(item["end"] - item["start"], 3)
-            if i == 0:
-                item["pause_before"] = round(item["start"] - audio_start, 3)
-            else:
-                prev_end = spoken_items[i - 1]["end"] or 0.0
-                item["pause_before"] = round(item["start"] - prev_end, 3)
+            item["pause_before"] = round(
+                item["start"] - audio_start if i == 0
+                else item["start"] - (spoken_items[i - 1]["end"] or 0.0),
+                3,
+            )
         else:
             item["articulation_time"] = None
             item["pause_before"]      = None
 
     naming_time = (
         round(spoken_items[-1]["end"] - spoken_items[0]["start"], 2)
-        if spoken_items and spoken_items[0]["start"] is not None
-           and spoken_items[-1]["end"] is not None
+        if spoken_items
+           and spoken_items[0]["start"] is not None
+           and spoken_items[-1]["end"]  is not None
         else None
     )
 
@@ -230,28 +341,40 @@ def analyse_ran(
     accuracy_count = 0
 
     for i in range(5):
-        expected = target_colors[i]
-        spoken   = spoken_colors[i] if i < len(spoken_colors) else "nothing"
-        timing   = spoken_items[i]  if i < len(spoken_items)  else {}
-        correct  = expected == spoken
+        expected    = target_items[i]
+        canonical   = spoken_colors[i] if i < len(spoken_colors) else "nothing"
+        timing      = spoken_items[i]  if i < len(spoken_items)  else {}
+        raw_word_i  = timing.get("raw_word", "")
+
+        # For display: if we couldn't map the word, show WHAT was actually said
+        # (e.g. "magenta") instead of the internal sentinel.
+        spoken_display_i = (
+            raw_word_i if canonical == _UNKNOWN and raw_word_i
+            else canonical
+        )
+
+        # _UNKNOWN means something was said but we couldn't map it
+        correct = canonical not in ("nothing", _UNKNOWN) and canonical == expected
         if correct:
             accuracy_count += 1
 
         if correct:
             error_type = "correct"
-        elif spoken == "nothing":
+        elif canonical == "nothing":
             error_type = "omission"
-        elif spoken in VALID_COLORS:
-            prev_spoken = spoken_colors[i - 1] if i > 0 else None
-            error_type  = "perseveration" if spoken == prev_spoken else "substitution"
+        elif canonical == _UNKNOWN:
+            error_type = "intrusion"   # audible but completely unrecognized
+        elif canonical in valid_items:
+            prev = spoken_colors[i - 1] if i > 0 else None
+            error_type = "perseveration" if canonical == prev else "substitution"
         else:
             error_type = "intrusion"
 
         item_results.append({
             "position":        i + 1,
             "expected":        expected,
-            "spoken":          spoken,
-            "raw_word":        timing.get("raw_word", ""),
+            "spoken":          spoken_display_i,   # actual word said, never _UNKNOWN
+            "raw_word":        raw_word_i,
             "correct":         correct,
             "error_type":      error_type,
             "articulation_ms": (
@@ -318,10 +441,6 @@ def analyse_ran(
         norm_color  = "#888888"
 
     # ── 8. Composite RAN Risk Score (0–100) ───────────────────────────────────
-    # Accuracy   0–40 pts  (8 per correct item)
-    # Speed      0–30 pts  (30 within norm / 15 borderline / 0 below)
-    # Hesitations 0–15 pts (15 - 5 × hesitations, min 0)
-    # Error pattern 0–15 pts (perseveration + omission weighted highest)
     accuracy_pts = accuracy_count * 8
     speed_pts = (
         30 if z_score is not None and z_score <= 1.0
@@ -344,43 +463,59 @@ def analyse_ran(
         risk_color = "#e74c3c"
 
     # ── 9. Timing summary ─────────────────────────────────────────────────────
-    artic_times = [r["articulation_ms"] for r in item_results
-                   if r["articulation_ms"] is not None]
+    artic_times   = [r["articulation_ms"] for r in item_results
+                     if r["articulation_ms"] is not None]
     mean_artic_ms = round(statistics.mean(artic_times)) if artic_times else None
+
+    # Build the display list: for unrecognized words, use the actual raw_word
+    # (e.g. "magenta") so the UI shows exactly what the child said.
+    spoken_display = [
+        (si["raw_word"] if si["raw_word"] else "(unrecognized)")
+        if spoken_colors[idx] == _UNKNOWN
+        else spoken_colors[idx]
+        for idx, si in enumerate(spoken_items)
+    ]
+    # Pad to 5 with "nothing" if fewer than 5 items were spoken
+    while len(spoken_display) < 5:
+        spoken_display.append("nothing")
 
     return {
         # Raw transcript
         "raw_transcription": raw_text,
-        # Spoken sequence
-        "spoken_colors":    spoken_colors,
-        "target_colors":    target_colors,
+        # Category (new)
+        "category":          category,
+        # Spoken sequence — new keys + legacy keys for old clients
+        "spoken_items":      spoken_display,   # new
+        "spoken_colors":     spoken_display,   # legacy fallback
+        "target_items":      target_items,     # new
+        "target_colors":     target_items,     # legacy fallback
         # Timing
-        "naming_time_s":    naming_time,
-        "mean_pause_ms":    round(mean_pause_ms) if mean_pause_ms else None,
-        "mean_artic_ms":    mean_artic_ms,
+        "naming_time_s":     naming_time,
+        "mean_pause_ms":     round(mean_pause_ms) if mean_pause_ms else None,
+        "mean_artic_ms":     mean_artic_ms,
         "hesitation_threshold_ms": round(hesitation_threshold),
         # Per-item
-        "item_results":     item_results,
+        "item_results":      item_results,
         # Summary
-        "accuracy_count":   accuracy_count,
-        "hesitation_count": hesitation_count,
-        "error_types":      error_types,
+        "accuracy_count":    accuracy_count,
+        "hesitation_count":  hesitation_count,
+        "error_types":       error_types,
         # Age norms
-        "student_age":      student_age,
-        "norm_mean_s":      norm_mean,
-        "norm_lower_s":     norm_lower,
-        "norm_upper_s":     norm_upper,
-        "z_score":          z_score,
-        "norm_status":      norm_status,
-        "norm_color":       norm_color,
+        "student_age":       student_age,
+        "norm_mean_s":       norm_mean,
+        "norm_lower_s":      norm_lower,
+        "norm_upper_s":      norm_upper,
+        "z_score":           z_score,
+        "norm_status":       norm_status,
+        "norm_color":        norm_color,
         # Score
-        "accuracy_pts":     accuracy_pts,
-        "speed_pts":        speed_pts,
-        "hesit_pts":        hesit_pts,
-        "error_pts":        error_pts,
-        "ran_score":        ran_score,
-        "risk_level":       risk_level,
-        "risk_color":       risk_color,
+        "accuracy_pts":      accuracy_pts,
+        "speed_pts":         speed_pts,
+        "hesit_pts":         hesit_pts,
+        "error_pts":         error_pts,
+        "ran_score":         ran_score,
+        "risk_level":        risk_level,
+        "risk_color":        risk_color,
     }
 
 
@@ -388,59 +523,125 @@ def analyse_ran(
 
 @app.get("/health")
 def health():
-    """Keep-alive ping endpoint (used by cron-job.org to prevent Render sleep)."""
     return {"status": "ok", "service": "dyssist-ran-api"}
 
 
 @app.post("/analyze-ran")
 async def analyze_ran_endpoint(
-    audio:         UploadFile = File(...),
-    target_colors: str        = Form(...),   # JSON array e.g. '["blue","red","green","yellow","red"]'
-    student_age:   int        = Form(9),
+    audio:        UploadFile = File(...),
+    category:     str        = Form("colors"),   # ← NEW (default keeps old clients working)
+    target_items: str        = Form(None),        # ← NEW key
+    target_colors: str       = Form(None),        # ← legacy key still accepted
+    student_age:  int        = Form(9),
 ):
     """
     Analyze a RAN audio recording.
 
-    - **audio**: audio file (wav, m4a, mp3, ogg, webm — any format ffmpeg understands)
-    - **target_colors**: JSON array of 5 color strings shown to the student
-    - **student_age**: student's age in years (for age-norm comparison)
+    - **audio**: audio file (wav, m4a, mp3, ogg, webm)
+    - **category**: 'colors' | 'animals' | 'shapes'
+    - **target_items**: JSON array of 5 item strings shown to the student
+    - **target_colors**: legacy alias for target_items (still accepted)
+    - **student_age**: student's age in years
     """
-    # Parse target_colors
-    try:
-        colors: list[str] = json.loads(target_colors)
-        if len(colors) != 5 or not all(c in VALID_COLORS for c in colors):
-            raise ValueError()
-    except Exception:
+
+    # Accept either target_items (new) or target_colors (legacy)
+    raw_items = target_items or target_colors
+    if not raw_items:
         raise HTTPException(
             status_code=422,
-            detail="target_colors must be a JSON array of 5 valid colors "
-                   "(red, blue, green, yellow)",
+            detail="Provide target_items (or legacy target_colors) as a JSON array of 5 strings.",
         )
+
+    # Validate category
+    if category not in CATEGORY_POOLS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"category must be one of: {list(CATEGORY_POOLS.keys())}",
+        )
+
+    valid_pool = set(CATEGORY_POOLS[category])
+
+    # Parse and validate items
+    try:
+        items: list[str] = json.loads(raw_items)
+        if len(items) < 1 or len(items) > 5:
+            raise ValueError("wrong length")
+        invalid = [it for it in items if it not in valid_pool]
+        if invalid:
+            raise ValueError(f"invalid items: {invalid}")
+    except (json.JSONDecodeError, TypeError):
+        raise HTTPException(
+            status_code=422,
+            detail="target_items must be a JSON array of item strings.",
+        )
+    except ValueError as ve:
+        raise HTTPException(
+            status_code=422,
+            detail=f"target_items validation failed ({ve}). "
+                   f"Valid items for '{category}': {sorted(valid_pool)}.",
+        )
+
+    # Pad to exactly 5 if fewer items were sent (shouldn't happen normally)
+    while len(items) < 5:
+        import random
+        items.append(random.choice(list(valid_pool)))
 
     if student_age < 5 or student_age > 18:
         raise HTTPException(status_code=422,
                             detail="student_age must be between 5 and 18")
 
-    # Save uploaded audio to a temp file
+    # Save uploaded audio
     suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
         tmp_in.write(await audio.read())
         tmp_in_path = tmp_in.name
-    print(f"--> Received audio file size: {os.path.getsize(tmp_in_path)} bytes")
+
+    print(f"--> Received audio ({category}): {os.path.getsize(tmp_in_path)} bytes")
     wav_path = tmp_in_path.replace(suffix, ".wav")
 
     try:
-        # Convert to 16 kHz mono WAV (Whisper requirement)
-        convert_to_wav(tmp_in_path, wav_path)
-
-        # Run analysis
-        result = analyse_ran(wav_path, colors, student_age)
+        final_audio_path = convert_to_wav(tmp_in_path, wav_path)
+        result = analyse_ran(final_audio_path, category, items, student_age)
         return result
-
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        # Clean up temp files
+        for p in [tmp_in_path, wav_path]:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+
+
+@app.post("/transcribe")
+async def transcribe_endpoint(
+    audio: UploadFile = File(...),
+):
+    """
+    Simple transcription endpoint for Phonics / Letter Word Fun modules.
+    Returns: {"text": "transcription"}
+    """
+    suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
+        tmp_in.write(await audio.read())
+        tmp_in_path = tmp_in.name
+
+    wav_path = tmp_in_path.replace(suffix, ".wav")
+
+    try:
+        final_audio_path = convert_to_wav(tmp_in_path, wav_path)
+        groq = get_groq()
+        with open(final_audio_path, "rb") as f:
+            transcription = groq.audio.transcriptions.create(
+                model="whisper-large-v3",
+                file=f,
+                response_format="json",
+                language="en",
+            )
+        return {"text": transcription.text.strip()}
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
         for p in [tmp_in_path, wav_path]:
             try:
                 os.unlink(p)
