@@ -37,8 +37,6 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
   int _currentIndex = 0;
   int? _selectedAnswer;   // index into options list
   DateTime? _questionStartTime;
-  DateTime? _sessionStartTime;
-
 
   // ── Audio ──────────────────────────────────────────────────
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -128,9 +126,7 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
         });
         _updateProgress();
         _questionStartTime = DateTime.now();
-        _sessionStartTime = DateTime.now();
         _cardCtrl.forward(from: 0);
-
       }
     } catch (e) {
       if (mounted) {
@@ -216,18 +212,10 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
   // In sound_games_screen.dart, update _finishSession:
   Future<void> _finishSession() async {
     if (_sessionId == null) return;
-    
-    final endTime = DateTime.now();
-    final durationMs = _sessionStartTime != null 
-        ? endTime.difference(_sessionStartTime!).inMilliseconds 
-        : 0;
-
     final score = await phonologicalAssessmentService.completeSession(
       sessionId: _sessionId!,
       results: _results,
-      sessionDurationMs: durationMs,
     );
-
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(
         context,

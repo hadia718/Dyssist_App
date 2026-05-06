@@ -90,7 +90,6 @@ class PhonologicalAssessmentService {
   Future<ScoreResult> completeSession({
     required String sessionId,
     required List<AssessmentResult> results,
-    int? sessionDurationMs,
   }) async {
     final score = _scoreSession(results);
 
@@ -99,8 +98,6 @@ class PhonologicalAssessmentService {
       'total_score': score.totalScore,
       'risk_level': score.riskLevel,
       'score_breakdown': score.scoreBreakdown,
-      'session_duration_ms': sessionDurationMs ?? 0,
-
     }).eq('id', sessionId);
 
     return score;

@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
-import 'package:intl/intl.dart';
-import '../../services/dashboard_data_service.dart';
-import '../../services/auth_service.dart';
-import '../../services/supabase_client.dart';
 import '../../theme/app_theme.dart';
 import '../../services/child_service.dart';
 import '../../services/dashboard_data_service.dart';
@@ -61,25 +57,22 @@ class _ActivityItem {
 // Concentric rings painter
 // ─────────────────────────────────────────
 class _ConcentricRingsPainter extends CustomPainter {
-  final List<_AssessmentItem> assessments;
-
-  _ConcentricRingsPainter(this.assessments);
+  // scores and colors from outer → inner
+  static const _rings = [
+    (score: 0.85, color: Color(0xFF9B7BB3), radius: 90.0),
+    (score: 0.78, color: Color(0xFFF97316), radius: 70.0),
+    (score: 0.72, color: Color(0xFF5B9BD5), radius: 50.0),
+    (score: 0.68, color: Color(0xFF10B981), radius: 30.0),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
 
-    // Radius values for the 4 rings
-    final radii = [90.0, 70.0, 50.0, 30.0];
-
-    for (int i = 0; i < assessments.length && i < radii.length; i++) {
-      final a = assessments[i];
-      final radius = radii[i];
-      final scorePct = a.score / 100;
-      final color = Color(int.parse(a.color.replaceFirst('#', 'FF'), radix: 16));
-
-      final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
+    for (final ring in _rings) {
+      final rect =
+      Rect.fromCircle(center: Offset(cx, cy), radius: ring.radius);
 
       // Track
       canvas.drawArc(
@@ -97,10 +90,10 @@ class _ConcentricRingsPainter extends CustomPainter {
       canvas.drawArc(
         rect,
         -math.pi / 2,
-        2 * math.pi * scorePct,
+        2 * math.pi * ring.score,
         false,
         Paint()
-          ..color = color
+          ..color = ring.color
           ..strokeWidth = 12
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round,
@@ -109,7 +102,7 @@ class _ConcentricRingsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ConcentricRingsPainter old) => true;
+  bool shouldRepaint(_ConcentricRingsPainter old) => false;
 }
 
 // ─────────────────────────────────────────
@@ -126,158 +119,8 @@ class ParentDashboardDetailed extends StatefulWidget {
 class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   int _tabIndex = 0; // 0=overview 1=assessments 2=activities 3=ai 4=recs
   bool _isLoading = true;
-<<<<<<< Updated upstream
   Map<String, dynamic>? _summary;
   Map<String, dynamic>? _child;
-=======
-  List<_AssessmentItem> _realAssessments = [];
-  List<_Session> _realSessions = [];
-  Map<String, dynamic>? _child;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchData();
-  }
-
-  Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
-    try {
-      final user = authService.currentUser;
-      if (user == null) return;
-
-      final childData = await supabase
-          .from('children')
-          .select()
-          .eq('parent_id', user.id)
-          .limit(1)
-          .maybeSingle();
-
-      if (childData == null) {
-        setState(() => _isLoading = false);
-        return;
-      }
-      _child = childData;
-
-      final summary = await dashboardDataService.getChildAssessmentSummary(childData['id']);
-      final assignments = await dashboardDataService.getChildAssignments(childData['id']);
-
-      // Map assessments
-      final List<_AssessmentItem> assessmentItems = [];
-      
-      if (summary['phonics'] != null) {
-        final p = summary['phonics'];
-        double durationS = (p['session_duration_ms'] ?? 0) / 1000;
-        if (durationS == 0 && p['created_at'] != null && p['completed_at'] != null) {
-          final start = DateTime.tryParse(p['created_at']);
-          final end = DateTime.tryParse(p['completed_at']);
-          if (start != null && end != null) {
-            durationS = end.difference(start).inSeconds.toDouble();
-          }
-        }
-        assessmentItems.add(_AssessmentItem(
-          name: 'Reading Fun',
-          icon: '📖',
-          date: DateFormat('MMM d').format(DateTime.parse(p['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: '${(durationS / 60).toStringAsFixed(1)} min',
-          score: (p['accuracy_percent'] as num?)?.toInt() ?? 0,
-          color: '#10B981',
-          strengths: ['Word recognition', 'Fluency'],
-          improvements: ['Comprehension accuracy'],
-        ));
-      }
-
-      if (summary['ran'] != null) {
-        final r = summary['ran'];
-        assessmentItems.add(_AssessmentItem(
-          name: 'Quick Naming',
-          icon: '⚡',
-          date: DateFormat('MMM d').format(DateTime.parse(r['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: '${((r['naming_time_s'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}s',
-          score: (r['ran_score'] as num?)?.toInt() ?? 0,
-          color: '#F97316',
-          strengths: ['Color naming', 'Object recognition'],
-          improvements: ['Speed improvement'],
-        ));
-      }
-
-      if (summary['writing'] != null) {
-        final w = summary['writing'];
-        final durationMin = ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0.0) / 60;
-        assessmentItems.add(_AssessmentItem(
-          name: 'Writing Quest',
-          icon: '📝',
-          date: DateFormat('MMM d').format(DateTime.parse(w['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: '${durationMin.toStringAsFixed(1)} min',
-          score: w['risk_level'] == 'Low Risk' ? 90 : 50,
-          color: '#5B9BD5',
-          strengths: ['Letter formation', 'Grip control'],
-          improvements: ['Letter reversals'],
-        ));
-      }
-
-      if (summary['sound_game'] != null) {
-        final s = summary['sound_game'];
-        double durationS = (s['session_duration_ms'] ?? 0) / 1000;
-        if (durationS == 0 && s['created_at'] != null && s['completed_at'] != null) {
-          final start = DateTime.tryParse(s['created_at']);
-          final end = DateTime.tryParse(s['completed_at']);
-          if (start != null && end != null) {
-            durationS = end.difference(start).inSeconds.toDouble();
-          }
-        }
-        assessmentItems.add(_AssessmentItem(
-          name: 'Sound Games',
-          icon: '🎵',
-          date: DateFormat('MMM d').format(DateTime.parse(s['completed_at'] ?? s['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: '${(durationS / 60).toStringAsFixed(1)} min',
-          score: (s['total_score'] as num?)?.toInt() ?? 0,
-          color: '#9B7BB3',
-          strengths: ['Phoneme identification', 'Sound blending'],
-          improvements: ['Initial sound isolation'],
-        ));
-      }
-
-      // Map sessions
-      final List<_Session> sessionItems = assignments.map((a) {
-        final score = (a['total_score'] as num?)?.toInt() ?? 0;
-        
-        // Calculate duration robustly
-        double durationS = (a['session_duration_ms'] ?? 0) / 1000;
-        if (durationS == 0 && a['created_at'] != null && a['completed_at'] != null) {
-          final start = DateTime.tryParse(a['created_at']);
-          final end = DateTime.tryParse(a['completed_at']);
-          if (start != null && end != null) {
-            durationS = end.difference(start).inSeconds.toDouble();
-          }
-        }
-        final durationMin = durationS / 60;
-        final durationText = durationMin > 0 ? '${durationMin.toStringAsFixed(0)} min' : '0 min';
-
-        return _Session(
-          activity: a['task_category'] ?? 'Assessment',
-          date: DateFormat('MMM d, yyyy').format(DateTime.parse(a['completed_at'] ?? a['created_at'] ?? DateTime.now().toIso8601String())),
-          time: DateFormat('h:mm a').format(DateTime.parse(a['completed_at'] ?? a['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: durationText,
-          score: score,
-          improvement: '+${(score * 0.1).toStringAsFixed(0)}',
-          status: score >= 80 ? 'excellent' : 'good',
-        );
-      }).toList();
-
-      if (mounted) {
-        setState(() {
-          _realAssessments = assessmentItems;
-          _realSessions = sessionItems;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('Detailed Dashboard fetch error: $e');
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
->>>>>>> Stashed changes
 
   static const _tabs = [
     'Overview',
@@ -315,6 +158,49 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       score: 78,
       improvement: '+5',
       status: 'good',
+    ),
+  ];
+
+  static const _assessments = [
+    _AssessmentItem(
+      name: 'Sound Games',
+      icon: '🎵',
+      date: 'Feb 12, 2026',
+      duration: '30 min',
+      score: 85,
+      color: '#9B7BB3',
+      strengths: ['Phoneme identification', 'Sound blending'],
+      improvements: ['Initial sound isolation'],
+    ),
+    _AssessmentItem(
+      name: 'Quick Naming',
+      icon: '⚡',
+      date: 'Feb 8, 2026',
+      duration: '20 min',
+      score: 78,
+      color: '#F97316',
+      strengths: ['Color naming', 'Object recognition'],
+      improvements: ['Speed improvement'],
+    ),
+    _AssessmentItem(
+      name: 'Writing Quest',
+      icon: '📝',
+      date: 'Feb 14, 2026',
+      duration: '25 min',
+      score: 72,
+      color: '#5B9BD5',
+      strengths: ['Letter formation', 'Grip control'],
+      improvements: ['Letter reversals'],
+    ),
+    _AssessmentItem(
+      name: 'Reading Fun',
+      icon: '📖',
+      date: 'Feb 10, 2026',
+      duration: '35 min',
+      score: 68,
+      color: '#10B981',
+      strengths: ['Word recognition', 'Fluency'],
+      improvements: ['Comprehension accuracy'],
     ),
   ];
 
@@ -393,13 +279,6 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   // ─────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFFAF9F7),
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
     return Scaffold(
       backgroundColor: const Color(0xFFFAF9F7),
       floatingActionButton: _buildFAB(),
@@ -492,11 +371,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           Wrap(
             spacing: 8,
             children: [
-<<<<<<< Updated upstream
               Text(_child?['grade'] != null ? 'Grade ${_child!['grade']}' : 'No Grade',
-=======
-              Text('Grade ${_child?['grade'] ?? '3'}',
->>>>>>> Stashed changes
                   style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -504,11 +379,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
               const Text('•',
                   style: TextStyle(
                       fontSize: 13, color: Color(0xFFD1D5DB))),
-<<<<<<< Updated upstream
               Text(_child?['age'] != null ? '${_child!['age']} years old' : 'No Age',
-=======
-              Text('${_child?['age'] ?? '8'} years old',
->>>>>>> Stashed changes
                   style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -604,34 +475,14 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _metricCard(
-                'Overall Progress', 
-                _realAssessments.isEmpty ? '0%' : '${(_realAssessments.map((e) => e.score).reduce((a, b) => a + b) / _realAssessments.length).round()}%', 
-                '+2.1%',
-                'vs last week', 
-                const Color(0xFF10B981)
-              ),
-              _metricCard(
-                'Sessions', 
-                '${_realSessions.length}', 
-                '+1',
-                'completed this month', 
-                const Color(0xFF5B9BD5)
-              ),
-              _metricCard(
-                'Completion Rate', 
-                '100%', 
-                'Stable',
-                'all attempts finished', 
-                const Color(0xFFF97316)
-              ),
-              _metricCard(
-                'Current Streak', 
-                '${_realSessions.isEmpty ? 0 : 1} days', 
-                'Active',
-                'keep it up!', 
-                const Color(0xFF9B7BB3)
-              ),
+              _metricCard('Overall Progress', '78%', '+5.2%',
+                  'vs last month', const Color(0xFF10B981)),
+              _metricCard('Weekly Engagement', '6.8h', '+1.2h',
+                  'time invested', const Color(0xFF5B9BD5)),
+              _metricCard('Completion Rate', '92%', '+3%',
+                  'activities completed', const Color(0xFFF97316)),
+              _metricCard('Current Streak', '5 days', 'Active',
+                  'best: 7 days', const Color(0xFF9B7BB3)),
             ],
           ),
         ),
@@ -753,7 +604,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                   children: [
                     CustomPaint(
                       size: const Size(180, 180),
-                      painter: _ConcentricRingsPainter(_realAssessments),
+                      painter: _ConcentricRingsPainter(),
                     ),
                     Container(
                       width: 32,
@@ -773,9 +624,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
               Expanded(
                 child: Column(
                   children: [
-                    if (_realAssessments.isEmpty)
-                      const Text('No scores yet', style: TextStyle(color: Colors.grey)),
-                    for (final a in _realAssessments)
+                    for (final a in _assessments)
                       Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(
@@ -833,20 +682,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   }
 
   Widget _skillMasteryCard() {
-    // Map real assessment scores to skill categories
-    int soundScore = 0, readingScore = 0, writingScore = 0, namingScore = 0;
-    for (final a in _realAssessments) {
-      if (a.name == 'Sound Games') soundScore = a.score;
-      if (a.name == 'Reading Fun') readingScore = a.score;
-      if (a.name == 'Writing Quest') writingScore = a.score;
-      if (a.name == 'Quick Naming') namingScore = a.score;
-    }
-
     final skills = [
-      ('Phonological Awareness', soundScore, const Color(0xFF10B981)),
-      ('Reading Comprehension', readingScore, const Color(0xFF5B9BD5)),
-      ('Letter Formation', writingScore, const Color(0xFF9B7BB3)),
-      ('Naming Speed', namingScore, const Color(0xFFF97316)),
+      ('Phonological Awareness', 75, const Color(0xFF10B981)),
+      ('Reading Comprehension', 68, const Color(0xFF5B9BD5)),
+      ('Letter Formation', 82, const Color(0xFF9B7BB3)),
+      ('Spelling', 62, const Color(0xFFF97316)),
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1034,22 +874,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             ],
           ),
           const SizedBox(height: 12),
-          if (_realAssessments.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16.0),
-              child: Center(child: Text('No recent sessions')),
-            )
-          else
-            for (final a in _realAssessments)
-              _sessionTile(_Session(
-                activity: a.name,
-                date: a.date,
-                time: a.duration,
-                duration: a.duration,
-                score: a.score,
-                improvement: '+${(a.score * 0.1).toStringAsFixed(0)}',
-                status: a.score >= 80 ? 'excellent' : 'good',
-              )),
+          for (final s in _sessions) _sessionTile(s),
         ],
       ),
     );
@@ -1155,16 +980,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         const Text('Detailed records of all assessments and evaluations',
             style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
         const SizedBox(height: 20),
-        if (_realAssessments.isEmpty)
-          const Center(child: Padding(
-            padding: EdgeInsets.all(40.0),
-            child: Text('No assessments found'),
-          ))
-        else
-          for (final a in _realAssessments) ...[
-            _assessmentCard(a),
-            const SizedBox(height: 14),
-          ],
+        for (final a in _assessments) ...[
+          _assessmentCard(a),
+          const SizedBox(height: 14),
+        ],
       ],
     );
   }
