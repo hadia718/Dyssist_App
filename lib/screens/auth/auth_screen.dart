@@ -138,6 +138,7 @@ class _AuthScreenState extends State<AuthScreen>
             arguments: {
               'email': _emailController.text.trim(),
               'role': widget.role,
+              'password': _passwordController.text.trim(),
             },
           );
         }
@@ -553,7 +554,7 @@ class _AuthScreenState extends State<AuthScreen>
                   color: const Color(0xFF9CA3AF),
                   size: 20),
               onPressed: () => setState(
-                  () => _showConfirmPassword = !_showConfirmPassword),
+                      () => _showConfirmPassword = !_showConfirmPassword),
             ),
           ),
         ],

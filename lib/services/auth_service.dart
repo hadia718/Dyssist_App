@@ -157,8 +157,27 @@ class AuthService {
   }
 
   // ── Helpers ──────────────────────────────────────────────────
-  /// Deep-link redirect URL used for password reset / email verify callbacks
-  String get _redirectUrl => 'com.example.dyssistapp://login-callback';
+  /// Redirect URL for password reset / email verify callbacks.
+  ///
+  /// For EMAIL VERIFICATION:
+  ///   Points to a hosted static page (email-verified.html) that shows
+  ///   "Email Verified!" to laptop users. The app detects verification
+  ///   automatically via polling — no deep link needed.
+  ///
+  /// For PASSWORD RESET:
+  ///   Still uses the deep link scheme so Android opens the app directly.
+  ///   The ResetPasswordScreen also handles it via auth state listener.
+  ///
+  /// HOST THE FILE: Upload web_redirect/email-verified.html to GitHub Pages,
+  /// Netlify, or any static host. Then set EMAIL_REDIRECT_URL in assets/.env.
+  /// Example: https://yourusername.github.io/dyssist/email-verified.html
+  String get _redirectUrl {
+    // Use hosted page URL from .env if set, otherwise fall back to deep link
+    final hostedUrl = dotenv.env['EMAIL_REDIRECT_URL'] ?? '';
+    return hostedUrl.isNotEmpty
+        ? hostedUrl
+        : 'com.example.dyssistapp://login-callback';
+  }
 }
 
 final authService = AuthService();

@@ -211,6 +211,7 @@ class AppRouter {
           EmailVerificationScreen(
             email: args['email'] as String? ?? '',
             role: args['role'] as String? ?? 'parent',
+            password: args['password'] as String?,
           ),
           settings,
         );
@@ -272,14 +273,14 @@ class AppRouter {
 
       case AppRoutes.childDashboard:
         return MaterialPageRoute(
-          settings: settings,
-          builder: (context) => ChildDashboardScreen(
-            onLogout: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              AppRoutes.returningUser,  // ← this is the logout destination
-                  (route) => false,
-            ),
-        )
+            settings: settings,
+            builder: (context) => ChildDashboardScreen(
+              onLogout: () => Navigator.pushNamedAndRemoveUntil(
+                context,
+                AppRoutes.returningUser,  // ← this is the logout destination
+                    (route) => false,
+              ),
+            )
         );
 
       case AppRoutes.childActivities:
@@ -619,7 +620,7 @@ class AppRouter {
             onComplete: () => Navigator.pushNamedAndRemoveUntil(
               context,
               AppRoutes.childDashboard,
-              (route) => false,
+                  (route) => false,
             ),
           ),
         );
@@ -665,8 +666,8 @@ class AppRouter {
         );
 
       default:
-        // Handle Supabase auth callback URLs that may arrive as route names
-        // (e.g. error=access_denied&error_code=otp_expired&...)
+      // Handle Supabase auth callback URLs that may arrive as route names
+      // (e.g. error=access_denied&error_code=otp_expired&...)
         final routeName = settings.name ?? '';
         if (routeName.contains('error=') ||
             routeName.contains('access_token=') ||
