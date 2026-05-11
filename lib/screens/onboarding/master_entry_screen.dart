@@ -32,7 +32,7 @@ class MasterEntryScreen extends StatelessWidget {
     {
       'id': 'admin',
       'title': 'I am a School Admin',
-      'subtitle': 'Manage your school platform',
+      'subtitle': 'Manage the platform',
       'icon': LucideIcons.school,
       'accentColor': Color(0xFF3B82F6),
       'accentBg': Color(0xFFDBEAFE),
@@ -40,18 +40,17 @@ class MasterEntryScreen extends StatelessWidget {
   ];
 
   // ── Full navigation flow from App.tsx ──────────────────────
-  void _onRoleSelect(BuildContext context, String role, {bool forceSignUp = false}) {
+  void _onRoleSelect(BuildContext context, String role, {bool forceSignUp = true}) {
+    // MasterEntryScreen is now sign-up only.
+    // Login no longer routes through here — it goes directly via AuthScreen.
     Navigator.pushNamed(
       context,
       AppRoutes.auth,
       arguments: {
         'role': role,
+        'isSignUp': forceSignUp,
         'onAuthenticate': (bool isSignUp, Map<String, dynamic>? data) {
-          if (isSignUp) {
-            _handleSignUp(context, role, data);
-          } else {
-            _handleLogin(context, role);
-          }
+          _handleSignUp(context, role, data);
         },
       },
     );
@@ -87,14 +86,17 @@ class MasterEntryScreen extends StatelessWidget {
         _parentSignUpFlow(context, data);
         break;
       case 'teacher':
+      // Email sign-up: data contains {email, password, fullName}.
+      // Go to email verification first; once verified, the
+      // EmailVerificationScreen will navigate to teacherOnboarding
+      // automatically (role == 'teacher' branch already handles this).
         Navigator.pushNamed(
           context,
-          AppRoutes.teacherOnboarding,
+          AppRoutes.emailVerification,
           arguments: {
-            'registrationData': data,
-            'onComplete': () =>
-                Navigator.pushNamedAndRemoveUntil(
-                    context, AppRoutes.teacherDashboard, (_) => false),
+            'email': data?['email'] as String? ?? '',
+            'role': 'teacher',
+            'password': data?['password'] as String?,
           },
         );
         break;
@@ -153,6 +155,8 @@ class MasterEntryScreen extends StatelessWidget {
         );
         break;
       case 'teacher':
+      // AuthScreen already called signInWithEmail and _navigateAfterLogin
+      // will push teacherDashboard. Nothing extra to do here.
         Navigator.pushNamedAndRemoveUntil(
             context, AppRoutes.teacherDashboard, (_) => false);
         break;
@@ -219,7 +223,7 @@ class MasterEntryScreen extends StatelessWidget {
         const SizedBox(height: 24),
 
         const Text(
-          'Welcome!\nHow will you use Dyssist?',
+          'Create an Account\nChoose your role to get started',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Nunito',
@@ -252,7 +256,7 @@ class MasterEntryScreen extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Text(
-          'New to Dyssist? ',
+          'Already Registered? ',
           style: TextStyle(
             fontFamily: 'Nunito',
             fontSize: 14,
@@ -260,9 +264,9 @@ class MasterEntryScreen extends StatelessWidget {
           ),
         ),
         GestureDetector(
-          onTap: () => _onRoleSelect(context, 'parent', forceSignUp: true),
+          onTap: () => _onRoleSelect(context, 'parent', forceSignUp: false),
           child: const Text(
-            'Create an account',
+            'Log In',
             style: TextStyle(
               fontFamily: 'Nunito',
               fontSize: 14,

@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../services/auth_service.dart';
 
 class TeacherProfile {
   final String schoolName;
   final List<String> gradesTaught;
-  final String className;
+  final String? className; // optional
 
   const TeacherProfile({
     required this.schoolName,
     required this.gradesTaught,
-    required this.className,
+    this.className,   // optional
   });
 }
 
@@ -85,17 +86,35 @@ class _TeacherOnboardingScreenState extends State<TeacherOnboardingScreen>
   }
 
   bool get _isStep1Valid => _schoolName.isNotEmpty && _gradesTaught.isNotEmpty;
-  bool get _isStep2Valid => _className.isNotEmpty;
+  bool get _isStep2Valid => true; // class name is optional
 
-  void _handleNext() {
+  Future<void> _handleNext() async {
     if (_step == 1) {
       _goToStep(2);
     } else {
-      widget.onComplete(TeacherProfile(
-        schoolName: _schoolName,
-        gradesTaught: _gradesTaught,
-        className: _className,
-      ));
+      // Persist teacher profile to Supabase before navigating away.
+      // This sets onboarding_complete = true so re-login skips this screen.
+      try {
+        await authService.saveTeacherProfile(
+          schoolName: _schoolName,
+          gradesTaught: _gradesTaught,
+          className: _className.isEmpty ? null : _className,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to save profile: $e')),
+          );
+        }
+        return;
+      }
+      if (mounted) {
+        widget.onComplete(TeacherProfile(
+          schoolName: _schoolName,
+          gradesTaught: _gradesTaught,
+          className: _className,
+        ));
+      }
     }
   }
 
@@ -228,13 +247,13 @@ class _TeacherOnboardingScreenState extends State<TeacherOnboardingScreen>
               ),
               const SizedBox(height: 16),
               const Text(
-                "Let's set up\nyour first class",
+                "Set up your first class",
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF333333), height: 1.2),
               ),
               const SizedBox(height: 8),
               const Text(
-                'You can add individual students later!',
+                'Optional — you can skip this and do it later.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16, color: Color(0xFF6B7280)),
               ),
@@ -244,7 +263,7 @@ class _TeacherOnboardingScreenState extends State<TeacherOnboardingScreen>
           const SizedBox(height: 32),
 
           // Class Name
-          _buildLabel('Class or Group Name'),
+          _buildLabel('Class or Group Name (Optional)'),
           const SizedBox(height: 8),
           _buildTextField(
             hint: 'e.g., Morning Reading Group or Grade 3 Homeroom',
@@ -278,9 +297,9 @@ class _TeacherOnboardingScreenState extends State<TeacherOnboardingScreen>
 
           // Go to Dashboard
           _buildPrimaryButton(
-            label: 'Go to Dashboard',
-            icon: Icons.rocket_launch_rounded,
-            enabled: _isStep2Valid,
+            label: _className.isEmpty ? 'Skip for Now' : 'Go to Dashboard',
+            icon: _className.isEmpty ? Icons.arrow_forward_rounded : Icons.rocket_launch_rounded,
+            enabled: true,
             onTap: _handleNext,
           ),
 

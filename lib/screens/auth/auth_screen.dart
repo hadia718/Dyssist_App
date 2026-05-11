@@ -5,12 +5,14 @@ import '../../app_router.dart';
 import '../../services/auth_service.dart';
 
 class AuthScreen extends StatefulWidget {
-  final String role;
+  final String? role;       // null when opened from login flow (role resolved from DB)
+  final bool initialSignUp; // true when coming from role selection
   final void Function(bool isSignUp, Map<String, dynamic>? registrationData) onAuthenticate;
 
   const AuthScreen({
     super.key,
-    required this.role,
+    this.role,
+    this.initialSignUp = false,
     required this.onAuthenticate,
   });
 
@@ -21,7 +23,7 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen>
     with SingleTickerProviderStateMixin {
-  bool _isSignUp = false;
+  late bool _isSignUp;
   bool _showPassword = false;
   bool _showConfirmPassword = false;
   bool _isLoading = false;
@@ -39,6 +41,7 @@ class _AuthScreenState extends State<AuthScreen>
   @override
   void initState() {
     super.initState();
+    _isSignUp = widget.initialSignUp;
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -70,7 +73,7 @@ class _AuthScreenState extends State<AuthScreen>
       case 'admin':
         return 'School Admin';
       default:
-        return widget.role;
+        return widget.role ?? '';
     }
   }
 
@@ -127,7 +130,7 @@ class _AuthScreenState extends State<AuthScreen>
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
           fullName: _nameController.text.trim(),
-          role: widget.role,
+          role: widget.role ?? 'parent',
         );
 
         if (response.user != null && mounted) {
@@ -175,7 +178,7 @@ class _AuthScreenState extends State<AuthScreen>
           }
 
           final profile = await authService.getProfile();
-          final role = profile?['role'] as String? ?? widget.role;
+          final role = profile?['role'] as String? ?? widget.role ?? 'parent';
           await _navigateAfterLogin(role);
         }
       }
@@ -211,15 +214,15 @@ class _AuthScreenState extends State<AuthScreen>
               'onComplete': (String name) async {
                 await authService.updateProfile(
                   fullName: name,
-                  role: widget.role,
+                  role: widget.role ?? 'parent',
                 );
-                if (mounted) _navigateAfterLogin(widget.role);
+                if (mounted) _navigateAfterLogin(widget.role ?? 'parent');
               },
             },
           );
         } else {
           final profile = await authService.getProfile();
-          final role = profile?['role'] as String? ?? widget.role;
+          final role = profile?['role'] as String? ?? widget.role ?? 'parent';
           _navigateAfterLogin(role);
         }
       }
@@ -610,11 +613,19 @@ class _AuthScreenState extends State<AuthScreen>
         // Toggle sign-up / login
         Center(
           child: GestureDetector(
-            onTap: () => setState(() {
-              _isSignUp = !_isSignUp;
-              _errorMessage = null;
-              _confirmPasswordController.clear();
-            }),
+            onTap: () {
+              if (_isSignUp) {
+                // On register screen → go back to plain login
+                setState(() {
+                  _isSignUp = false;
+                  _errorMessage = null;
+                  _confirmPasswordController.clear();
+                });
+              } else {
+                // On login screen → go to role selection for sign-up
+                Navigator.pushReplacementNamed(context, AppRoutes.masterEntry);
+              }
+            },
             child: RichText(
               text: TextSpan(
                 style: const TextStyle(

@@ -2,10 +2,13 @@ services:
   - type: web
     name: dyssist-ran-api
     env: python
-    rootDir: ran_api
+    plan: free                        # free tier — upgrade in dashboard if needed
+    rootDir: ran_api                  # relative to repo root
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
     envVars:
       - key: GROQ_API_KEY
-        sync: false   # Set manually in Render dashboard → Environment
-    healthCheckPath: /health
+        sync: false                   # set manually: Render dashboard → Environment
+    # writing_model.pkl must be committed to the repo.
+    # It is loaded at startup by get_writing_model() from the same directory.

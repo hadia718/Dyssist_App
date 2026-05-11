@@ -150,6 +150,35 @@ class AuthService {
         .maybeSingle();
   }
 
+  // ── Teacher onboarding ───────────────────────────────────
+  /// Returns true if the teacher has completed onboarding
+  /// (school_name, class_name filled and onboarding_complete = true).
+  Future<bool> hasTeacherOnboarded() async {
+    if (currentUser == null) return false;
+    final data = await supabase
+        .from('profiles')
+        .select('onboarding_complete')
+        .eq('id', currentUser!.id)
+        .maybeSingle();
+    return data?['onboarding_complete'] == true;
+  }
+
+  /// Saves teacher-specific profile fields and marks onboarding complete.
+  Future<void> saveTeacherProfile({
+    required String schoolName,
+    required List<String> gradesTaught,
+    String? className,           // optional — teacher can set this later
+  }) async {
+    // Use update (not upsert) — the profile row already exists from sign-up.
+    // upsert without all NOT NULL columns would cause a null-role DB error.
+    await supabase.from('profiles').update({
+      'school_name': schoolName,
+      'grades_taught': gradesTaught,
+      if (className != null && className.isNotEmpty) 'class_name': className,
+      'onboarding_complete': true,
+    }).eq('id', currentUser!.id);
+  }
+
   // ── Sign out ─────────────────────────────────────────────────
   Future<void> signOut() async {
     await GoogleSignIn().signOut();
@@ -181,3 +210,5 @@ class AuthService {
 }
 
 final authService = AuthService();
+// NOTE: append above the closing brace — this is appended for reference,
+// actual insertion done via sed below

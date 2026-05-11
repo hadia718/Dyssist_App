@@ -7,7 +7,6 @@ import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/shared/notification_screen.dart';
 import 'screens/shared/profile_screen.dart';
 import 'screens/shared/settings_screen.dart';
-import 'screens/shared/ai_assistant_popup.dart';
 // ── Onboarding & Auth screens ──────────────────────────────
 import 'screens/onboarding/ftue_screen.dart';
 import 'screens/onboarding/master_entry_screen.dart';
@@ -62,6 +61,7 @@ import 'screens/assistive/writing_helper_screen.dart';
 import 'screens/teacher/teacher_dashboard_screen.dart';
 import 'screens/teacher/teacher_chat_room.dart';
 import 'screens/teacher/teacher_inbox_screen.dart';
+import 'screens/onboarding/teacher_onboarding_screen.dart';
 
 import 'screens/teacher/teacher_profile_screen.dart';
 import 'screens/teacher/teacher_settings_screen.dart';
@@ -193,8 +193,9 @@ class AppRouter {
       case AppRoutes.auth:
         return _route(
           AuthScreen(
-            role: args['role'] as String? ?? 'parent',
-            onAuthenticate: args['onAuthenticate'] as void Function(bool, Map<String, dynamic>?)?
+            role: args?['role'] as String?,
+            initialSignUp: args?['isSignUp'] as bool? ?? false,
+            onAuthenticate: args?['onAuthenticate'] as void Function(bool, Map<String, dynamic>?)?
                 ?? (_, __) {},
           ),
           settings,
@@ -267,7 +268,16 @@ class AppRouter {
         );
 
       case AppRoutes.teacherOnboarding:
-        return _placeholder('Teacher Onboarding', settings);
+        final toArgs = settings.arguments as Map<String, dynamic>?;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => TeacherOnboardingScreen(
+            registrationData: toArgs?['registrationData'] as Map<String, dynamic>?,
+            onComplete: (_) => Navigator.pushNamedAndRemoveUntil(
+              context, AppRoutes.teacherDashboard, (_) => false,
+            ),
+          ),
+        );
 
     // ── Child (LIVE) ─────────────────────────────────────────
 

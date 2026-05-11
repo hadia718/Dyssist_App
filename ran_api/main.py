@@ -149,22 +149,96 @@ def get_groq() -> Groq:
 
 # ─── Writing feature extraction ───────────────────────────────────────────────
 
+def _remove_shadows(img_bgr):
+    """
+    Normalize uneven illumination / shadows by subtracting a blurred
+    background estimate from each colour channel.
+    This mimics what CamScanner does — makes paper uniformly white.
+    """
+    rgb_planes = cv2.split(img_bgr)
+    result_planes = []
+    for plane in rgb_planes:
+        dilated = cv2.dilate(plane, np.ones((7, 7), np.uint8))
+        bg = cv2.medianBlur(dilated, 21)
+        diff = 255 - cv2.absdiff(plane, bg)
+        norm = cv2.normalize(diff, None, 0, 255, cv2.NORM_MINMAX)
+        result_planes.append(norm)
+    return cv2.merge(result_planes)
+
+
+def _deskew(binary):
+    """
+    Rotate the binary image to straighten slightly tilted pages.
+    Uses the minimum-area bounding rect of all ink pixels to find the angle.
+    Skips correction if the tilt is negligible (< 0.5 deg) or extreme (> 15 deg).
+    """
+    coords = np.column_stack(np.where(binary > 0))
+    if len(coords) < 100:
+        return binary
+    angle = cv2.minAreaRect(coords)[-1]
+    if angle < -45:
+        angle = 90 + angle
+    if abs(angle) < 0.5 or abs(angle) > 15:
+        return binary
+    h, w = binary.shape
+    M = cv2.getRotationMatrix2D((w // 2, h // 2), angle, 1.0)
+    return cv2.warpAffine(
+        binary, M, (w, h),
+        flags=cv2.INTER_CUBIC,
+        borderMode=cv2.BORDER_REPLICATE,
+    )
+
+
 def preprocess_writing_image(image_path: str):
-    """Load and preprocess handwriting image for feature extraction."""
+    """
+    Load and preprocess handwriting image for feature extraction.
+
+    Pipeline (in order):
+      1. Resize to fixed width  — makes feature values resolution-independent
+      2. Shadow / lighting normalisation — removes uneven illumination
+      3. Grayscale conversion
+      4. CLAHE contrast enhancement
+      5. Gaussian blur (noise removal)
+      6. Adaptive binarisation (ink vs paper)
+      7. Dilation (connect broken strokes)
+      8. Deskew (straighten tilted pages)
+    """
     img = cv2.imread(image_path)
     if img is None:
         return None, None
+
+    # ── 1. Resize to fixed width (1 200 px) ──────────────────────────────────
+    TARGET_WIDTH = 1200
+    h, w = img.shape[:2]
+    if w != TARGET_WIDTH:
+        scale = TARGET_WIDTH / w
+        img = cv2.resize(img, (TARGET_WIDTH, int(h * scale)), interpolation=cv2.INTER_AREA)
+
+    # ── 2. Shadow removal ────────────────────────────────────────────────────
+    img = _remove_shadows(img)
+
+    # ── 3-4. Grayscale + CLAHE ───────────────────────────────────────────────
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     enhanced = clahe.apply(gray)
+
+    # ── 5. Gaussian blur ─────────────────────────────────────────────────────
     blurred = cv2.GaussianBlur(enhanced, (5, 5), 0)
+
+    # ── 6. Adaptive binarisation ─────────────────────────────────────────────
     binary = cv2.adaptiveThreshold(
         blurred, 255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
         cv2.THRESH_BINARY_INV, 21, 10,
     )
+
+    # ── 7. Dilation ──────────────────────────────────────────────────────────
     kernel = np.ones((2, 2), np.uint8)
     binary = cv2.dilate(binary, kernel, iterations=1)
+
+    # ── 8. Deskew ────────────────────────────────────────────────────────────
+    binary = _deskew(binary)
+
     return enhanced, binary
 
 

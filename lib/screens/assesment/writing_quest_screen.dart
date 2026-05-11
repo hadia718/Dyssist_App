@@ -30,6 +30,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
   File? _selectedImage;
   bool _isAnalyzing = false;
   String? _error;
+  String? _qualityWarning; // non-null when backend flags image quality
   double _progress = 0;
 
   String? _childName;
@@ -112,19 +113,37 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
 
   Future<void> _analyze() async {
     if (_selectedImage == null || _isAnalyzing) return;
-    setState(() { _isAnalyzing = true; _error = null; });
+    setState(() { _isAnalyzing = true; _error = null; _qualityWarning = null; });
 
     try {
       final result = await WritingApiService.analyzeWriting(
         imageFile: _selectedImage!,
       );
 
+      if (!mounted) return;
+
+      // ── Image quality gate ───────────────────────────────────
+      final quality = result.imageQuality;
+
+      if (quality == 'too_dark' || quality == 'blurry') {
+        // Hard block — results would be unreliable
+        final reason = quality == 'blurry'
+            ? 'Image is too blurry'
+            : 'Image is too dark';
+        _showRetakeDialog(reason);
+        return;
+      }
+
+      if (quality == 'too_light') {
+        // Soft warning — allow proceeding but flag it
+        setState(() => _qualityWarning =
+        '⚠️ Image looks overexposed. Results may be less accurate.');
+      }
+
+      // ── Proceed to results ───────────────────────────────────
       // Save to Supabase (non-blocking)
       writingAssessmentService.saveResult(result: result).ignore();
 
-      if (!mounted) return;
-
-      // Navigate to results screen
       Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => WritingResultsScreen(
           result:    result,
@@ -140,6 +159,66 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     } finally {
       if (mounted) setState(() => _isAnalyzing = false);
     }
+  }
+
+  void _showRetakeDialog(String reason) {
+    setState(() => _isAnalyzing = false);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Text('📷', style: TextStyle(fontSize: 24)),
+            SizedBox(width: 10),
+            Text('Retake Photo',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$reason — the AI cannot reliably analyze this image.',
+              style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
+            ),
+            const SizedBox(height: 12),
+            const Text('Tips:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            const SizedBox(height: 6),
+            ...const [
+              '• Use natural or bright indoor light',
+              '• Hold the camera steady directly above the paper',
+              '• Make sure all writing fits in the frame',
+            ].map((t) => Padding(
+              padding: EdgeInsets.only(bottom: 4),
+              child: Text(t, style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            )),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () { Navigator.pop(context); },
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.pop(context);
+              setState(() => _selectedImage = null);
+              _showImageSourceSheet();
+            },
+            icon: const Icon(Icons.camera_alt_rounded, size: 18),
+            label: const Text('Retake'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF6366F1),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────────
@@ -169,6 +248,10 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
                       if (_error != null) ...[
                         const SizedBox(height: 16),
                         _buildError(),
+                      ],
+                      if (_qualityWarning != null) ...[
+                        const SizedBox(height: 12),
+                        _buildQualityWarning(),
                       ],
                       const SizedBox(height: 16),
                       _buildTip(),
@@ -544,6 +627,33 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
               _error!,
               style: const TextStyle(
                 fontSize: 13, color: Color(0xFFEF4444), height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Quality warning ──────────────────────────────────────────
+
+  Widget _buildQualityWarning() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Text('⚠️', style: TextStyle(fontSize: 20)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _qualityWarning!,
+              style: const TextStyle(
+                fontSize: 13, color: Color(0xFF92400E), height: 1.4,
               ),
             ),
           ),

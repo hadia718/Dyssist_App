@@ -60,7 +60,7 @@ class _FtueScreenState extends State<FtueScreen> {
   }
 
   void _onComplete() {
-    Navigator.pushReplacementNamed(context, AppRoutes.masterEntry);
+    Navigator.pushReplacementNamed(context, AppRoutes.auth, arguments: {'role': null, 'isSignUp': false, 'onAuthenticate': null});
   }
 
   void _nextPage() {
