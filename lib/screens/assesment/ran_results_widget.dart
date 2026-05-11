@@ -49,11 +49,16 @@ class _RanResultsWidgetState extends State<RanResultsWidget> {
   // ── Colour helpers (kept as instance methods) ─────────────────────────────
 
   static const Map<String, Color> _colorMap = {
-    'red':     Color(0xFFE74C3C),
-    'blue':    Color(0xFF2980B9),
-    'green':   Color(0xFF27AE60),
-    'yellow':  Color(0xFFF1C40F),
-    'nothing': Color(0xFF777777),
+    'red':    Color(0xFFE74C3C),
+    'blue':   Color(0xFF2980B9),
+    'green':  Color(0xFF27AE60),
+    'yellow': Color(0xFFF1C40F),
+    'orange': Color(0xFFE67E22),
+    'purple': Color(0xFF8E44AD),
+    'pink':   Color(0xFFE91E8C),
+    'black':  Color(0xFF2C2C2C),
+    'white':  Color(0xFFEEEEEE),
+    'brown':  Color(0xFF795548),
   };
 
   Color _hex(String hex) {
@@ -188,7 +193,9 @@ class _RanResultsWidgetState extends State<RanResultsWidget> {
 
   Widget _colorChip(String colorName) {
     final bg = _colorFor(colorName);
-    final fg = colorName == 'yellow' ? Colors.black87 : Colors.white;
+    final fg = (colorName == 'yellow' || colorName == 'white')
+        ? Colors.black87
+        : Colors.white;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

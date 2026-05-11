@@ -1,7 +1,8 @@
 import 'dart:async';
 import '../services/supabase_client.dart';
 import '../services/auth_service.dart';
-import 'assessment_models.dart'; // ← models live here only
+import 'assessment_models.dart';
+import 'notification_service.dart';
 
 // ── Service ───────────────────────────────────────────────────
 
@@ -99,6 +100,13 @@ class PhonologicalAssessmentService {
       'risk_level': score.riskLevel,
       'score_breakdown': score.scoreBreakdown,
     }).eq('id', sessionId);
+
+    // Fire-and-forget notification to parent + all teachers
+    NotificationService.sendAssessmentNotification(
+      assessmentType: 'Sound Games',
+      score: score.totalScore.round(),
+      riskLevel: score.riskLabel,
+    );
 
     return score;
   }

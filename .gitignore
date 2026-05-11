@@ -7,3 +7,5 @@ build/
 # Environment files
 .env
 assets/.env
+
+.idea/libraries/

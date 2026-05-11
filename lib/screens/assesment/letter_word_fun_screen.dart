@@ -26,6 +26,7 @@ import '../../services/phonics_api_service.dart';
 import '../../services/phonics_storage_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import '../../services/notification_service.dart';
 
 // ─── App Config  ──────────────────────────────────────────────────────────────
 // Create  lib/config/app_config.dart  with the content below and load these
@@ -1591,6 +1592,17 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
   void _showResults() {
     setState(() => _screen = 2);
+
+    // Fire notification immediately — tied to quiz completion, not DB save
+    final correct = _history.where((h) => h.correct).length;
+    final total   = _questions.length;
+    final pct     = total > 0 ? (correct / total * 100).round() : 0;
+    NotificationService.sendAssessmentNotification(
+      childId:        _childId,
+      assessmentType: 'Letter & Word Fun ($_mode)',
+      score:          pct,
+    );
+
     _saveToSupabase().catchError((e) {
       debugPrint('Phonics save failed: $e');
     });
