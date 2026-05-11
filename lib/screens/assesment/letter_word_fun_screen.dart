@@ -26,7 +26,6 @@ import '../../services/phonics_api_service.dart';
 import '../../services/phonics_storage_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
-import '../../services/notification_service.dart';
 
 // ─── App Config  ──────────────────────────────────────────────────────────────
 // Create  lib/config/app_config.dart  with the content below and load these
@@ -1257,6 +1256,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   int _totalScore = 0;
   List<QuizHistoryEntry> _history = [];
   bool _submitted = false;
+  DateTime? _sessionStartTime;
 
   // ── Font size ─────────────────────────────────────────────────────────────
   double _fontSize = 72;
@@ -1348,8 +1348,8 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
         .animate(CurvedAnimation(parent: _cardCtrl, curve: Curves.easeOut));
 
     _pulseCtrl =
-        AnimationController(vsync: this, duration: const Duration(seconds: 2))
-          ..repeat(reverse: true);
+    AnimationController(vsync: this, duration: const Duration(seconds: 2))
+      ..repeat(reverse: true);
     _pulse = Tween<double>(begin: 1.0, end: 1.04)
         .animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
 
@@ -1397,6 +1397,7 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
       _currentIdx = 0;
       _totalScore = 0;
       _history = [];
+      _sessionStartTime = DateTime.now();
       _screen = 1;
     });
     _loadQuestion();
@@ -1592,788 +1593,798 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
 
   void _showResults() {
     setState(() => _screen = 2);
-
-    // Fire notification immediately — tied to quiz completion, not DB save
-    final correct = _history.where((h) => h.correct).length;
-    final total   = _questions.length;
-    final pct     = total > 0 ? (correct / total * 100).round() : 0;
-    NotificationService.sendAssessmentNotification(
-      childId:        _childId,
-      assessmentType: 'Letter & Word Fun ($_mode)',
-      score:          pct,
-    );
-
     _saveToSupabase().catchError((e) {
       debugPrint('Phonics save failed: $e');
     });
   }
 
   Future<void> _saveToSupabase() async {
-    final correct = _history.where((h) => h.correct).length;
-    final total = _questions.length;
-    final pct = total > 0 ? (correct / total * 100).round() : 0;
+    if (_saving || _saved) return;
+    setState(() => _saving = true);
 
-    await PhonicsStorageService.saveResult(
-      childId:        _childId,
-      mode:           _mode.name,
-      totalQuestions: total,
-      correctAnswers: correct,
-      score:          _totalScore,
-      accuracyPercent: pct,
-      history: _history
-          .map((h) => {
-                'prompt':  h.question.display,
-                'answer':  h.question.answer,
-                'spoken':  h.spoken,
-                'correct': h.correct,
-              })
-          .toList(),
-    );
+    try {
+      final correct = _history.where((h) => h.correct).length;
+      final total = _questions.length;
+      final pct = total > 0 ? (correct / total * 100).round() : 0;
 
-    if (mounted) setState(() { _saving = false; _saved = true; });
+      // Logic from stashed changes to track session length
+      final endTime = DateTime.now();
+      final durationMs = _sessionStartTime != null
+          ? endTime.difference(_sessionStartTime!).inMilliseconds
+          : 0;
+
+      // Use the storage service (Upstream) to keep the UI code clean
+      await PhonicsStorageService.saveResult(
+        childId: _childId,
+        mode: _mode.name,
+        totalQuestions: total,
+        correctAnswers: correct,
+        score: _totalScore,
+        accuracyPercent: pct,
+        sessionDurationMs: durationMs,
+        history: _history
+            .map((h) => {
+          'prompt': h.question.display,
+          'answer': h.question.answer,
+          'spoken': h.spoken,
+          'correct': h.correct,
+        })
+            .toList(),
+      );
+
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saved = true;
+        });
+      }
+    } catch (e) {
+      debugPrint('Supabase save error: $e');
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────
 
-  void _decreaseFontSize() =>
-      setState(() => _fontSize = (_fontSize - 8).clamp(24.0, 96.0));
+void _decreaseFontSize() =>
+    setState(() => _fontSize = (_fontSize - 8).clamp(24.0, 96.0));
 
-  void _increaseFontSize() =>
-      setState(() => _fontSize = (_fontSize + 8).clamp(24.0, 96.0));
+void _increaseFontSize() =>
+    setState(() => _fontSize = (_fontSize + 8).clamp(24.0, 96.0));
 
-  // ── Build ─────────────────────────────────────────────────────────────────
+// ── Build ─────────────────────────────────────────────────────────────────
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        child: _screen == 0
-            ? _buildModeSelection()
-            : _screen == 1
-                ? _buildQuiz()
-                : _buildResults(),
-      ),
-    );
-  }
+@override
+Widget build(BuildContext context) {
+  return Scaffold(
+    backgroundColor: _bg,
+    body: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      child: _screen == 0
+          ? _buildModeSelection()
+          : _screen == 1
+          ? _buildQuiz()
+          : _buildResults(),
+    ),
+  );
+}
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // SCREEN 0 — Mode Selection
-  // ══════════════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════════════
+// SCREEN 0 — Mode Selection
+// ══════════════════════════════════════════════════════════════════════════
 
-  Widget _buildModeSelection() {
-    return Column(
-      key: const ValueKey('mode'),
-      children: [
-        _buildTopBar(title: 'Letter & Word Fun 📖', showFontControls: false),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Welcome card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_purple, Color(0xFF8B5CF6)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _purple.withValues(alpha: 0.3),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Your Learning Path 🌟',
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white)),
-                      const SizedBox(height: 6),
-                      const Text(
-                          '26 questions · 20 seconds each · Speak your answer aloud!',
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white70,
-                              height: 1.5)),
-                      // Web notice shown only on web builds
-                      if (kIsWeb) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            '🌐 Web mode: allow mic access when prompted by your browser.',
-                            style:
-                                TextStyle(fontSize: 11, color: Colors.white70),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text('Choose a Quiz Mode',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF6B7280),
-                        letterSpacing: 1.5)),
-                const SizedBox(height: 12),
-                ...QuizMode.values.map((mode) => _ModeCard(
-                      mode: mode,
-                      onTap: () => _startQuiz(mode),
-                    )),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // SCREEN 1 — Quiz
-  // ══════════════════════════════════════════════════════════════════════════
-
-  Widget _buildQuiz() {
-    final q = _questions[_currentIdx];
-    final total = _questions.length;
-    final progress = (_currentIdx + 1) / total;
-    final timerFrac = _timeRemaining / _timeLimit;
-
-    Color timerColor = _green;
-    if (_timeRemaining <= 5)
-      timerColor = _red;
-    else if (_timeRemaining <= 10) timerColor = _amber;
-
-    return Column(
-      key: const ValueKey('quiz'),
-      children: [
-        _buildTopBar(
-          title: _mode.label,
-          showFontControls: true,
-          progressValue: progress,
-          trailing: Row(
+Widget _buildModeSelection() {
+  return Column(
+    key: const ValueKey('mode'),
+    children: [
+      _buildTopBar(title: 'Letter & Word Fun 📖', showFontControls: false),
+      Expanded(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Q${_currentIdx + 1}/$total',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF6B7280))),
-              const SizedBox(width: 8),
+              // Welcome card
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                      colors: [_purple, Color(0xFF8B5CF6)]),
+                    colors: [_purple, Color(0xFF8B5CF6)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                   borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text('⭐ $_totalScore pts',
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white)),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  const SizedBox(height: 20),
-                  _TimerRing(
-                    fraction: timerFrac,
-                    seconds: _timeRemaining,
-                    color: timerColor,
-                  ),
-                  const SizedBox(height: 20),
-                  Text(_mode.instruction,
-                      style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF6B7280),
-                          letterSpacing: 0.5)),
-                  const SizedBox(height: 12),
-                  if (q.isDyslexiaFocus)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _amber.withValues(alpha: 0.12),
-                        border:
-                            Border.all(color: _amber.withValues(alpha: 0.4)),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text('⚠️ Dyslexia Focus Word',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: _amber)),
-                    ),
-                  ScaleTransition(
-                    scale: _cardScale,
-                    child: FadeTransition(
-                      opacity: _cardOpacity,
-                      child: ScaleTransition(
-                        scale: _pulse,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 32, vertical: 36),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: _green, width: 3),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x1F000000),
-                                blurRadius: 24,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            q.display,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: _fontSize,
-                              fontWeight: FontWeight.w800,
-                              color: _green,
-                              fontFamily: 'Nunito',
-                              letterSpacing: _fontSize * 0.04,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(q.hint,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF6B7280),
-                          fontStyle: FontStyle.italic)),
-                  const SizedBox(height: 28),
-                  const SizedBox.shrink(),
-                  const SizedBox(height: 24),
-                  _MicButton(
-                    listening: _listening,
-                    onTap: _handleMicTap,
-                    ringScale: _ringScale,
-                    ringOpacity: _ringOpacity,
-                    micPulse: _micPulse,
-                    soundLevel: _soundLevel,
-                    enabled: !_submitted,
-                  ),
-                  const SizedBox(height: 16),
-                  if (_analyzing)
-                    const Column(
-                      children: [
-                        SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 3, color: _purple),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Analyzing audio...',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: _purple,
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (_listening)
-                    AnimatedBuilder(
-                      animation: _dotOpacity,
-                      builder: (_, __) => Opacity(
-                        opacity: _dotOpacity.value,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                  color: _red, shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'Listening...',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: _red),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  
-                  if (!_submitted && !_analyzing && _listening) ...[
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () => _stopAndAnalyze(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _purple,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30)),
-                        ),
-                        child: const Text(
-                            'Stop & Submit →',
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white)),
-                      ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _purple.withValues(alpha: 0.3),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
                     ),
                   ],
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // SCREEN 2 — Results
-  // ══════════════════════════════════════════════════════════════════════════
-
-  Widget _buildResults() {
-    final total = _questions.length;
-    final correctCount = _history.where((h) => h.correct).length;
-    final pct = total > 0 ? (correctCount / total * 100).roundToDouble() : 0.0;
-
-    String riskLevel, riskLabel, riskEmoji;
-    Color riskColor, riskBg;
-
-    if (pct >= 85) {
-      riskLevel = 'low_risk';
-      riskLabel = 'Low Risk';
-      riskEmoji = '🟢';
-      riskColor = const Color(0xFF10B981);
-      riskBg = const Color(0xFFE6F9F0);
-    } else if (pct >= 60) {
-      riskLevel = 'at_risk';
-      riskLabel = 'At Risk';
-      riskEmoji = '🟡';
-      riskColor = const Color(0xFFF59E0B);
-      riskBg = const Color(0xFFFFF8E1);
-    } else {
-      riskLevel = 'high_risk';
-      riskLabel = 'High Risk';
-      riskEmoji = '🔴';
-      riskColor = const Color(0xFFEF4444);
-      riskBg = const Color(0xFFFDECEA);
-    }
-
-    final modeLabel = _mode == QuizMode.letterRecognition
-        ? 'Letter Recognition'
-        : _mode == QuizMode.letterSound
-            ? 'Letter Sounding'
-            : _mode == QuizMode.simpleWord
-                ? 'Simple Word'
-                : 'Nonsense Word';
-
-    return Column(
-      key: const ValueKey('results'),
-      children: [
-        _buildTopBar(
-          title: 'Assessment Results',
-          showFontControls: false,
-          onBack: () => setState(() => _screen = 0),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Center(
-                  child: Text('🏆', style: TextStyle(fontSize: 70)),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Assessment Complete!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F2937),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Great job! You\'ve completed this module.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: Color(0xFF6B7280)),
-                ),
-                const SizedBox(height: 32),
-
-                // Score card
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${pct.toInt()}%',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Your Learning Path 🌟',
                         style: TextStyle(
-                          fontSize: 64,
-                          fontWeight: FontWeight.w900,
-                          color: riskColor,
-                        ),
-                      ),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                    const SizedBox(height: 6),
+                    const Text(
+                        '26 questions · 20 seconds each · Speak your answer aloud!',
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.white70,
+                            height: 1.5)),
+                    // Web notice shown only on web builds
+                    if (kIsWeb) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
+                            horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: riskBg,
-                          borderRadius: BorderRadius.circular(30),
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          '🌐 Web mode: allow mic access when prompted by your browser.',
+                          style:
+                          TextStyle(fontSize: 11, color: Colors.white70),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text('Choose a Quiz Mode',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF6B7280),
+                      letterSpacing: 1.5)),
+              const SizedBox(height: 12),
+              ...QuizMode.values.map((mode) => _ModeCard(
+                mode: mode,
+                onTap: () => _startQuiz(mode),
+              )),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// SCREEN 1 — Quiz
+// ══════════════════════════════════════════════════════════════════════════
+
+Widget _buildQuiz() {
+  final q = _questions[_currentIdx];
+  final total = _questions.length;
+  final progress = (_currentIdx + 1) / total;
+  final timerFrac = _timeRemaining / _timeLimit;
+
+  Color timerColor = _green;
+  if (_timeRemaining <= 5)
+    timerColor = _red;
+  else if (_timeRemaining <= 10) timerColor = _amber;
+
+  return Column(
+    key: const ValueKey('quiz'),
+    children: [
+      _buildTopBar(
+        title: _mode.label,
+        showFontControls: true,
+        progressValue: progress,
+        trailing: Row(
+          children: [
+            Text('Q${_currentIdx + 1}/$total',
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF6B7280))),
+            const SizedBox(width: 8),
+            Container(
+              padding:
+              const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    colors: [_purple, Color(0xFF8B5CF6)]),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text('⭐ $_totalScore pts',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                _TimerRing(
+                  fraction: timerFrac,
+                  seconds: _timeRemaining,
+                  color: timerColor,
+                ),
+                const SizedBox(height: 20),
+                Text(_mode.instruction,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF6B7280),
+                        letterSpacing: 0.5)),
+                const SizedBox(height: 12),
+                if (q.isDyslexiaFocus)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: _amber.withValues(alpha: 0.12),
+                      border:
+                      Border.all(color: _amber.withValues(alpha: 0.4)),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text('⚠️ Dyslexia Focus Word',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: _amber)),
+                  ),
+                ScaleTransition(
+                  scale: _cardScale,
+                  child: FadeTransition(
+                    opacity: _cardOpacity,
+                    child: ScaleTransition(
+                      scale: _pulse,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 32, vertical: 36),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _green, width: 3),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1F000000),
+                              blurRadius: 24,
+                              offset: Offset(0, 6),
+                            ),
+                          ],
                         ),
                         child: Text(
-                          '$riskEmoji $riskLabel',
+                          q.display,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: _fontSize,
                             fontWeight: FontWeight.w800,
-                            color: riskColor,
+                            color: _green,
+                            fontFamily: 'Nunito',
+                            letterSpacing: _fontSize * 0.04,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        pct >= 85
-                            ? 'Excellent accuracy! Keep up the great work.'
-                            : pct >= 60
-                                ? 'Good progress. A bit more practice will help!'
-                                : 'Consider reviewing this module to improve accuracy.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF6B7280),
-                            height: 1.5),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                Text(q.hint,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF6B7280),
+                        fontStyle: FontStyle.italic)),
+                const SizedBox(height: 28),
+                const SizedBox.shrink(),
                 const SizedBox(height: 24),
-
-                // Breakdown card
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Module Performance',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1F2937)),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildBreakdownItem(
-                        label: modeLabel,
-                        correct: correctCount,
-                        total: total,
-                        color: riskColor,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 32),
-
-                // Download Button
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_purple, Color(0xFF8B5CF6)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _purple.withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: _isGeneratingReport ? null : _downloadPDFReport,
-                    icon: _isGeneratingReport
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2),
-                          )
-                        : const Icon(Icons.download_rounded,
-                            color: Colors.white),
-                    label: Text(
-                      _isGeneratingReport
-                          ? 'Generating...'
-                          : 'Download Report (PDF)',
-                      style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      minimumSize: const Size(double.infinity, 56),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                    ),
-                  ),
+                _MicButton(
+                  listening: _listening,
+                  onTap: _handleMicTap,
+                  ringScale: _ringScale,
+                  ringOpacity: _ringOpacity,
+                  micPulse: _micPulse,
+                  soundLevel: _soundLevel,
+                  enabled: !_submitted,
                 ),
                 const SizedBox(height: 16),
+                if (_analyzing)
+                  const Column(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 3, color: _purple),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Analyzing audio...',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _purple,
+                        ),
+                      ),
+                    ],
+                  )
+                else if (_listening)
+                  AnimatedBuilder(
+                    animation: _dotOpacity,
+                    builder: (_, __) => Opacity(
+                      opacity: _dotOpacity.value,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                                color: _red, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Listening...',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: _red),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
 
-                // Return Home Button
-                OutlinedButton(
-                  onPressed: widget.onBack,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    minimumSize: const Size(double.infinity, 56),
-                    side: const BorderSide(color: _purple, width: 2),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+                if (!_submitted && !_analyzing && _listening) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => _stopAndAnalyze(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _purple,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30)),
+                      ),
+                      child: const Text(
+                          'Stop & Submit →',
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                    ),
                   ),
-                  child: const Text(
-                    'Return Home',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: _purple),
-                  ),
-                ),
+                ],
                 const SizedBox(height: 40),
               ],
             ),
           ),
         ),
-      ],
-    );
+      ),
+    ],
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// SCREEN 2 — Results
+// ══════════════════════════════════════════════════════════════════════════
+
+Widget _buildResults() {
+  final total = _questions.length;
+  final correctCount = _history.where((h) => h.correct).length;
+  final pct = total > 0 ? (correctCount / total * 100).roundToDouble() : 0.0;
+
+  String riskLevel, riskLabel, riskEmoji;
+  Color riskColor, riskBg;
+
+  if (pct >= 85) {
+    riskLevel = 'low_risk';
+    riskLabel = 'Low Risk';
+    riskEmoji = '🟢';
+    riskColor = const Color(0xFF10B981);
+    riskBg = const Color(0xFFE6F9F0);
+  } else if (pct >= 60) {
+    riskLevel = 'at_risk';
+    riskLabel = 'At Risk';
+    riskEmoji = '🟡';
+    riskColor = const Color(0xFFF59E0B);
+    riskBg = const Color(0xFFFFF8E1);
+  } else {
+    riskLevel = 'high_risk';
+    riskLabel = 'High Risk';
+    riskEmoji = '🔴';
+    riskColor = const Color(0xFFEF4444);
+    riskBg = const Color(0xFFFDECEA);
   }
 
-  Widget _buildBreakdownItem({
-    required String label,
-    required int correct,
-    required int total,
-    required Color color,
-  }) {
-    final double pct = total > 0 ? correct / total : 0.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF4B5563))),
-            Text('$correct/$total',
-                style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F2937))),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: pct,
-            minHeight: 10,
-            backgroundColor: const Color(0xFFE5E7EB),
-            valueColor: AlwaysStoppedAnimation<Color>(color),
+  final modeLabel = _mode == QuizMode.letterRecognition
+      ? 'Letter Recognition'
+      : _mode == QuizMode.letterSound
+      ? 'Letter Sounding'
+      : _mode == QuizMode.simpleWord
+      ? 'Simple Word'
+      : 'Nonsense Word';
+
+  return Column(
+    key: const ValueKey('results'),
+    children: [
+      _buildTopBar(
+        title: 'Assessment Results',
+        showFontControls: false,
+        onBack: () => setState(() => _screen = 0),
+      ),
+      Expanded(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const Center(
+                child: Text('🏆', style: TextStyle(fontSize: 70)),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Assessment Complete!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Great job! You\'ve completed this module.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 32),
+
+              // Score card
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '${pct.toInt()}%',
+                      style: TextStyle(
+                        fontSize: 64,
+                        fontWeight: FontWeight.w900,
+                        color: riskColor,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: riskBg,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: Text(
+                        '$riskEmoji $riskLabel',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: riskColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      pct >= 85
+                          ? 'Excellent accuracy! Keep up the great work.'
+                          : pct >= 60
+                          ? 'Good progress. A bit more practice will help!'
+                          : 'Consider reviewing this module to improve accuracy.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF6B7280),
+                          height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Breakdown card
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Module Performance',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1F2937)),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildBreakdownItem(
+                      label: modeLabel,
+                      correct: correctCount,
+                      total: total,
+                      color: riskColor,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 32),
+
+              // Download Button
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_purple, Color(0xFF8B5CF6)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _purple.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: ElevatedButton.icon(
+                  onPressed: _isGeneratingReport ? null : _downloadPDFReport,
+                  icon: _isGeneratingReport
+                      ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2),
+                  )
+                      : const Icon(Icons.download_rounded,
+                      color: Colors.white),
+                  label: Text(
+                    _isGeneratingReport
+                        ? 'Generating...'
+                        : 'Download Report (PDF)',
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    minimumSize: const Size(double.infinity, 56),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Return Home Button
+              OutlinedButton(
+                onPressed: widget.onBack,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  minimumSize: const Size(double.infinity, 56),
+                  side: const BorderSide(color: _purple, width: 2),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: const Text(
+                  'Return Home',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: _purple),
+                ),
+              ),
+              const SizedBox(height: 40),
+            ],
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
+}
 
-  Future<void> _downloadPDFReport() async {
-    setState(() => _isGeneratingReport = true);
-    try {
-      // Use already-loaded child profile — same pattern as Quick Naming
-      final total = _questions.length;
-      final correctCount = _history.where((h) => h.correct).length;
-      final pct = total > 0 ? (correctCount / total * 100) : 0.0;
-
-      final historyData = _history
-          .map((h) => {
-                'prompt': h.question.display,
-                'spoken': h.spoken,
-                'correct': h.correct,
-              })
-          .toList();
-
-      final modeLabel = _mode == QuizMode.letterRecognition
-          ? 'Letter Recognition'
-          : _mode == QuizMode.letterSound
-              ? 'Letter Sounding'
-              : _mode == QuizMode.simpleWord
-                  ? 'Simple Word'
-                  : 'Nonsense Word';
-
-      final itemLabel = _mode == QuizMode.letterRecognition
-          ? 'Letter'
-          : _mode == QuizMode.letterSound
-              ? 'Letter Sound'
-              : 'Word';
-
-      final pdfBytes = await reportService.generateFunReport(
-        childName:    _childName ?? 'Student',
-        childAge:     _childAge,
-        modeName:     modeLabel,
-        itemLabel:    itemLabel,
-        scorePercent: pct,
-        history:      historyData,
-      );
-
-      await reportService.downloadReport(pdfBytes, _childName ?? 'student');
-    } catch (e) {
-      debugPrint('Error generating report: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to generate report: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isGeneratingReport = false);
-    }
-  }
-
-  // ── Shared top bar ────────────────────────────────────────────────────────
-
-  Widget _buildTopBar({
-    required String title,
-    required bool showFontControls,
-    double? progressValue,
-    Widget? trailing,
-    VoidCallback? onBack,
-  }) {
-    return SafeArea(
-      bottom: false,
-      child: Container(
-        color: Colors.white,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: onBack ?? widget.onBack,
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded,
-                          size: 20, color: _purple),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1F2937))),
-                  ),
-                  if (trailing != null)
-                    trailing
-                  else if (showFontControls)
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: _decreaseFontSize,
-                          child: const Icon(Icons.text_fields_rounded,
-                              size: 18, color: Color(0xFF6B7280)),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: _increaseFontSize,
-                          child: const Icon(Icons.text_fields_rounded,
-                              size: 24, color: Color(0xFF6B7280)),
-                        ),
-                      ],
-                    )
-                  else
-                    const SizedBox(width: 40),
-                ],
-              ),
-            ),
-            if (progressValue != null)
-              LinearProgressIndicator(
-                value: progressValue,
-                minHeight: 4,
-                backgroundColor: const Color(0xFFE5E7EB),
-                valueColor: const AlwaysStoppedAnimation<Color>(_green),
-              ),
-            const Divider(height: 1, color: Color(0xFFE5E7EB)),
-          ],
+Widget _buildBreakdownItem({
+  required String label,
+  required int correct,
+  required int total,
+  required Color color,
+}) {
+  final double pct = total > 0 ? correct / total : 0.0;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF4B5563))),
+          Text('$correct/$total',
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1F2937))),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: pct,
+          minHeight: 10,
+          backgroundColor: const Color(0xFFE5E7EB),
+          valueColor: AlwaysStoppedAnimation<Color>(color),
         ),
       ),
+    ],
+  );
+}
+
+Future<void> _downloadPDFReport() async {
+  setState(() => _isGeneratingReport = true);
+  try {
+    // Use already-loaded child profile — same pattern as Quick Naming
+    final total = _questions.length;
+    final correctCount = _history.where((h) => h.correct).length;
+    final pct = total > 0 ? (correctCount / total * 100) : 0.0;
+
+    final historyData = _history
+        .map((h) => {
+      'prompt': h.question.display,
+      'spoken': h.spoken,
+      'correct': h.correct,
+    })
+        .toList();
+
+    final modeLabel = _mode == QuizMode.letterRecognition
+        ? 'Letter Recognition'
+        : _mode == QuizMode.letterSound
+        ? 'Letter Sounding'
+        : _mode == QuizMode.simpleWord
+        ? 'Simple Word'
+        : 'Nonsense Word';
+
+    final itemLabel = _mode == QuizMode.letterRecognition
+        ? 'Letter'
+        : _mode == QuizMode.letterSound
+        ? 'Letter Sound'
+        : 'Word';
+
+    final pdfBytes = await reportService.generateFunReport(
+      childName:    _childName ?? 'Student',
+      childAge:     _childAge,
+      modeName:     modeLabel,
+      itemLabel:    itemLabel,
+      scorePercent: pct,
+      history:      historyData,
     );
+
+    await reportService.downloadReport(pdfBytes, _childName ?? 'student');
+  } catch (e) {
+    debugPrint('Error generating report: $e');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to generate report: $e')),
+      );
+    }
+  } finally {
+    if (mounted) setState(() => _isGeneratingReport = false);
   }
+}
+
+// ── Shared top bar ────────────────────────────────────────────────────────
+
+Widget _buildTopBar({
+  required String title,
+  required bool showFontControls,
+  double? progressValue,
+  Widget? trailing,
+  VoidCallback? onBack,
+}) {
+  return SafeArea(
+    bottom: false,
+    child: Container(
+      color: Colors.white,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: onBack ?? widget.onBack,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 20, color: _purple),
+                  ),
+                ),
+                Expanded(
+                  child: Text(title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F2937))),
+                ),
+                if (trailing != null)
+                  trailing
+                else if (showFontControls)
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: _decreaseFontSize,
+                        child: const Icon(Icons.text_fields_rounded,
+                            size: 18, color: Color(0xFF6B7280)),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: _increaseFontSize,
+                        child: const Icon(Icons.text_fields_rounded,
+                            size: 24, color: Color(0xFF6B7280)),
+                      ),
+                    ],
+                  )
+                else
+                  const SizedBox(width: 40),
+              ],
+            ),
+          ),
+          if (progressValue != null)
+            LinearProgressIndicator(
+              value: progressValue,
+              minHeight: 4,
+              backgroundColor: const Color(0xFFE5E7EB),
+              valueColor: const AlwaysStoppedAnimation<Color>(_green),
+            ),
+          const Divider(height: 1, color: Color(0xFFE5E7EB)),
+        ],
+      ),
+    ),
+  );
+}
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2420,7 +2431,7 @@ class _ModeCard extends StatelessWidget {
               ),
               child: Center(
                   child:
-                      Text(mode.emoji, style: const TextStyle(fontSize: 24))),
+                  Text(mode.emoji, style: const TextStyle(fontSize: 24))),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -2546,8 +2557,8 @@ class _MicButton extends StatelessWidget {
                   colors: !enabled
                       ? [const Color(0xFFD1D5DB), const Color(0xFF9CA3AF)]
                       : listening
-                          ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
-                          : [const Color(0xFF10B981), const Color(0xFF059669)],
+                      ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
+                      : [const Color(0xFF10B981), const Color(0xFF059669)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -2564,12 +2575,12 @@ class _MicButton extends StatelessWidget {
               ),
               child: listening
                   ? Center(
-                      child: Icon(Icons.mic_rounded,
-                          size: 48 + (soundLevel.abs() / 4).clamp(0, 12),
-                          color: Colors.white),
-                    )
+                child: Icon(Icons.mic_rounded,
+                    size: 48 + (soundLevel.abs() / 4).clamp(0, 12),
+                    color: Colors.white),
+              )
                   : const Icon(Icons.mic_rounded,
-                      size: 48, color: Colors.white),
+                  size: 48, color: Colors.white),
             ),
           ],
         ),

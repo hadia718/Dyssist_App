@@ -8,7 +8,7 @@ import 'notification_service.dart';
 
 class PhonologicalAssessmentService {
 
-  static const _nPerCategory = 2;
+  static const _nPerCategory = 5;
   static const _normalResponseMs = 4000;
 
   static const _taskWeights = {

@@ -21,6 +21,7 @@ class PhonicsStorageService {
     required int correctAnswers,
     required int score,
     required int accuracyPercent,
+    required int sessionDurationMs, // Already here!
     required List<Map<String, dynamic>> history,
   }) async {
     final user = authService.currentUser;
@@ -37,6 +38,9 @@ class PhonicsStorageService {
       'correct_answers':  correctAnswers,
       'score':            score,
       'accuracy_percent': accuracyPercent,
+
+      // ADD THIS LINE BELOW:
+      'session_duration_ms': sessionDurationMs,
 
       // Full question-by-question breakdown
       'question_breakdown': history,

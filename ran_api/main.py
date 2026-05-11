@@ -149,28 +149,10 @@ def get_groq() -> Groq:
 
 # ─── Writing feature extraction ───────────────────────────────────────────────
 
-def _remove_shadows(img_bgr):
-    """
-    Normalize uneven illumination / shadows by subtracting a blurred
-    background estimate from each colour channel.
-    This mimics what CamScanner does — makes paper uniformly white.
-    """
-    rgb_planes = cv2.split(img_bgr)
-    result_planes = []
-    for plane in rgb_planes:
-        dilated = cv2.dilate(plane, np.ones((7, 7), np.uint8))
-        bg = cv2.medianBlur(dilated, 21)
-        diff = 255 - cv2.absdiff(plane, bg)
-        norm = cv2.normalize(diff, None, 0, 255, cv2.NORM_MINMAX)
-        result_planes.append(norm)
-    return cv2.merge(result_planes)
-
-
 def _deskew(binary):
     """
     Rotate the binary image to straighten slightly tilted pages.
-    Uses the minimum-area bounding rect of all ink pixels to find the angle.
-    Skips correction if the tilt is negligible (< 0.5 deg) or extreme (> 15 deg).
+    Skips correction if tilt is negligible (< 0.5 deg) or extreme (> 15 deg).
     """
     coords = np.column_stack(np.where(binary > 0))
     if len(coords) < 100:
@@ -190,53 +172,43 @@ def _deskew(binary):
 
 
 def preprocess_writing_image(image_path: str):
-    """
-    Load and preprocess handwriting image for feature extraction.
-
-    Pipeline (in order):
-      1. Resize to fixed width  — makes feature values resolution-independent
-      2. Shadow / lighting normalisation — removes uneven illumination
-      3. Grayscale conversion
-      4. CLAHE contrast enhancement
-      5. Gaussian blur (noise removal)
-      6. Adaptive binarisation (ink vs paper)
-      7. Dilation (connect broken strokes)
-      8. Deskew (straighten tilted pages)
-    """
+    """Load and preprocess handwriting image for feature extraction."""
     img = cv2.imread(image_path)
     if img is None:
         return None, None
 
-    # ── 1. Resize to fixed width (1 200 px) ──────────────────────────────────
+    # 1. Resize to fixed width — makes features resolution-independent
     TARGET_WIDTH = 1200
     h, w = img.shape[:2]
     if w != TARGET_WIDTH:
         scale = TARGET_WIDTH / w
         img = cv2.resize(img, (TARGET_WIDTH, int(h * scale)), interpolation=cv2.INTER_AREA)
 
-    # ── 2. Shadow removal ────────────────────────────────────────────────────
-    img = _remove_shadows(img)
+    # 2. Shadow removal — only if image has uneven lighting
+    gray_check = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    if _has_uneven_lighting(gray_check):
+        img = _remove_shadows(img)
 
-    # ── 3-4. Grayscale + CLAHE ───────────────────────────────────────────────
+    # 3. Grayscale + CLAHE
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     enhanced = clahe.apply(gray)
 
-    # ── 5. Gaussian blur ─────────────────────────────────────────────────────
+    # 4. Gaussian blur
     blurred = cv2.GaussianBlur(enhanced, (5, 5), 0)
 
-    # ── 6. Adaptive binarisation ─────────────────────────────────────────────
+    # 5. Adaptive binarisation
     binary = cv2.adaptiveThreshold(
         blurred, 255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
         cv2.THRESH_BINARY_INV, 21, 10,
     )
 
-    # ── 7. Dilation ──────────────────────────────────────────────────────────
+    # 6. Dilation
     kernel = np.ones((2, 2), np.uint8)
     binary = cv2.dilate(binary, kernel, iterations=1)
 
-    # ── 8. Deskew ────────────────────────────────────────────────────────────
+    # 7. Deskew
     binary = _deskew(binary)
 
     return enhanced, binary
@@ -464,25 +436,19 @@ def analyse_writing(image_path: str) -> dict:
 # ─── RAN Configuration ────────────────────────────────────────────────────────
 
 CATEGORY_POOLS: dict[str, list[str]] = {
-    "colors":  ["red", "blue", "green", "yellow", "orange", "purple", "pink", "black", "white", "brown"],
-    "animals": ["cat", "dog", "bird", "fish", "horse", "cow", "pig", "lion", "tiger", "bear"],
-    "shapes":  ["circle", "square", "triangle", "star", "diamond", "rectangle", "oval", "heart"],
+    "colors":  ["red", "blue", "green", "yellow"],
+    "animals": ["cat", "dog", "bird", "fish", "horse"],
+    "shapes":  ["circle", "square", "triangle", "star", "diamond"],
 }
 
 # Whisper prompt hints per category
 CATEGORY_PROMPTS: dict[str, str] = {
-    "colors":  "The speaker says color names one by one: red, blue, green, yellow, orange, purple, pink, black, white, brown.",
-    "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse, cow, pig, lion, tiger, bear.",
-    "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond, rectangle, oval, heart.",
+    "colors":  "The speaker says color names one by one: red, blue, green, yellow.",
+    "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse.",
+    "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond.",
 }
 
-# Sentinel returned by map_item when a word is not a filler but also not recognized.
-# Using a sentinel (instead of None) keeps position alignment intact.
-_UNKNOWN = "__unknown__"
-
-# Phonetic aliases per category → canonical item
-# None = pure filler/disfluency (skip entirely — does NOT consume a position)
-# Absent key → treated as _UNKNOWN (word is "heard" but unrecognized; DOES consume a position)
+# Phonetic aliases per category → canonical item (None = filler/disfluency)
 ITEM_ALIASES: dict[str, dict[str, str | None]] = {
     "colors": {
         # BLUE
@@ -501,23 +467,7 @@ ITEM_ALIASES: dict[str, dict[str, str | None]] = {
         "yellow":"yellow","yelo":"yellow","yedow":"yellow","yello":"yellow",
         "yelow":"yellow","yelloo":"yellow","yeloo":"yellow","yeloe":"yellow",
         "yell":"yellow","yallow":"yellow","jello":"yellow","yew":"yellow",
-        # ORANGE
-        "orange":"orange","ornge":"orange","orenge":"orange",
-        "orang":"orange","oranje":"orange","arange":"orange",
-        # PURPLE
-        "purple":"purple","purpl":"purple","perpul":"purple","purpel":"purple",
-        "perple":"purple","purp":"purple","puple":"purple","purpule":"purple",
-        # PINK
-        "pink":"pink","pnk":"pink","piink":"pink","pinkk":"pink",
-        # BLACK
-        "black":"black","blak":"black","blaack":"black","blac":"black",
-        # WHITE
-        "white":"white","wite":"white","whit":"white","wight":"white",
-        "withe":"white",
-        # BROWN
-        "brown":"brown","brwn":"brown","braun":"brown","bron":"brown",
-        "broun":"brown",
-        # FILLERS — skip entirely (None)
+        # FILLERS
         "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
     },
     "animals": {
@@ -533,24 +483,13 @@ ITEM_ALIASES: dict[str, dict[str, str | None]] = {
         # HORSE
         "horse":"horse","hourse":"horse","horss":"horse","hors":"horse",
         "hoarse":"horse","hose":"horse",
-        # COW
-        "cow":"cow","kow":"cow","couw":"cow","caw":"cow",
-        # PIG
-        "pig":"pig","pigg":"pig","piig":"pig",
-        # LION
-        "lion":"lion","loin":"lion","liyon":"lion","lyun":"lion","lian":"lion",
-        # TIGER
-        "tiger":"tiger","tigger":"tiger","tiegr":"tiger","tigr":"tiger",
-        "tyger":"tiger",
-        # BEAR
-        "bear":"bear","bare":"bear","baer":"bear","beare":"bear",
         # FILLERS
         "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
     },
     "shapes": {
         # CIRCLE
         "circle":"circle","circl":"circle","sircle":"circle","cercle":"circle",
-        "circul":"circle","cirkle":"circle",
+        "sircle":"circle","circul":"circle","cirkle":"circle",
         # SQUARE
         "square":"square","sqare":"square","squere":"square","squair":"square",
         "squar":"square","squaer":"square",
@@ -563,13 +502,6 @@ ITEM_ALIASES: dict[str, dict[str, str | None]] = {
         # DIAMOND
         "diamond":"diamond","dimond":"diamond","diamend":"diamond",
         "dymond":"diamond","diamand":"diamond","dimand":"diamond",
-        # RECTANGLE
-        "rectangle":"rectangle","rectangl":"rectangle","recangle":"rectangle",
-        "rectange":"rectangle","rectanguler":"rectangle","rektangle":"rectangle",
-        # OVAL
-        "oval":"oval","ovul":"oval","ovall":"oval","ovle":"oval",
-        # HEART
-        "heart":"heart","hert":"heart","haert":"heart","heartt":"heart",
         # FILLERS
         "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
     },
@@ -597,34 +529,23 @@ ABSOLUTE_HESITATION_S  = 1.5   # also flag if pause > 1.5 s regardless
 
 def map_item(word: str, category: str) -> str | None:
     """
-    Map a spoken word to its canonical item name for the given category.
-
-    Returns:
-        - The canonical item string (e.g. "red", "purple") if recognized.
-        - None  if the word is a pure filler ("uh", "um" …) — these are
-          skipped entirely and do NOT consume a position slot.
-        - _UNKNOWN sentinel string if the word is audible but unrecognized.
-          This DOES consume a position slot so subsequent alignments stay
-          correct (fixes the "purple skips and shifts every other item" bug).
+    Return canonical item string for the given category, or None for fillers.
+    Falls back to substring matching when the word isn't in the alias table.
     """
     aliases = ITEM_ALIASES.get(category, {})
     valid   = set(CATEGORY_POOLS.get(category, []))
 
     w = word.lower().strip().strip(".,!?-'\"")
 
-    # 1. Exact alias or filler lookup
     if w in aliases:
-        return aliases[w]  # None for fillers, canonical string otherwise
+        return aliases[w]
 
-    # 2. Substring / partial match against known valid items
+    # Substring / partial match fallback
     for item in valid:
         if item in w or w in item:
             return item
 
-    # 3. Word is audible but not in our vocabulary → occupy the slot as unknown
-    #    (returning None here was the original bug — it dropped the word and
-    #    shifted all subsequent comparisons by one position)
-    return _UNKNOWN
+    return None
 
 
 def get_age_norm(age: int) -> tuple[float, float]:
@@ -687,20 +608,19 @@ def analyse_ran(
         for w in transcription.words
     ]
 
-    # ── 2. Extract item sequence with timing ───────────────────────────────────
-    # IMPORTANT: map_item now returns _UNKNOWN (not None) for audible-but-unrecognized
-    # words, so we only skip pure fillers (None).  This preserves position alignment.
+    # ── 2. Extract item sequence with timing (including deduplication) ─────────
     spoken_items: list[dict] = []
+    last_item = None
     for w in all_words:
         c = map_item(w["word"], category)
-        if c is None:
-            continue                              # pure filler — skip, no slot
-        spoken_items.append({
-            "item":     c,                       # may be _UNKNOWN
-            "start":    w["start"],
-            "end":      w["end"],
-            "raw_word": w["word"],
-        })
+        if c is not None and c != last_item:         # None = filler, skip
+            spoken_items.append({
+                "item":     c,
+                "start":    w["start"],
+                "end":      w["end"],
+                "raw_word": w["word"],
+            })
+            last_item = c
         if len(spoken_items) == 5:
             break
 
@@ -708,14 +628,13 @@ def analyse_ran(
     if not spoken_items:
         for word in raw_text.split():
             c = map_item(word, category)
-            if c is None:
-                continue                          # filler — skip
-            spoken_items.append({
-                "item":     c,
-                "start":    None,
-                "end":      None,
-                "raw_word": word,
-            })
+            if c is not None and (not spoken_items or spoken_items[-1]["item"] != c):
+                spoken_items.append({
+                    "item":     c,
+                    "start":    None,
+                    "end":      None,
+                    "raw_word": word,
+                })
             if len(spoken_items) == 5:
                 break
 
@@ -753,40 +672,28 @@ def analyse_ran(
     accuracy_count = 0
 
     for i in range(5):
-        expected    = target_items[i]
-        canonical   = spoken_colors[i] if i < len(spoken_colors) else "nothing"
-        timing      = spoken_items[i]  if i < len(spoken_items)  else {}
-        raw_word_i  = timing.get("raw_word", "")
-
-        # For display: if we couldn't map the word, show WHAT was actually said
-        # (e.g. "magenta") instead of the internal sentinel.
-        spoken_display_i = (
-            raw_word_i if canonical == _UNKNOWN and raw_word_i
-            else canonical
-        )
-
-        # _UNKNOWN means something was said but we couldn't map it
-        correct = canonical not in ("nothing", _UNKNOWN) and canonical == expected
+        expected = target_items[i]
+        spoken   = spoken_colors[i] if i < len(spoken_colors) else "nothing"
+        timing   = spoken_items[i]  if i < len(spoken_items)  else {}
+        correct  = expected == spoken
         if correct:
             accuracy_count += 1
 
         if correct:
             error_type = "correct"
-        elif canonical == "nothing":
+        elif spoken == "nothing":
             error_type = "omission"
-        elif canonical == _UNKNOWN:
-            error_type = "intrusion"   # audible but completely unrecognized
-        elif canonical in valid_items:
+        elif spoken in valid_items:
             prev = spoken_colors[i - 1] if i > 0 else None
-            error_type = "perseveration" if canonical == prev else "substitution"
+            error_type = "perseveration" if spoken == prev else "substitution"
         else:
             error_type = "intrusion"
 
         item_results.append({
             "position":        i + 1,
             "expected":        expected,
-            "spoken":          spoken_display_i,   # actual word said, never _UNKNOWN
-            "raw_word":        raw_word_i,
+            "spoken":          spoken,
+            "raw_word":        timing.get("raw_word", ""),
             "correct":         correct,
             "error_type":      error_type,
             "articulation_ms": (
@@ -879,28 +786,16 @@ def analyse_ran(
                      if r["articulation_ms"] is not None]
     mean_artic_ms = round(statistics.mean(artic_times)) if artic_times else None
 
-    # Build the display list: for unrecognized words, use the actual raw_word
-    # (e.g. "magenta") so the UI shows exactly what the child said.
-    spoken_display = [
-        (si["raw_word"] if si["raw_word"] else "(unrecognized)")
-        if spoken_colors[idx] == _UNKNOWN
-        else spoken_colors[idx]
-        for idx, si in enumerate(spoken_items)
-    ]
-    # Pad to 5 with "nothing" if fewer than 5 items were spoken
-    while len(spoken_display) < 5:
-        spoken_display.append("nothing")
-
     return {
         # Raw transcript
         "raw_transcription": raw_text,
-        # Category
+        # Category (new)
         "category":          category,
         # Spoken sequence — new keys + legacy keys for old clients
-        "spoken_items":      spoken_display,
-        "spoken_colors":     spoken_display,   # legacy fallback
-        "target_items":      target_items,
-        "target_colors":     target_items,     # legacy fallback
+        "spoken_items":      spoken_colors,   # new
+        "spoken_colors":     spoken_colors,   # legacy fallback
+        "target_items":      target_items,    # new
+        "target_colors":     target_items,    # legacy fallback
         # Timing
         "naming_time_s":     naming_time,
         "mean_pause_ms":     round(mean_pause_ms) if mean_pause_ms else None,
@@ -977,27 +872,14 @@ async def analyze_ran_endpoint(
     # Parse and validate items
     try:
         items: list[str] = json.loads(raw_items)
-        if len(items) < 1 or len(items) > 5:
-            raise ValueError("wrong length")
-        invalid = [it for it in items if it not in valid_pool]
-        if invalid:
-            raise ValueError(f"invalid items: {invalid}")
-    except (json.JSONDecodeError, TypeError):
+        if len(items) != 5 or not all(it in valid_pool for it in items):
+            raise ValueError()
+    except Exception:
         raise HTTPException(
             status_code=422,
-            detail="target_items must be a JSON array of item strings.",
+            detail=f"target_items must be a JSON array of exactly 5 items "
+                   f"from {sorted(valid_pool)} for category '{category}'.",
         )
-    except ValueError as ve:
-        raise HTTPException(
-            status_code=422,
-            detail=f"target_items validation failed ({ve}). "
-                   f"Valid items for '{category}': {sorted(valid_pool)}.",
-        )
-
-    # Pad to exactly 5 if fewer items were sent (shouldn't happen normally)
-    while len(items) < 5:
-        import random
-        items.append(random.choice(list(valid_pool)))
 
     if student_age < 5 or student_age > 18:
         raise HTTPException(status_code=422,
