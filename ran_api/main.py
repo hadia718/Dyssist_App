@@ -390,16 +390,16 @@ def analyse_writing(image_path: str) -> dict:
 # ─── RAN Configuration ────────────────────────────────────────────────────────
 
 CATEGORY_POOLS: dict[str, list[str]] = {
-    "colors":  ["red", "blue", "green", "yellow"],
-    "animals": ["cat", "dog", "bird", "fish", "horse"],
-    "shapes":  ["circle", "square", "triangle", "star", "diamond"],
+    "colors":  ["red", "blue", "green", "yellow", "orange", "purple", "pink", "black", "white", "brown"],
+    "animals": ["cat", "dog", "bird", "fish", "horse", "cow", "pig", "lion", "tiger", "bear"],
+    "shapes":  ["circle", "square", "triangle", "star", "diamond", "rectangle", "oval", "heart"],
 }
 
 # Whisper prompt hints per category
 CATEGORY_PROMPTS: dict[str, str] = {
-    "colors":  "The speaker says color names one by one: red, blue, green, yellow.",
-    "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse.",
-    "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond.",
+    "colors":  "The speaker says color names one by one: red, blue, green, yellow, orange, purple, pink, black, white, brown.",
+    "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse, cow, pig, lion, tiger, bear.",
+    "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond, rectangle, oval, heart.",
 }
 
 # Phonetic aliases per category → canonical item (None = filler/disfluency)
@@ -421,6 +421,21 @@ ITEM_ALIASES: dict[str, dict[str, str | None]] = {
         "yellow":"yellow","yelo":"yellow","yedow":"yellow","yello":"yellow",
         "yelow":"yellow","yelloo":"yellow","yeloo":"yellow","yeloe":"yellow",
         "yell":"yellow","yallow":"yellow","jello":"yellow","yew":"yellow",
+        # ORANGE
+        "orange":"orange","ornge":"orange","orang":"orange","orenge":"orange",
+        "orangee":"orange","arange":"orange","ornage":"orange",
+        # PURPLE
+        "purple":"purple","purpl":"purple","perple":"purple","perpel":"purple",
+        "purpel":"purple","prple":"purple","purpul":"purple",
+        # PINK
+        "pink":"pink","pnk":"pink","pinkk":"pink","piink":"pink","pinck":"pink",
+        # BLACK
+        "black":"black","blak":"black","blac":"black","blackk":"black","blaak":"black",
+        # WHITE
+        "white":"white","wite":"white","whit":"white","wight":"white","whyte":"white",
+        "white":"white",
+        # BROWN
+        "brown":"brown","bron":"brown","brwn":"brown","brownn":"brown","broun":"brown",
         # FILLERS
         "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
     },
@@ -437,13 +452,25 @@ ITEM_ALIASES: dict[str, dict[str, str | None]] = {
         # HORSE
         "horse":"horse","hourse":"horse","horss":"horse","hors":"horse",
         "hoarse":"horse","hose":"horse",
+        # COW
+        "cow":"cow","kow":"cow","coww":"cow","caw":"cow","cowe":"cow",
+        # PIG
+        "pig":"pig","pigg":"pig","pigt":"pig","piig":"pig","peeg":"pig",
+        # LION
+        "lion":"lion","loin":"lion","lyun":"lion","lien":"lion","lyion":"lion",
+        "lyan":"lion",
+        # TIGER
+        "tiger":"tiger","tigger":"tiger","tger":"tiger","tyger":"tiger",
+        "tigr":"tiger","tigar":"tiger",
+        # BEAR
+        "bear":"bear","bare":"bear","beer":"bear","bearr":"bear","bere":"bear",
         # FILLERS
         "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
     },
     "shapes": {
         # CIRCLE
         "circle":"circle","circl":"circle","sircle":"circle","cercle":"circle",
-        "sircle":"circle","circul":"circle","cirkle":"circle",
+        "circul":"circle","cirkle":"circle",
         # SQUARE
         "square":"square","sqare":"square","squere":"square","squair":"square",
         "squar":"square","squaer":"square",
@@ -456,6 +483,16 @@ ITEM_ALIASES: dict[str, dict[str, str | None]] = {
         # DIAMOND
         "diamond":"diamond","dimond":"diamond","diamend":"diamond",
         "dymond":"diamond","diamand":"diamond","dimand":"diamond",
+        # RECTANGLE
+        "rectangle":"rectangle","rectange":"rectangle","recangle":"rectangle",
+        "rectangl":"rectangle","rectanle":"rectangle","retangle":"rectangle",
+        "rectangel":"rectangle",
+        # OVAL
+        "oval":"oval","ovul":"oval","ovall":"oval","ovale":"oval","ovel":"oval",
+        "ovol":"oval",
+        # HEART
+        "heart":"heart","hert":"heart","haert":"heart","heartt":"heart",
+        "hert":"heart","hart":"heart",
         # FILLERS
         "uh":None,"um":None,"ah":None,"er":None,"hmm":None,
     },

@@ -2,12 +2,11 @@ import 'dart:async';
 import '../services/supabase_client.dart';
 import '../services/auth_service.dart';
 import 'assessment_models.dart';
-import 'notification_service.dart';
 
 // ── Service ───────────────────────────────────────────────────
 
 class PhonologicalAssessmentService {
-
+  // 5 categories × 5 questions = 25 total questions
   static const _nPerCategory = 5;
   static const _normalResponseMs = 4000;
 
@@ -21,28 +20,54 @@ class PhonologicalAssessmentService {
 
   // ── Fetch questions ───────────────────────────────────────
 
+  /// Fetches a randomized set of 25 questions (5 per category × 5 categories).
   Future<List<AssessmentQuestion>> fetchSessionQuestions() async {
     final List<AssessmentQuestion> all = [];
+
     for (final cat in _taskWeights.keys) {
-      final res = await supabase
-          .from('assessment_questions')
-          .select()
-          .eq('task_category', cat)
-          .limit(12);
+      try {
+        final res = await supabase
+            .from('assessment_questions')
+            .select()
+            .eq('task_category', cat)
+            .limit(15); // fetch extra pool to randomise from
 
-      final rows = (res as List).map((e) {
-        final q = AssessmentQuestion.fromMap(e as Map<String, dynamic>);
-        return q;
-      }).toList();
+        final rows = <AssessmentQuestion>[];
+        for (final e in (res as List)) {
+          try {
+            rows.add(AssessmentQuestion.fromMap(e as Map<String, dynamic>));
+          } catch (parseErr) {
+            // Skip individual rows that have missing/null required fields
+            // rather than crashing the whole load.
+            // ignore: avoid_print
+            print('[SoundGames] Skipping malformed row in "$cat": $parseErr');
+          }
+        }
 
-      rows.shuffle();
-      all.addAll(rows.take(_nPerCategory));
+        rows.shuffle();
+        all.addAll(rows.take(_nPerCategory));
+      } catch (fetchErr) {
+        // Surface per-category failures so they're visible in logs,
+        // but don't abort the entire session — remaining categories still load.
+        // ignore: avoid_print
+        print('[SoundGames] Failed to fetch category "$cat": $fetchErr');
+      }
     }
+
     all.shuffle();
+
+    if (all.isEmpty) {
+      throw Exception(
+        'No questions could be loaded. '
+            'Check Supabase RLS policies on assessment_questions '
+            'and ensure all 5 task categories have at least $_nPerCategory rows.',
+      );
+    }
+
     return all;
   }
 
-// Add this public method:
+  /// Gets the currently active child profile for the logged-in parent.
   Future<Map<String, dynamic>?> getCurrentChild() async {
     final user = authService.currentUser;
     if (user == null) return null;
@@ -53,6 +78,7 @@ class PhonologicalAssessmentService {
         .maybeSingle();
   }
 
+  /// Generates a public URL for audio assets stored in Supabase Storage.
   String? getAudioUrl(String? filename) {
     if (filename == null) return null;
     return supabase.storage
@@ -62,18 +88,21 @@ class PhonologicalAssessmentService {
 
   // ── Session lifecycle ─────────────────────────────────────
 
+  /// Initializes a new assessment session record in Supabase.
   Future<String> startSession() async {
-    final child = await _getCurrentChild();
+    final child = await getCurrentChild();
 
     final res = await supabase.from('assessment_sessions').insert({
       'child_name': child?['name'],
       'age': child?['age'],
       'child_id': child?['id'],
+      'created_at': DateTime.now().toIso8601String(),
     }).select('id').single();
 
     return res['id'] as String;
   }
 
+  /// Saves an individual question response during the quiz.
   Future<void> saveResult({
     required String sessionId,
     required AssessmentResult result,
@@ -88,9 +117,11 @@ class PhonologicalAssessmentService {
     });
   }
 
+  /// Finalizes the session, calculates the score, and updates the record.
   Future<ScoreResult> completeSession({
     required String sessionId,
     required List<AssessmentResult> results,
+    int? sessionDurationMs,
   }) async {
     final score = _scoreSession(results);
 
@@ -99,19 +130,13 @@ class PhonologicalAssessmentService {
       'total_score': score.totalScore,
       'risk_level': score.riskLevel,
       'score_breakdown': score.scoreBreakdown,
+      'session_duration_ms': sessionDurationMs ?? 0,
     }).eq('id', sessionId);
-
-    // Fire-and-forget notification to parent + all teachers
-    NotificationService.sendAssessmentNotification(
-      assessmentType: 'Sound Games',
-      score: score.totalScore.round(),
-      riskLevel: score.riskLabel,
-    );
 
     return score;
   }
 
-  // ── Scoring engine (mirrors Python notebook) ──────────────
+  // ── Scoring engine ────────────────────────────────────────
 
   ScoreResult _scoreSession(List<AssessmentResult> results) {
     double weightedScore = 0;
@@ -129,7 +154,8 @@ class PhonologicalAssessmentService {
         maxScore += weight * 100;
         if (r.isCorrect) {
           final t = r.responseTimeMs / _normalResponseMs;
-          final tFactor = t <= 1.0 ? 1.0 : (1.0 - (t - 1.0) * 0.15).clamp(0.5, 1.0);
+          final tFactor =
+          t <= 1.0 ? 1.0 : (1.0 - (t - 1.0) * 0.15).clamp(0.5, 1.0);
           weightedScore += weight * 100 * tFactor;
           correct++;
         }
@@ -180,18 +206,6 @@ class PhonologicalAssessmentService {
         scoreBreakdown: breakdown,
       );
     }
-  }
-
-  // ── Helper ────────────────────────────────────────────────
-
-  Future<Map<String, dynamic>?> _getCurrentChild() async {
-    final user = authService.currentUser;
-    if (user == null) return null;
-    return await supabase
-        .from('children')
-        .select()
-        .eq('parent_id', user.id)
-        .maybeSingle();
   }
 }
 

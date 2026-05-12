@@ -41,7 +41,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
 
   // ── Writing prompt (copy-sentence for better screening) ───────
   static const String _prompt =
-      'The quick brown fox jumps over the lazy dog.';
+      'My big brown dog likes to play in the garden everyday. I put on my blue jacket and went outside with him because the weather was beautiful. We saw a little bird sitting on a bush near the bed of red and yellow flowers. I tried to be quiet so i did not scare it away. My friend came over and we both watched the bird together. When it flew away, we decided to go back inside and draw pictures of what we had seen.';
 
   final ImagePicker _picker = ImagePicker();
 

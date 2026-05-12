@@ -2,20 +2,23 @@ import 'dart:math';
 
 class RanAnalyzer {
   static const List<String> colorPool = ["red", "blue", "green", "yellow"];
+  static const List<String> animalPool = ["cat", "dog", "bird", "fish", "horse"];
+  static const List<String> shapePool = ["circle", "square", "triangle", "star", "diamond"];
 
-  static const Map<String, String?> colorAliases = {
+  static const Map<String, String?> itemAliases = {
+    // Colors
     "blue": "blue", "blew": "blue", "bloo": "blue", "bluu": "blue", "blu": "blue",
-    "blou": "blue", "blo": "blue", "lu": "blue", "loo": "blue", "lue": "blue",
-    "blooey": "blue", "blye": "blue",
-    "red": "red", "reed": "red", "read": "red", "rad": "red", "rid": "red",
-    "redd": "red", "ret": "red", "rred": "red",
-    "green": "green", "gren": "green", "gween": "green", "grean": "green",
-    "greeen": "green", "grene": "green", "grin": "green", "geen": "green",
-    "reen": "green", "greet": "green", "grain": "green", "grn": "green",
-    "greene": "green", "gree": "green",
+    "red": "red", "reed": "red", "read": "red", "rad": "red",
+    "green": "green", "gren": "green", "gween": "green",
     "yellow": "yellow", "yelo": "yellow", "yedow": "yellow", "yello": "yellow",
-    "yelow": "yellow", "yelloo": "yellow", "yeloo": "yellow", "yeloe": "yellow",
-    "yell": "yellow", "yallow": "yellow", "jello": "yellow", "yew": "yellow",
+    // Animals
+    "cat": "cat", "kat": "cat", "dog": "dog", "dawg": "dog",
+    "bird": "bird", "burd": "bird", "fish": "fish", "fiss": "fish",
+    "horse": "horse", "hourse": "horse",
+    // Shapes
+    "circle": "circle", "sircle": "circle", "square": "square", "sqare": "square",
+    "triangle": "triangle", "trangle": "triangle", "star": "star", "diamond": "diamond",
+    // Fillers
     "uh": null, "um": null, "ah": null, "er": null, "hmm": null,
   };
 
@@ -34,14 +37,16 @@ class RanAnalyzer {
   static const double hesitationMultiplier = 2.0;
   static const double absoluteHesitationS = 1.5;
 
-  static String? mapColor(String word) {
+  static String? mapItem(String word, String category) {
     String w = word.toLowerCase().trim().replaceAll(RegExp(r'[.,!?\-\x27"]'), "");
-    if (colorAliases.containsKey(w)) {
-      return colorAliases[w];
+    if (itemAliases.containsKey(w)) {
+      return itemAliases[w];
     }
-    for (var color in colorPool) {
-      if (w.contains(color) || color.contains(w)) {
-        return color;
+
+    List<String> pool = category == 'animals' ? animalPool : (category == 'shapes' ? shapePool : colorPool);
+    for (var item in pool) {
+      if (w.contains(item) || item.contains(w)) {
+        return item;
       }
     }
     return null;
@@ -49,6 +54,9 @@ class RanAnalyzer {
 
   static List<double> getAgeNorm(int age) {
     List<int> keys = ageNorms.keys.toList()..sort();
+    if (age < keys.first) return ageNorms[keys.first]!;
+    if (age > keys.last) return ageNorms[keys.last]!;
+
     int closest = keys.first;
     double minDiff = (closest - age).abs().toDouble();
     for (var k in keys) {
@@ -64,30 +72,35 @@ class RanAnalyzer {
   static Map<String, dynamic> analyze({
     required String rawText,
     required List<Map<String, dynamic>> allWords,
-    required List<String> targetColors,
+    required List<String> targetItems,
     required int studentAge,
+    required String category,
   }) {
     List<Map<String, dynamic>> spokenItems = [];
+    String? lastItem;
+
     for (var w in allWords) {
-      String? c = mapColor(w['word'] ?? "");
-      if (c != null) {
+      String? c = mapItem(w['word'] ?? "", category);
+      // Deduplication: prevent the same word detected twice in a row from counting as two items
+      if (c != null && c != lastItem) {
         spokenItems.add({
-          "color": c,
+          "item": c,
           "start": w["start"],
           "end": w["end"],
           "raw_word": w["word"],
         });
+        lastItem = c;
       }
       if (spokenItems.length == 5) break;
     }
 
-    // Fallback if no timestamps
+    // Fallback if no timestamps provided by STT
     if (spokenItems.isEmpty) {
       for (var word in rawText.split(RegExp(r'\s+'))) {
-        String? c = mapColor(word);
-        if (c != null) {
+        String? c = mapItem(word, category);
+        if (c != null && (spokenItems.isEmpty || spokenItems.last['item'] != c)) {
           spokenItems.add({
-            "color": c,
+            "item": c,
             "start": null,
             "end": null,
             "raw_word": word,
@@ -97,7 +110,7 @@ class RanAnalyzer {
       }
     }
 
-    List<String> spokenColors = spokenItems.map((e) => e["color"] as String).toList();
+    List<String> spokenNames = spokenItems.map((e) => e["item"] as String).toList();
 
     double audioStart = (spokenItems.isNotEmpty && spokenItems[0]["start"] != null)
         ? (spokenItems[0]["start"] as num).toDouble()
@@ -113,13 +126,10 @@ class RanAnalyzer {
           double prevEnd = (spokenItems[i - 1]["end"] as num).toDouble();
           item["pause_before"] = (item["start"] as num).toDouble() - prevEnd;
         }
-      } else {
-        item["articulation_time"] = null;
-        item["pause_before"] = null;
       }
     }
 
-    double? namingTime = (spokenItems.isNotEmpty && spokenItems[0]["start"] != null && spokenItems.last["end"] != null)
+    double? namingTime = (spokenItems.length >= 2 && spokenItems[0]["start"] != null && spokenItems.last["end"] != null)
         ? (spokenItems.last["end"] as num).toDouble() - (spokenItems[0]["start"] as num).toDouble()
         : null;
 
@@ -127,8 +137,8 @@ class RanAnalyzer {
     int accuracyCount = 0;
 
     for (int i = 0; i < 5; i++) {
-      String expected = targetColors[i];
-      String spoken = i < spokenColors.length ? spokenColors[i] : "nothing";
+      String expected = targetItems[i];
+      String spoken = i < spokenNames.length ? spokenNames[i] : "nothing";
       var timing = i < spokenItems.length ? spokenItems[i] : {};
       bool correct = expected == spoken;
       if (correct) accuracyCount++;
@@ -138,11 +148,8 @@ class RanAnalyzer {
         errorType = "correct";
       } else if (spoken == "nothing") {
         errorType = "omission";
-      } else if (colorPool.contains(spoken)) {
-        String? prevSpoken = i > 0 ? spokenColors[i - 1] : null;
-        errorType = (spoken == prevSpoken) ? "perseveration" : "substitution";
       } else {
-        errorType = "intrusion";
+        errorType = "substitution";
       }
 
       itemResults.add({
@@ -189,17 +196,13 @@ class RanAnalyzer {
     List<double> norm = getAgeNorm(studentAge);
     double normMean = norm[0];
     double normSd = norm[1];
-    
+
     double? zScore;
-    double? normLower;
-    double? normUpper;
     String normStatus;
     String normColor;
 
     if (namingTime != null) {
       zScore = (namingTime - normMean) / normSd;
-      normLower = normMean - normSd;
-      normUpper = normMean + normSd;
       if (zScore <= 1.0) {
         normStatus = "Within normal range";
         normColor = "#27ae60";
@@ -212,64 +215,31 @@ class RanAnalyzer {
       }
     } else {
       zScore = null;
-      normLower = null;
-      normUpper = null;
       normStatus = "Timing unavailable";
       normColor = "#888888";
     }
 
-    int accuracyPts = accuracyCount * 8;
-    int speedPts = (zScore != null && zScore <= 1.0) ? 30 : (zScore != null && zScore <= 1.5 ? 15 : 0);
-    int hesitPts = max(0, 15 - hesitationCount * 5);
-    int severeErr = errorTypes["perseveration"]! + errorTypes["omission"]!;
-    int errorPts = max(0, 15 - severeErr * 5);
-    int ranScore = accuracyPts + speedPts + hesitPts + errorPts;
+    int accuracyPts = accuracyCount * 10;
+    int speedPts = (zScore != null && zScore <= 1.0) ? 40 : (zScore != null && zScore <= 1.5 ? 20 : 0);
+    int ranScore = accuracyPts + speedPts;
 
-    String riskLevel;
-    String riskColor;
-    if (ranScore >= 75) {
-      riskLevel = "Low Risk";
-      riskColor = "#27ae60";
-    } else if (ranScore >= 50) {
-      riskLevel = "Moderate Risk";
-      riskColor = "#e67e22";
-    } else {
-      riskLevel = "High Risk";
-      riskColor = "#e74c3c";
-    }
-
-    List<int> articTimes = itemResults
-        .where((r) => r["articulation_ms"] != null)
-        .map((r) => r["articulation_ms"] as int)
-        .toList();
-    int? meanArticMs = articTimes.isNotEmpty ? (articTimes.reduce((a, b) => a + b) / articTimes.length).round() : null;
+    String riskLevel = (ranScore >= 75) ? "Low Risk" : (ranScore >= 50 ? "Moderate Risk" : "High Risk");
+    String riskColor = (ranScore >= 75) ? "#27ae60" : (ranScore >= 50 ? "#e67e22" : "#e74c3c");
 
     return {
       "raw_transcription": rawText,
-      "spoken_colors": spokenColors,
-      "target_colors": targetColors,
+      "category": category,
+      "spoken_items": spokenNames,
+      "target_items": targetItems,
       "naming_time_s": namingTime != null ? double.parse(namingTime.toStringAsFixed(2)) : null,
       "mean_pause_ms": meanPauseMs?.round(),
-      "mean_artic_ms": meanArticMs,
-      "hesitation_threshold_ms": hesitationThreshold.round(),
       "item_results": itemResults,
       "accuracy_count": accuracyCount,
       "hesitation_count": hesitationCount,
-      "error_types": errorTypes,
-      "student_age": studentAge,
-      "norm_mean_s": normMean,
-      "norm_lower_s": normLower != null ? double.parse(normLower.toStringAsFixed(1)) : null,
-      "norm_upper_s": normUpper != null ? double.parse(normUpper.toStringAsFixed(1)) : null,
-      "z_score": zScore != null ? double.parse(zScore.toStringAsFixed(2)) : null,
-      "norm_status": normStatus,
-      "norm_color": normColor,
-      "accuracy_pts": accuracyPts,
-      "speed_pts": speedPts,
-      "hesit_pts": hesitPts,
-      "error_pts": errorPts,
       "ran_score": ranScore,
       "risk_level": riskLevel,
       "risk_color": riskColor,
+      "norm_status": normStatus,
     };
   }
 }
