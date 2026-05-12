@@ -149,68 +149,22 @@ def get_groq() -> Groq:
 
 # ─── Writing feature extraction ───────────────────────────────────────────────
 
-def _deskew(binary):
-    """
-    Rotate the binary image to straighten slightly tilted pages.
-    Skips correction if tilt is negligible (< 0.5 deg) or extreme (> 15 deg).
-    """
-    coords = np.column_stack(np.where(binary > 0))
-    if len(coords) < 100:
-        return binary
-    angle = cv2.minAreaRect(coords)[-1]
-    if angle < -45:
-        angle = 90 + angle
-    if abs(angle) < 0.5 or abs(angle) > 15:
-        return binary
-    h, w = binary.shape
-    M = cv2.getRotationMatrix2D((w // 2, h // 2), angle, 1.0)
-    return cv2.warpAffine(
-        binary, M, (w, h),
-        flags=cv2.INTER_CUBIC,
-        borderMode=cv2.BORDER_REPLICATE,
-    )
-
-
 def preprocess_writing_image(image_path: str):
     """Load and preprocess handwriting image for feature extraction."""
     img = cv2.imread(image_path)
     if img is None:
         return None, None
-
-    # 1. Resize to fixed width — makes features resolution-independent
-    TARGET_WIDTH = 1200
-    h, w = img.shape[:2]
-    if w != TARGET_WIDTH:
-        scale = TARGET_WIDTH / w
-        img = cv2.resize(img, (TARGET_WIDTH, int(h * scale)), interpolation=cv2.INTER_AREA)
-
-    # 2. Shadow removal — only if image has uneven lighting
-    gray_check = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    if _has_uneven_lighting(gray_check):
-        img = _remove_shadows(img)
-
-    # 3. Grayscale + CLAHE
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     enhanced = clahe.apply(gray)
-
-    # 4. Gaussian blur
     blurred = cv2.GaussianBlur(enhanced, (5, 5), 0)
-
-    # 5. Adaptive binarisation
     binary = cv2.adaptiveThreshold(
         blurred, 255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
         cv2.THRESH_BINARY_INV, 21, 10,
     )
-
-    # 6. Dilation
     kernel = np.ones((2, 2), np.uint8)
     binary = cv2.dilate(binary, kernel, iterations=1)
-
-    # 7. Deskew
-    binary = _deskew(binary)
-
     return enhanced, binary
 
 
