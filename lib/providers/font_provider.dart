@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class FontProvider extends ChangeNotifier {
-  String _fontFamily = 'OpenDyslexic'; // default
+  String _fontFamily = 'Nunito'; // Default for parent/teacher/admin screens // default
 
   String get fontFamily => _fontFamily;
 

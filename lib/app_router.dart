@@ -287,7 +287,12 @@ class AppRouter {
             builder: (context) => ChildDashboardScreen(
               onLogout: () => Navigator.pushNamedAndRemoveUntil(
                 context,
-                AppRoutes.returningUser,  // ← this is the logout destination
+                AppRoutes.returningUser,
+                    (route) => false,
+              ),
+              onSwitchToParentDashboard: () => Navigator.pushNamedAndRemoveUntil(
+                context,
+                AppRoutes.parentDashboard,
                     (route) => false,
               ),
             )

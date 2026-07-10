@@ -14,6 +14,8 @@ import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
 import '../../services/child_service.dart';
+import '../../services/auth_service.dart';
+import '../../services/supabase_client.dart';
 import '../teacher/assignment_details_screen.dart';
 
 class ChildDashboardScreen extends StatefulWidget {
@@ -40,6 +42,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   bool _showPinSheet = false;
   String _pin = '';
   String _pinError = '';
+  String? _parentPin; // null = no PIN set (skip verification)
+  bool _pinLoaded = false;
   String _selectedCategory = 'All';
 
   int _level = 5;
@@ -76,6 +80,27 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     _floatAnim2 = Tween<double>(begin: 0, end: 20).animate(
       CurvedAnimation(parent: _floatController2, curve: Curves.easeInOut),
     );
+    _loadParentPin();
+  }
+
+  Future<void> _loadParentPin() async {
+    try {
+      final user = authService.currentUser;
+      if (user == null) { setState(() => _pinLoaded = true); return; }
+      final data = await supabase
+          .from('profiles')
+          .select('pin')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (mounted) {
+        setState(() {
+          _parentPin = data?['pin'] as String?; // null if not set
+          _pinLoaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _pinLoaded = true);
+    }
   }
 
   @override
@@ -97,7 +122,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       });
       if (_pin.length == 4) {
         Future.delayed(const Duration(milliseconds: 100), () {
-          if (_pin == '1234') {
+          if (_pin == (_parentPin ?? '')) {
             setState(() {
               _showPinSheet = false;
               _pin = '';
@@ -438,7 +463,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
               // Parent Gate
               GestureDetector(
-                onTap: () => setState(() => _showPinSheet = true),
+                onTap: () {
+                  if (!_pinLoaded) return; // wait until PIN is fetched
+                  if (_parentPin == null || _parentPin!.isEmpty) {
+                    // No PIN set — go directly to parent dashboard
+                    widget.onSwitchToParentDashboard?.call();
+                  } else {
+                    setState(() => _showPinSheet = true);
+                  }
+                },
                 child: Container(
                   width: 40,
                   height: 40,

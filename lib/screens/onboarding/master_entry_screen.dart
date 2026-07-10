@@ -109,20 +109,9 @@ class MasterEntryScreen extends StatelessWidget {
 
   // ── Parent signup sub-flow ─────────────────────────────────
   void _parentSignUpFlow(BuildContext context, Map<String, dynamic>? data) {
-    Navigator.pushNamed(
-      context,
-      AppRoutes.secureParent,
-      arguments: {
-        'onSetPIN': () => Navigator.pushNamed(
-          context,
-          AppRoutes.setPin,
-          arguments: {
-            'onComplete': () => _goToParentOnboarding(context, data),
-          },
-        ),
-        'onSkip': () => _goToParentOnboarding(context, data),
-      },
-    );
+    // Go straight to onboarding questions first.
+    // PIN is offered at the END, after child profile is created.
+    _goToParentOnboarding(context, data);
   }
 
   void _goToParentOnboarding(BuildContext context, Map<String, dynamic>? data) {
@@ -137,10 +126,29 @@ class MasterEntryScreen extends StatelessWidget {
               AppRoutes.childProfileSetup,
               arguments: {
                 'parentProfile': profile,
-                'onComplete': () => Navigator.pushNamedAndRemoveUntil(
-                    context, AppRoutes.returningUser, (_) => false),
+                'onComplete': () => _offerPinSetup(context),
               },
             ),
+      },
+    );
+  }
+
+  /// After child profile is done, optionally offer PIN setup before dashboard.
+  void _offerPinSetup(BuildContext context) {
+    Navigator.pushNamed(
+      context,
+      AppRoutes.secureParent,
+      arguments: {
+        'onSetPIN': () => Navigator.pushNamed(
+          context,
+          AppRoutes.setPin,
+          arguments: {
+            'onComplete': () => Navigator.pushNamedAndRemoveUntil(
+                context, AppRoutes.returningUser, (_) => false),
+          },
+        ),
+        'onSkip': () => Navigator.pushNamedAndRemoveUntil(
+            context, AppRoutes.returningUser, (_) => false),
       },
     );
   }

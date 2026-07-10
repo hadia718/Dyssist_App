@@ -324,42 +324,42 @@ class _QuestCardState extends State<_QuestCard>
 
                       // Card content
                       Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             // Emoji circle
                             Container(
-                              width: 70,
-                              height: 70,
+                              width: 58,
+                              height: 58,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.2),
                                 shape: BoxShape.circle,
                               ),
                               alignment: Alignment.center,
                               child: Text(q.emoji,
-                                  style: const TextStyle(fontSize: 36)),
+                                  style: const TextStyle(fontSize: 28)),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
 
                             // Title
                             Text(
                               q.title,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 3),
 
                             // Description
                             Text(
                               q.description,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 11,
                                 color: Color(0xE6FFFFFF),
                                 height: 1.3,
                               ),

@@ -9,3 +9,5 @@ build/
 assets/.env
 
 .idea/libraries/
+
+android/.kotlin/
