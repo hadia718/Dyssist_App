@@ -843,7 +843,7 @@ def transcribe_handwriting_image(image_path: str) -> str:
         ext = "jpeg"
 
     payload = {
-        "model": "baidu/qianfan-ocr-fast:free",
+        "model": "openrouter/free",
         "messages": [
             {
                 "role": "user",
@@ -893,6 +893,15 @@ def transcribe_handwriting_image(image_path: str) -> str:
     if not text:
         raise RuntimeError(
             "Could not read any text in that photo. Try a clearer, well-lit picture."
+        )
+
+    # Guard against the router occasionally handing back something that
+    # isn't a transcription at all (e.g. a stray safety-classifier reply
+    # instead of doing the requested task). A real transcription of a
+    # child's sentence is virtually never this short.
+    if len(text.split()) < 3:
+        raise RuntimeError(
+            "Couldn't read that photo properly. Try again, or use a clearer picture."
         )
 
     return text
