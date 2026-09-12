@@ -955,7 +955,7 @@ If there are no errors, return the text unchanged with an empty "changes" array.
 
     groq = get_groq()
     response = groq.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": raw_text},
