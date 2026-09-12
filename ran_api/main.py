@@ -843,7 +843,7 @@ def transcribe_handwriting_image(image_path: str) -> str:
         ext = "jpeg"
 
     payload = {
-        "model": "openrouter/free",
+        "model": "baidu/qianfan-ocr-fast:free",
         "messages": [
             {
                 "role": "user",
