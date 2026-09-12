@@ -10,6 +10,7 @@ import os
 import json
 import base64
 import difflib
+import traceback
 import statistics
 import subprocess
 import tempfile
@@ -1185,8 +1186,15 @@ async def writing_helper_endpoint(
         }
     except HTTPException:
         raise
-    except RuntimeError as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        # Anything uncaught here would otherwise crash past FastAPI's normal
+        # response handling, which means the CORS middleware never gets to
+        # add its headers to the error response -- the browser then reports
+        # a misleading "blocked by CORS" error instead of showing what
+        # actually went wrong. Catching everything and returning a proper
+        # HTTPException keeps the response going through the normal path.
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Writing helper failed: {e}")
     finally:
         if tmp_path:
             try:
