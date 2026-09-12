@@ -8,10 +8,14 @@ Deploy to Render.com (free tier) — set GROQ_API_KEY as environment variable.
 
 import os
 import json
+import base64
+import difflib
 import statistics
 import subprocess
 import tempfile
 from pathlib import Path
+
+import httpx
 
 import cv2
 import numpy as np
@@ -817,6 +821,168 @@ def analyse_ran(
     }
 
 
+# ─── Writing Helper (stateless — nothing persisted server-side) ──────────────
+
+def transcribe_handwriting_image(image_path: str) -> str:
+    """
+    Use a free vision-capable model via OpenRouter to literally transcribe a
+    photo of a child's handwriting — including spelling errors — so the
+    correction step below has the child's actual writing to work with, not
+    an already-cleaned-up version.
+    """
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set")
+
+    with open(image_path, "rb") as f:
+        image_b64 = base64.b64encode(f.read()).decode("utf-8")
+
+    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
+    if ext == "jpg":
+        ext = "jpeg"
+
+    payload = {
+        "model": "openrouter/free",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": (
+                            "Transcribe exactly what is handwritten in this image. "
+                            "Include every spelling mistake, letter reversal, and "
+                            "error exactly as written -- do NOT correct or improve "
+                            "anything. Return ONLY the transcribed text, nothing "
+                            "else, no commentary. If nothing is legible, return an "
+                            "empty string."
+                        ),
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/{ext};base64,{image_b64}"},
+                    },
+                ],
+            }
+        ],
+        "temperature": 0,
+    }
+
+    resp = httpx.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json=payload,
+        timeout=60,
+    )
+
+    if resp.status_code != 200:
+        raise RuntimeError(
+            f"OpenRouter transcription failed ({resp.status_code}): {resp.text}"
+        )
+
+    data = resp.json()
+    try:
+        text = data["choices"][0]["message"]["content"].strip()
+    except (KeyError, IndexError) as e:
+        raise RuntimeError(f"Unexpected OpenRouter response shape: {e}")
+
+    if not text:
+        raise RuntimeError(
+            "Could not read any text in that photo. Try a clearer, well-lit picture."
+        )
+
+    return text
+
+
+def correct_writing(raw_text: str, mode: str) -> dict:
+    """
+    Use Groq to correct spelling/grammar in a dyslexic child's writing
+    (ages 5-10) and explain each change in simple, encouraging language.
+
+    mode:
+      - "strict": fix spelling/grammar only, preserve the child's sentences as-is
+      - "flow"  : also allowed to lightly improve sentence flow/clarity
+
+    Returns: {"corrected_text": str, "changes": [ {original, corrected, type, explanation} ]}
+    """
+    if mode not in {"strict", "flow"}:
+        mode = "strict"
+
+    scope_instruction = (
+        "Fix ONLY spelling and grammar mistakes. Do not rephrase, reorder, "
+        "or improve sentences beyond correcting the actual errors. Preserve "
+        "the child's own words and sentence structure exactly wherever they "
+        "are already correct."
+        if mode == "strict"
+        else
+        "Fix spelling and grammar mistakes, and you may also lightly improve "
+        "sentence flow and clarity. Keep the child's own ideas, vocabulary "
+        "level, and voice intact -- do not add new ideas or make the writing "
+        "sound like an adult wrote it."
+    )
+
+    system_prompt = f"""You are a writing helper for a dyslexic child aged 5-10 years old.
+
+{scope_instruction}
+
+Dyslexic children often misspell words phonetically (how the word sounds, not
+how it's spelled) -- for example "fisiks" for "physics", "wuz" for "was",
+"beuty" for "beauty". They also commonly reverse similar-looking letters
+(b/d, p/q) and mix up homophones (there/their/they're, witch/which). Correct
+these the same way you'd correct any other spelling mistake.
+
+Never criticize the writing, never mention dyslexia, and never make the
+child feel bad about a mistake.
+
+Return ONLY a JSON object in this exact shape, with no other text before or after:
+{{
+  "corrected_text": "the full corrected text",
+  "changes": [
+    {{
+      "original": "the original word or phrase",
+      "corrected": "the corrected word or phrase",
+      "type": "spelling" | "grammar" | "flow",
+      "explanation": "one short, simple, encouraging sentence a 5-10 year old can understand"
+    }}
+  ]
+}}
+
+If there are no errors, return the text unchanged with an empty "changes" array."""
+
+    groq = get_groq()
+    response = groq.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": raw_text},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0.2,
+        max_tokens=2000,
+    )
+
+    try:
+        result = json.loads(response.choices[0].message.content)
+    except (json.JSONDecodeError, IndexError, AttributeError, TypeError) as e:
+        raise RuntimeError(f"Writing helper model returned invalid JSON: {e}")
+
+    corrected_text = result.get("corrected_text", raw_text)
+    changes = result.get("changes", [])
+
+    # Guardrail: if the model rewrote far more than it should have (a
+    # hallucinated rewrite rather than a correction pass), fall back to the
+    # child's original text untouched rather than risking a distorted result.
+    similarity = difflib.SequenceMatcher(None, raw_text, corrected_text).ratio()
+    if raw_text.strip() and similarity < 0.5:
+        corrected_text = raw_text
+        changes = []
+
+    return {"corrected_text": corrected_text, "changes": changes}
+
+
 # ─── Routes ───────────────────────────────────────────────────────────────────
 
 @app.get("/health")
@@ -963,3 +1129,67 @@ async def analyze_writing_endpoint(
             os.unlink(tmp_path)
         except OSError:
             pass
+
+
+@app.post("/writing-helper")
+async def writing_helper_endpoint(
+    text: str = Form(None),
+    image: UploadFile = File(None),
+    mode: str = Form("strict"),
+):
+    """
+    Check a child's writing for spelling/grammar and return corrections with
+    kid-friendly explanations. Stateless -- nothing is stored server-side;
+    each request is processed and discarded.
+
+    Provide exactly one of:
+    - **text**: typed writing
+    - **image**: photo of handwritten writing (jpg, jpeg, png, webp, bmp)
+
+    - **mode**: "strict" (spelling/grammar only) | "flow" (also improves sentence flow)
+    """
+    if mode not in {"strict", "flow"}:
+        raise HTTPException(status_code=422, detail="mode must be 'strict' or 'flow'")
+
+    if not text and not image:
+        raise HTTPException(status_code=422, detail="Provide either 'text' or 'image'")
+    if text and image:
+        raise HTTPException(
+            status_code=422, detail="Provide only one of 'text' or 'image', not both"
+        )
+
+    tmp_path = None
+    try:
+        if image:
+            suffix = Path(image.filename or "writing.jpg").suffix or ".jpg"
+            if suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Image must be jpg, jpeg, png, webp, or bmp",
+                )
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+                tmp.write(await image.read())
+                tmp_path = tmp.name
+            raw_text = transcribe_handwriting_image(tmp_path)
+        else:
+            raw_text = text.strip()
+            if not raw_text:
+                raise HTTPException(status_code=422, detail="text cannot be empty")
+
+        result = correct_writing(raw_text, mode)
+        return {
+            "raw_text": raw_text,
+            "corrected_text": result["corrected_text"],
+            "changes": result["changes"],
+            "mode": mode,
+        }
+    except HTTPException:
+        raise
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass git restore --staged
