@@ -1192,4 +1192,4 @@ async def writing_helper_endpoint(
             try:
                 os.unlink(tmp_path)
             except OSError:
-                pass git restore --staged
+                pass
