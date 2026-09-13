@@ -897,9 +897,15 @@ def transcribe_handwriting_image(image_path: str) -> str:
 
     # Guard against the router occasionally handing back something that
     # isn't a transcription at all (e.g. a stray safety-classifier reply
-    # instead of doing the requested task). A real transcription of a
-    # child's sentence is virtually never this short.
-    if len(text.split()) < 3:
+    # instead of doing the requested task). Target the actual failure
+    # pattern rather than length, since legitimate writing can be a
+    # single word (a child practicing "cat", for example).
+    lowered = text.lower()
+    non_transcription_markers = (
+        "user safety", "i cannot", "i can't", "i'm sorry", "as an ai",
+        "content policy", "unable to assist",
+    )
+    if any(marker in lowered for marker in non_transcription_markers):
         raise RuntimeError(
             "Couldn't read that photo properly. Try again, or use a clearer picture."
         )
