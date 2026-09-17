@@ -79,5 +79,9 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSCameraUsageDescription</key>
+            <string>This app needs camera access to scan text from photos for reading and writing assistance.</string>
+            <key>NSPhotoLibraryUsageDescription</key>
+            <string>This app needs photo library access to select images containing text to scan.</string>
 	</dict>
 </plist>

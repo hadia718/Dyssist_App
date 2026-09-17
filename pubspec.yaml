@@ -10,11 +10,14 @@ dependencies:
   flutter:
     sdk: flutter
   image_picker: ^1.0.7
+  google_mlkit_text_recognition: ^0.15.1
+  flutter_tts: ^4.2.0
+  file_picker: ^8.1.7
 
 
   # Icons
   cupertino_icons: ^1.0.8
-  lucide_icons: ^0.257.0
+  lucide_icons_flutter: ^3.1.14+2
 
   # Animations
   flutter_animate: ^4.5.0

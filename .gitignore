@@ -11,3 +11,6 @@ assets/.env
 .idea/libraries/
 
 android/.kotlin/
+
+# Build artifacts / temp files
+build_log.txt

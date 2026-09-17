@@ -1031,11 +1031,55 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   Widget _buildLearnTab() {
     return LearnTabView(
-      onSelectActivity: (activity) => Navigator.pushNamed(
-        context,
-        AppRoutes.activityPlayer,
-        arguments: {'activity': activity},
-      ),
+      onSelectActivity: (activity) {
+        if (activity.id == 16 || activity.title == 'Pattern Detective') {
+          Navigator.pushNamed(context, AppRoutes.patternDetective);
+        } else if (activity.id == 17 || activity.title == 'Word Vines') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.wordVines,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.title == 'Fill the Blank') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.fillTheBlank,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.id == 7 || activity.title == 'Rhyme Match') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.rhymeMatch,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.id == 8 || activity.title == 'Odd One Out') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.oddOneOut,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.id == 100) {
+          Navigator.pushNamed(context, AppRoutes.monsterNames);
+        } else if (activity.id == 101) {
+          Navigator.pushNamed(context, AppRoutes.beatYourScore);
+        } else if (activity.id == 102) {
+          Navigator.pushNamed(context, AppRoutes.wordMachine);
+        } else if (activity.id == 103) {
+          Navigator.pushNamed(context, AppRoutes.soundToSpell);
+        } else if (activity.id == 104) {
+          Navigator.pushNamed(context, AppRoutes.starCatcher);
+        } else {
+          Navigator.pushNamed(
+            context,
+            AppRoutes.activityPlayer,
+            arguments: {'activity': activity},
+          );
+        }
+      },
       onOpenAI: () => setState(() => _isAIChatOpen = true),
       initialCategory: _selectedCategory,
     );

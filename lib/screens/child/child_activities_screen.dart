@@ -2,6 +2,11 @@
 
 import 'package:flutter/material.dart';
 import '../../widgets/learn_tab.dart';
+import '../../app_router.dart';
+import 'games/word_vines_screen.dart';
+import '../../services/child_service.dart';
+import 'games/rhyme_match_screen.dart';
+import 'games/odd_one_out_screen.dart';
 
 class ChildActivitiesScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -35,9 +40,18 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
     Activity(id: 10, title: 'Story Time',           category: 'Reading', emoji: '📚', duration: '10 min', points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6F8E8)),
     Activity(id: 11, title: 'Word Detective',       category: 'Reading', emoji: '🔍', duration: '12 min', points: 95,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
     Activity(id: 12, title: 'Reading Race',         category: 'Reading', emoji: '🏁', duration: '15 min', points: 120, difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFD6F8E8)),
+    Activity(id: 17, title: 'Word Vines',          category: 'Reading', emoji: '🌿', duration: '10 min', points: 100, difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 21, title: 'Fill the Blank',      category: 'Reading', emoji: '📝', duration: '8 min',  points: 100, difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFFFE8D6)),
     Activity(id: 13, title: 'Color Splash',         category: 'Games',   emoji: '🎨', duration: '7 min',  points: 65,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8D6E8)),
     Activity(id: 14, title: 'Memory Magic',         category: 'Games',   emoji: '🧙', duration: '8 min',  points: 70,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFF8D6E8)),
     Activity(id: 15, title: 'Puzzle Paradise',      category: 'Games',   emoji: '🧩', duration: '13 min', points: 100, difficulty: Difficulty.hard,   isLocked: false, color: Color(0xFFF8D6E8)),
+    Activity(id: 100, title: 'Monster Names',       category: 'Reading', emoji: '⚔️', duration: '10 min', points: 80,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 101, title: 'Beat Your Score',     category: 'Reading', emoji: '⛓️', duration: '10 min', points: 80,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 102, title: 'Word Machine',        category: 'Reading', emoji: '⚙️', duration: '10 min', points: 90,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 103, title: 'Sound to Spell',      category: 'Reading', emoji: '🌱', duration: '10 min', points: 90,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 104, title: 'Star Catcher',        category: 'Reading', emoji: '⭐', duration: '8 min',  points: 85,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+
+
   ];
 
   final List<Map<String, String>> _categories = const [
@@ -192,7 +206,41 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: GestureDetector(
         onTap: () {
-          if (!activity.isLocked) widget.onSelectActivity(activity);
+          if (activity.isLocked) return;
+
+          if (activity.id == 16 || activity.title == 'Pattern Detective') {
+            Navigator.pushNamed(context, AppRoutes.patternDetective);
+          } else if (activity.id == 17 || activity.title == 'Word Vines') {
+            final childId = childService.currentChild?['id']?.toString() ?? '';
+            Navigator.pushNamed(
+              context,
+              AppRoutes.wordVines,
+              arguments: {'childId': childId},
+            );
+          } else if (activity.id == 21 || activity.title == 'Fill the Blank') {
+            final childId = childService.currentChild?['id']?.toString() ?? '';
+            Navigator.pushNamed(
+              context,
+              AppRoutes.fillTheBlank,
+              arguments: {'childId': childId},
+            );
+          } else if (activity.id == 7 || activity.title == 'Rhyme Match') {
+            final childId = childService.currentChild?['id']?.toString() ?? '';
+            Navigator.pushNamed(
+              context,
+              AppRoutes.rhymeMatch,
+              arguments: {'childId': childId},
+            );
+          } else if (activity.id == 8 || activity.title == 'Odd One Out') {
+            final childId = childService.currentChild?['id']?.toString() ?? '';
+            Navigator.pushNamed(
+              context,
+              AppRoutes.oddOneOut,
+              arguments: {'childId': childId},
+            );
+          } else {
+            widget.onSelectActivity(activity);
+          }
         },
         child: Opacity(
           opacity: activity.isLocked ? 0.6 : 1.0,

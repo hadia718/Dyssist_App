@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-
 import 'screens/admin/admin_dashboard_screen.dart';
 
 // ── Shared screens ─────────────────────────────────────────
 import 'screens/shared/notification_screen.dart';
 import 'screens/shared/profile_screen.dart';
 import 'screens/shared/settings_screen.dart';
+
 // ── Onboarding & Auth screens ──────────────────────────────
 import 'screens/onboarding/ftue_screen.dart';
 import 'screens/onboarding/master_entry_screen.dart';
@@ -28,7 +28,16 @@ import 'screens/child/learning_module_screen.dart';
 import 'screens/child/full_learning_map_screen.dart';
 import 'screens/child/activity_player_screen.dart';
 import 'screens/onboarding/child_profile_setup_screen.dart';
-
+import 'screens/child/games/pattern_detective_screen.dart';
+import 'screens/child/games/word_vines_screen.dart';
+import 'screens/child/games/fill_the_blank_screen.dart';
+import 'screens/child/games/rhyme_match_screen.dart';
+import 'screens/child/games/odd_one_out_screen.dart';
+import 'screens/child/games/monster_names_screen.dart';
+import 'screens/child/games/beat_your_score_screen.dart';
+import 'screens/child/games/sound_to_spell_screen.dart';
+import 'screens/child/games/star_catcher_screen.dart';
+import 'screens/child/games/word_machine_screen.dart';
 
 // ── Assessment screens ─────────────────────────────────────
 import 'screens/assesment/assessment_hub_screen.dart';
@@ -46,8 +55,6 @@ import 'screens/parent/parent_side_nav.dart';
 import 'screens/parent/activities_report_screen.dart';
 import 'screens/parent/teacher_directory_screen.dart';
 import 'screens/parent/teacher_consultation_screen.dart';
-// ── Shared screens ─────────────────────────────────────────
-import 'screens/shared/notification_screen.dart';
 
 // ── Assistive Tools screens ────────────────────────────────
 import 'screens/assistive/assistive_tools_screen.dart';
@@ -55,7 +62,6 @@ import 'screens/assistive/text_to_speech_screen.dart';
 import 'screens/assistive/text_reader_screen.dart';
 import 'screens/assistive/speech_to_text_screen.dart';
 import 'screens/assistive/writing_helper_screen.dart';
-
 
 // ── Teacher screens ─────────────────────────────────────────
 import 'screens/teacher/teacher_dashboard_screen.dart';
@@ -71,15 +77,13 @@ import 'screens/teacher/submissions_tracker_screen.dart';
 import 'screens/teacher/student_work_screen.dart';
 import 'screens/teacher/student_history_screen.dart';
 import 'screens/teacher/broadcast_compose_screen.dart';
-// Note: TeacherSideNav is usually a widget used inside these screens.
+
+import 'services/assessment_models.dart';
 
 // ============================================================
-
-
 //  AppRoutes — named route constants
 // ============================================================
 
-import 'services/assessment_models.dart'; // ← replace assessment_service import
 class AppRoutes {
   AppRoutes._();
 
@@ -109,6 +113,16 @@ class AppRoutes {
   static const String learningModule         = '/child/learning-module';
   static const String fullLearningMap        = '/child/learning-map';
   static const String activityPlayer         = '/child/activity-player';
+  static const String patternDetective       = '/child/games/pattern-detective';
+  static const String wordVines              = '/child/games/word-vines';
+  static const String fillTheBlank           = '/child/games/fill-the-blank';
+  static const String rhymeMatch             = '/child/games/rhyme-match';
+  static const String oddOneOut              = '/child/games/odd-one-out';
+  static const String monsterNames           = '/child/monster-names';
+  static const String beatYourScore          = '/child/beat-your-score';
+  static const String wordMachine             = '/child/word-machine';
+  static const String soundToSpell            = '/child/sound-to-spell';
+  static const String starCatcher             = '/child/star-catcher';
 
   // Parent role
   static const String parentDashboard        = '/parent/dashboard';
@@ -163,7 +177,9 @@ class AppRoutes {
 // ============================================================
 //  AppRouter — route generator
 // ============================================================
+
 class AppRouter {
+
   static Route<dynamic> generateRoute(RouteSettings settings) {
     final args = settings.arguments as Map<String, dynamic>? ?? {};
 
@@ -179,6 +195,89 @@ class AppRouter {
 
       case AppRoutes.returningUser:
         return _route(const ReturningUserScreen(), settings);
+
+      case AppRoutes.patternDetective:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => PatternDetectiveScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pop(context),
+          ),
+        );
+
+      case AppRoutes.wordVines:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => WordVinesScreen(
+            childId: args['childId'] as String? ?? '',
+          ),
+        );
+
+      case AppRoutes.fillTheBlank:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => FillTheBlankScreen(
+            childId: (args is Map ? args['childId'] as String? : null) ?? '',
+          ),
+        );
+
+      case AppRoutes.rhymeMatch:
+        final args = settings.arguments as Map<String, dynamic>?;
+        final childId = args?['childId'] as String? ?? '';
+        return MaterialPageRoute(
+          builder: (_) => RhymeMatchScreen(childId: childId),
+        );
+
+      case AppRoutes.oddOneOut:
+        final args = settings.arguments as Map<String, dynamic>?;
+        final childId = args?['childId'] as String? ?? '';
+        return MaterialPageRoute(
+          builder: (_) => OddOneOutScreen(childId: childId),
+        );
+      case AppRoutes.monsterNames:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => MonsterNamesScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pop(context),
+          ),
+        );
+
+      case AppRoutes.beatYourScore:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => BeatYourScoreScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pop(context),
+          ),
+        );
+
+      case AppRoutes.wordMachine:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => WordMachineScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pop(context),
+          ),
+        );
+
+      case AppRoutes.soundToSpell:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => SoundToSpellScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pop(context),
+          ),
+        );
+
+      case AppRoutes.starCatcher:
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => StarCatcherScreen(
+            onBack: () => Navigator.pop(context),
+            onComplete: () => Navigator.pop(context),
+          ),
+        );
 
     // ── Auth ────────────────────────────────────────────────
 
@@ -261,7 +360,7 @@ class AppRouter {
           builder: (context) => ChildProfileSetupScreen(
             onComplete: () => Navigator.pushNamedAndRemoveUntil(
               context,
-              AppRoutes.returningUser, // ← was parentDashboard
+              AppRoutes.returningUser,
                   (r) => false,
             ),
           ),
@@ -303,22 +402,43 @@ class AppRouter {
           settings: settings,
           builder: (context) => ChildActivitiesScreen(
             onBack: () => Navigator.pop(context),
-            onSelectActivity: (activity) => Navigator.pushNamed(
-              context,
-              AppRoutes.activityPlayer,
-              arguments: {
-                'activity': ActivityData(
-                  id: activity.id,
-                  title: activity.title,
-                  emoji: activity.emoji,
-                  points: activity.points,
-                ),
-              },
-            ),
+            onSelectActivity: (activity) {
+              if (activity.id == 100) {
+                Navigator.pushNamed(context, AppRoutes.monsterNames);
+                return;
+              }
+              if (activity.id == 101) {
+                Navigator.pushNamed(context, AppRoutes.beatYourScore);
+                return;
+              }
+              if (activity.id == 102) {
+                Navigator.pushNamed(context, AppRoutes.wordMachine);
+                return;
+              }
+              if (activity.id == 103) {
+                Navigator.pushNamed(context, AppRoutes.soundToSpell);
+                return;
+              }
+              if (activity.id == 104) {
+                Navigator.pushNamed(context, AppRoutes.starCatcher);
+                return;
+              }
+              Navigator.pushNamed(
+                context,
+                AppRoutes.activityPlayer,
+                arguments: {
+                  'activity': ActivityData(
+                    id: activity.id,
+                    title: activity.title,
+                    emoji: activity.emoji,
+                    points: activity.points,
+                  ),
+                },
+              );
+            },
             selectedCategory: args['selectedCategory'] as String?,
           ),
         );
-
       case AppRoutes.learningModule:
         return MaterialPageRoute(
           settings: settings,
@@ -337,16 +457,32 @@ class AppRouter {
         );
 
       case AppRoutes.activityPlayer:
+        final activityArg = args['activity'];
+
+        final int activityId = (activityArg is ActivityData)
+            ? activityArg.id
+            : ((activityArg as dynamic)?.id as int? ?? 0);
+
+        final String activityTitle = (activityArg is ActivityData)
+            ? activityArg.title
+            : ((activityArg as dynamic)?.title as String? ?? 'Activity');
+
+        final String activityEmoji = (activityArg is ActivityData)
+            ? activityArg.emoji
+            : ((activityArg as dynamic)?.emoji as String? ?? '🎮');
+
+        final int activityPoints = (activityArg is ActivityData)
+            ? activityArg.points
+            : ((activityArg as dynamic)?.points as int? ?? 50);
+
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => ActivityPlayerScreen(
-            activity: args['activity'] is ActivityData
-                ? args['activity'] as ActivityData
-                : ActivityData(
-              id: (args['activity'] as dynamic).id as int,
-              title: (args['activity'] as dynamic).title as String,
-              emoji: (args['activity'] as dynamic).emoji as String,
-              points: (args['activity'] as dynamic).points as int,
+            activity: ActivityData(
+              id: activityId,
+              title: activityTitle,
+              emoji: activityEmoji,
+              points: activityPoints,
             ),
             onClose: () {
               if (Navigator.canPop(context)) {
@@ -390,7 +526,6 @@ class AppRouter {
       case AppRoutes.teacherDirectory:
         return _route(const TeacherDirectoryScreen(), settings);
 
-
       case AppRoutes.teacherConsultation:
         return MaterialPageRoute(
           builder: (context) => TeacherConsultationScreen(
@@ -399,7 +534,9 @@ class AppRouter {
           ),
           settings: settings,
         );
+
     // ── Teacher placeholders ─────────────────────────────────
+
       case AppRoutes.teacherDashboard:
         return MaterialPageRoute(
           settings: settings,
@@ -410,36 +547,35 @@ class AppRouter {
                   (route) => false,
             ),
           ),
-
-
         );
-
 
       case AppRoutes.teacherChat:
         return _placeholder('Teacher Chat', settings);
 
       case '/teacher-chat-room':
-        final args = settings.arguments as Map<String, dynamic>;
+        final chatArgs = settings.arguments as Map<String, dynamic>;
         return MaterialPageRoute(
           builder: (_) => TeacherChatRoom(
-            parent: args['parent'],
-            onBack: args['onBack'],
-          ),
-        );
-      case '/teacher-inbox':
-        final args = settings.arguments as Map<String, dynamic>;
-        return MaterialPageRoute(
-          builder: (_) => TeacherInboxScreen(
-            onSelectParent: args['onSelectParent'],
-            onBack: args['onBack'],
+            parent: chatArgs['parent'],
+            onBack: chatArgs['onBack'],
           ),
         );
 
+      case '/teacher-inbox':
+        final inboxArgs = settings.arguments as Map<String, dynamic>;
+        return MaterialPageRoute(
+          builder: (_) => TeacherInboxScreen(
+            onSelectParent: inboxArgs['onSelectParent'],
+            onBack: inboxArgs['onBack'],
+          ),
+        );
 
       case AppRoutes.teacherProfile:
         return _route(const TeacherProfileScreen(), settings);
+
       case AppRoutes.teacherSettings:
         return _route(const TeacherSettingsScreen(), settings);
+
       case AppRoutes.createAssignment:
         return _route(const CreateAssignmentScreen(), settings);
 
@@ -450,19 +586,18 @@ class AppRouter {
             onBack: () => Navigator.pop(context),
           ),
         );
-      case AppRoutes.submissionsTracker:
-      // 1. Cast arguments to Map
-        final args = settings.arguments as Map<String, dynamic>;
 
+      case AppRoutes.submissionsTracker:
+        final subArgs = settings.arguments as Map<String, dynamic>;
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => SubmissionsTrackerScreen(
             assignment: SubmissionsAssignment(
-              id: (args['id'] as num? ?? 0).toInt(),
-              title: args['title'] as String? ?? '',
-              group: args['group'] as String? ?? '',
-              dueDate: args['dueDate'] as String? ?? '',
-              totalStudents: (args['totalStudents'] as num? ?? 0).toInt(),
+              id: (subArgs['id'] as num? ?? 0).toInt(),
+              title: subArgs['title'] as String? ?? '',
+              group: subArgs['group'] as String? ?? '',
+              dueDate: subArgs['dueDate'] as String? ?? '',
+              totalStudents: (subArgs['totalStudents'] as num? ?? 0).toInt(),
             ),
             onBack: () => Navigator.pop(context),
             onSelectStudent: (StudentSubmission student) {
@@ -472,8 +607,8 @@ class AppRouter {
                 arguments: {
                   'studentName': student.name,
                   'studentAvatar': student.avatar,
-                  'assignmentTitle': args['title'],
-                  'assignmentDueDate': args['dueDate'],
+                  'assignmentTitle': subArgs['title'],
+                  'assignmentDueDate': subArgs['dueDate'],
                   'score': student.score,
                   'maxScore': student.maxScore,
                 },
@@ -481,6 +616,7 @@ class AppRouter {
             },
           ),
         );
+
       case AppRoutes.studentWork:
         return MaterialPageRoute(
           settings: settings,
@@ -497,8 +633,6 @@ class AppRouter {
           ),
         );
 
-
-
       case AppRoutes.studentHistory:
         return MaterialPageRoute(
           settings: settings,
@@ -513,8 +647,8 @@ class AppRouter {
         );
 
       case AppRoutes.broadcastCompose:
-        final args = settings.arguments as Map<String, dynamic>? ?? {};
-        final parentIds = List<String>.from(args['parentIds'] ?? ['1', '2', '3', '4']);
+        final bArgs = settings.arguments as Map<String, dynamic>? ?? {};
+        final parentIds = List<String>.from(bArgs['parentIds'] ?? ['1', '2', '3', '4']);
         return MaterialPageRoute(
           builder: (context) => BroadcastComposeScreen(
             parentIds: parentIds,
@@ -523,8 +657,6 @@ class AppRouter {
           ),
           settings: settings,
         );
-
-    // ── Admin placeholders ───────────────────────────────────
 
     // ── Admin (LIVE) ─────────────────────────────────────────
 
@@ -647,7 +779,14 @@ class AppRouter {
         return _route(const AssistiveToolsScreen(), settings);
 
       case AppRoutes.textToSpeech:
-        return _route(const TextToSpeechScreen(), settings);
+      // Speech to Text hands its text over to be read aloud.
+        final ttsArgs = settings.arguments;
+        return _route(
+          TextToSpeechScreen(
+            initialText: ttsArgs is Map ? ttsArgs['text'] as String? : null,
+          ),
+          settings,
+        );
 
       case AppRoutes.textReader:
         return _route(const TextReaderScreen(), settings);
@@ -663,7 +802,6 @@ class AppRouter {
       case AppRoutes.notifications:
         return _route(const NotificationScreen(), settings);
 
-    // REPLACE with this:
       case AppRoutes.profile:
         return MaterialPageRoute(
           settings: settings,
@@ -681,15 +819,11 @@ class AppRouter {
         );
 
       default:
-      // Handle Supabase auth callback URLs that may arrive as route names
-      // (e.g. error=access_denied&error_code=otp_expired&...)
         final routeName = settings.name ?? '';
         if (routeName.contains('error=') ||
             routeName.contains('access_token=') ||
             routeName.contains('refresh_token=') ||
             routeName.contains('login-callback')) {
-          // This is an auth callback — just show the FTUE screen.
-          // The auth state listener in main.dart will handle the actual logic.
           return _route(const FtueScreen(), settings);
         }
         return _notFound(settings);
