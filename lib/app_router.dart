@@ -526,7 +526,7 @@ class AppRouter {
             childId: args['childId'] as String? ?? '',
             bookId: args['bookId'] as String? ?? '',
             bookTitle: args['bookTitle'] as String? ?? '',
-            genre: args['genre'] as String? ?? '',
+            levelNumber: (args['levelNumber'] as num?)?.toInt() ?? 1,
           ),
         );
 

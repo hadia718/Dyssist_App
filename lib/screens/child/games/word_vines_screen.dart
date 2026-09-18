@@ -646,22 +646,26 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         Container(
           height: 110,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: _remainingItems.map((item) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: Draggable<WordItem>(
-                  data: item,
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: _buildItemCard(item, isDragging: true),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: _remainingItems.map((item) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Draggable<WordItem>(
+                    data: item,
+                    feedback: Material(
+                      color: Colors.transparent,
+                      child: _buildItemCard(item, isDragging: true),
+                    ),
+                    childWhenDragging: Opacity(opacity: 0.3, child: _buildItemCard(item)),
+                    child: _buildItemCard(item),
                   ),
-                  childWhenDragging: Opacity(opacity: 0.3, child: _buildItemCard(item)),
-                  child: _buildItemCard(item),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ),
         const Spacer(),

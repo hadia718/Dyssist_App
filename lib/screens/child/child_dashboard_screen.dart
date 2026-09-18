@@ -1079,6 +1079,13 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             AppRoutes.soundSmash,
             arguments: {'childId': childId},
           );
+        } else if (activity.id == 24 || activity.title == 'Sound Detective') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.soundDetective,
+            arguments: {'childId': childId},
+          );
         } else if (activity.id == 1 || activity.title == 'Letter Trace') {
           final childId = childService.currentChild?['id']?.toString() ?? '';
           Navigator.pushNamed(

@@ -1,31 +1,30 @@
 // lib/screens/child/games/reading_book_screen.dart
 //
-// "Reading Time" — the reader itself.
+// "Reading Time" — the reader.
 //
-// Interaction decisions made here (the design doc locks the philosophy but
-// explicitly leaves the walkthrough open):
+// Two layouts, one code path:
+//   Comic book  -> illustration on top, caption as tappable word chips
+//                  beneath it, one page per swipe.
+//   Plain book  -> cover image once at the top, then the whole story as
+//                  tappable word chips, scrolling. One page.
 //
-//  • Tap-for-help affordance: every word on the page renders as a soft
-//    "word chip" with a dotted underline, so it reads as tappable without
-//    looking like a button grid. On tap the chip lifts and tints warm amber
-//    for ~900ms while the word's own audio plays — a brief acknowledgement,
-//    never a tick/cross, never a count. Words are ALSO tappable directly on
-//    the artwork wherever reading_page_words has normalized coordinates
-//    (invisible hotspots), so the child can tap the word where they see it.
-//    Both paths hit the same handler.
+// Captions are always real app text, never baked into the artwork, so the
+// dyslexia-friendly font and spacing rules apply to every word a child
+// reads. There are no coordinate hotspots on the images — none exist in
+// the data, and text-as-text is the decision this activity committed to.
 //
-//  • Page navigation: swipe, or the two large arrows. Position is shown as
-//    quiet dots — never "page 3 of 8 (37%)", which reads as a progress bar
-//    on a task. Each new page fades and settles upward (the "satisfying
-//    reveal" of design doc §3).
-//
-//  • Finishing: after the last page, one closing page — "The End", the
-//    cover slotting onto the bookshelf with a gentle animation, and two
-//    plain choices (read again / back to the shelf). No score, no stars, no
-//    "well done, you got X right". The book appearing on the shelf is the
-//    whole reward.
-//
-// Nothing on this screen is timed, graded, or compared.
+// Interaction decisions:
+//  • Tap-for-help affordance: each word is a soft chip with a dotted
+//    underline — clearly tappable without looking like a button grid. On
+//    tap it lifts and tints warm amber for ~900ms while the word's audio
+//    plays. No tick, no cross, no count, ever.
+//  • A word with no audio yet renders as plain text, not a chip, so a
+//    child never taps something that stays silent.
+//  • Page position is quiet dots, never "3 of 8" or a percentage — a
+//    number reads as a task to finish.
+//  • Finishing shows one closing page: "The End", the book settling onto
+//    the shelf, and two plain choices. No score, no stars, no praise for
+//    performance.
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -34,23 +33,24 @@ import 'package:flutter/material.dart';
 import '../../../services/reading_time_storage_service.dart';
 import '../../../theme/app_theme.dart';
 
-const Color _paper = Color(0xFFFFF8EE);
+const Color _paper = Color(0xFFFFF8EE); // light, never pure white
 const Color _paperDeep = Color(0xFFF6E7D2);
 const Color _ink = Color(0xFF3E3226);
 const Color _helpGlow = Color(0xFFFFD79A);
+const Color _shelfWood = Color(0xFFC89B6A);
 
 class ReadingBookScreen extends StatefulWidget {
   final String childId;
   final String bookId;
   final String bookTitle;
-  final String genre;
+  final int levelNumber;
 
   const ReadingBookScreen({
     super.key,
     required this.childId,
     required this.bookId,
     required this.bookTitle,
-    this.genre = '',
+    this.levelNumber = 1,
   });
 
   @override
@@ -62,18 +62,23 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
   final PageController _pageController = PageController();
 
   bool _loading = true;
-  List<ReadingPage> _pages = [];
+  ReadingBookContent _content =
+  const ReadingBookContent(pages: [], isComic: false);
+
   int _index = 0;
   String? _sessionId;
-  bool _sessionCompleted = false;
+  bool _completionRecorded = false;
 
-  /// wordId currently glowing from a tap — visual acknowledgement only.
+  /// The word currently glowing from a tap — acknowledgement only.
   String? _activeWordId;
   Timer? _glowTimer;
 
-  /// Total page count including the closing "The End" page.
+  List<ReadingPage> get _pages => _content.pages;
+
+  /// Page count including the closing page.
   int get _totalViews => _pages.isEmpty ? 0 : _pages.length + 1;
-  bool get _onClosingPage => _pages.isNotEmpty && _index == _pages.length;
+
+  bool get _onClosingPage => _pages.isNotEmpty && _index >= _pages.length;
 
   @override
   void initState() {
@@ -90,40 +95,40 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
   }
 
   Future<void> _load() async {
-    final pages = await ReadingTimeStorageService.fetchPages(widget.bookId);
+    final content =
+    await ReadingTimeStorageService.fetchBookContent(widget.bookId);
     final sessionId = await ReadingTimeStorageService.startSession(
       childId: widget.childId,
-      bookId: widget.bookId,
+      levelNumber: widget.levelNumber,
     );
     if (!mounted) return;
     setState(() {
-      _pages = pages;
+      _content = content;
       _sessionId = sessionId;
       _loading = false;
     });
+
+    // A plain-text book is a single page, so opening it means the child is
+    // already on its last page. Finishing is still their choice — it's
+    // recorded when they reach the closing page, same as a comic.
   }
 
   // ─── Tap-for-help ─────────────────────────────────────────────────────
 
-  void _onWordTap(ReadingPageWord word) {
-    _glowTimer?.cancel();
-    setState(() => _activeWordId = word.wordId);
+  void _onWordTap(ReadingToken token) {
+    if (!token.isTappable) return;
 
-    _playWord(word.audioNormalUrl);
-    ReadingTimeStorageService.logWordTap(
-      childId: widget.childId,
-      wordId: word.wordId,
-      bookId: widget.bookId,
-    );
+    _glowTimer?.cancel();
+    setState(() => _activeWordId = token.wordId);
+    _playWord(token.audioUrl);
 
     _glowTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted) setState(() => _activeWordId = null);
     });
   }
 
-  /// Fire-and-forget: a missing or broken audio URL must never freeze the
-  /// reader or surface an error to the child — help is silently unavailable
-  /// for that word, and reading carries on.
+  /// Fire-and-forget: missing or broken audio must never freeze the reader
+  /// or surface an error to a child. The word simply stays quiet.
   void _playWord(String? url) {
     if (url == null || url.isEmpty) return;
     () async {
@@ -152,11 +157,16 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
       _index = index;
       _activeWordId = null;
     });
-    // Reaching the closing page is what marks the book finished — the only
-    // completion signal this activity has, since there's nothing to score.
-    if (index == _pages.length && !_sessionCompleted) {
-      _sessionCompleted = true;
-      ReadingTimeStorageService.completeSession(_sessionId);
+
+    // Reaching the closing page is the only completion signal this activity
+    // has — there is nothing to score.
+    if (index >= _pages.length && !_completionRecorded) {
+      _completionRecorded = true;
+      ReadingTimeStorageService.completeSession(
+        sessionId: _sessionId,
+        bookId: widget.bookId,
+        bookTitle: widget.bookTitle,
+      );
     }
   }
 
@@ -176,7 +186,7 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
             ? const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         )
-            : _pages.isEmpty
+            : _content.isEmpty
             ? _buildEmpty()
             : Column(
           children: [
@@ -187,7 +197,7 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
                 onPageChanged: _onPageChanged,
                 itemCount: _totalViews,
                 itemBuilder: (context, i) {
-                  if (i == _pages.length) {
+                  if (i >= _pages.length) {
                     return _ClosingPage(
                       title: widget.bookTitle,
                       onReadAgain: _readAgain,
@@ -195,9 +205,10 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
                           Navigator.maybePop(context),
                     );
                   }
-                  return _PageView(
+                  return _PageContent(
                     key: ValueKey(_pages[i].id),
                     page: _pages[i],
+                    isComic: _content.isComic,
                     activeWordId: _activeWordId,
                     onWordTap: _onWordTap,
                   );
@@ -217,19 +228,22 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('📖', style: TextStyle(fontSize: 56)),
             const SizedBox(height: 12),
             Text(
               'This story is still being drawn.',
+              textAlign: TextAlign.left,
               style: AppTextStyles.body.copyWith(color: _ink),
             ),
             const SizedBox(height: 16),
             TextButton(
               onPressed: () => Navigator.maybePop(context),
-              child: Text('Back to the shelf',
-                  style: AppTextStyles.label
-                      .copyWith(color: AppColors.primary)),
+              child: Text(
+                'Back to the shelf',
+                style: AppTextStyles.label.copyWith(color: AppColors.primary),
+              ),
             ),
           ],
         ),
@@ -261,8 +275,10 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
     );
   }
 
-  /// Quiet position dots + arrows. No numbers, no percentage, no timer.
+  /// Quiet dots + arrows. A single-page book gets the arrow to its closing
+  /// page and no dots, since there is no sequence to show.
   Widget _buildPager() {
+    final showDots = _pages.length > 1;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
@@ -271,9 +287,11 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
             icon: Icons.chevron_left_rounded,
             enabled: _index > 0,
             onTap: () => _goTo(_index - 1),
+            tooltip: 'Previous page',
           ),
           Expanded(
-            child: Row(
+            child: showDots
+                ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(_pages.length, (i) {
                 final active = i == _index;
@@ -284,16 +302,19 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
                   height: 7,
                   decoration: BoxDecoration(
                     color: active ? AppColors.primary : _paperDeep,
-                    borderRadius: BorderRadius.circular(AppRadius.full),
+                    borderRadius:
+                    BorderRadius.circular(AppRadius.full),
                   ),
                 );
               }),
-            ),
+            )
+                : const SizedBox.shrink(),
           ),
           _navButton(
             icon: Icons.chevron_right_rounded,
             enabled: _index < _totalViews - 1,
             onTap: () => _goTo(_index + 1),
+            tooltip: 'Next page',
           ),
         ],
       ),
@@ -304,23 +325,30 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
     required IconData icon,
     required bool enabled,
     required VoidCallback onTap,
+    required String tooltip,
   }) {
     return Opacity(
       opacity: enabled ? 1 : 0.3,
-      child: GestureDetector(
-        onTap: enabled ? onTap : null,
-        child: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 2)),
-            ],
+      child: Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: enabled ? onTap : null,
+          child: Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Icon(icon, size: 30, color: _ink),
           ),
-          child: Icon(icon, size: 30, color: _ink),
         ),
       ),
     );
@@ -328,33 +356,36 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// ONE PAGE
+//  ONE PAGE
 // ═══════════════════════════════════════════════════════════════════════
 
-class _PageView extends StatefulWidget {
+class _PageContent extends StatefulWidget {
   final ReadingPage page;
+  final bool isComic;
   final String? activeWordId;
-  final void Function(ReadingPageWord word) onWordTap;
+  final void Function(ReadingToken token) onWordTap;
 
-  const _PageView({
+  const _PageContent({
     super.key,
     required this.page,
+    required this.isComic,
     required this.activeWordId,
     required this.onWordTap,
   });
 
   @override
-  State<_PageView> createState() => _PageViewState();
+  State<_PageContent> createState() => _PageContentState();
 }
 
-class _PageViewState extends State<_PageView>
+class _PageContentState extends State<_PageContent>
     with SingleTickerProviderStateMixin {
   late final AnimationController _reveal;
 
   @override
   void initState() {
     super.initState();
-    // The "satisfying reveal" as the panel art settles in (design doc §3).
+    // The art settling in after a page turn — progress that feels earned
+    // rather than mechanical.
     _reveal = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 420),
@@ -382,9 +413,11 @@ class _PageViewState extends State<_PageView>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildArt(),
-              const SizedBox(height: 16),
-              _buildWordChips(),
+              if (widget.page.imageUrl != null) ...[
+                _buildArt(),
+                const SizedBox(height: 18),
+              ],
+              _buildText(),
             ],
           ),
         ),
@@ -392,89 +425,53 @@ class _PageViewState extends State<_PageView>
     );
   }
 
-  /// The panel art, with invisible tap hotspots wherever
-  /// reading_page_words supplied normalized coordinates.
   Widget _buildArt() {
-    final url = widget.page.imageUrl;
-    final hotspots = widget.page.words
-        .where((w) => w.positionX != null && w.positionY != null)
-        .toList();
-
+    // A comic page is the page; a plain book's cover is a smaller header
+    // above its text.
+    final aspect = widget.isComic ? 3 / 4 : 16 / 10;
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: AspectRatio(
-        aspectRatio: 3 / 4,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                if ((url ?? '').isNotEmpty)
-                  Image.network(
-                    url!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _artFallback(),
-                  )
-                else
-                  _artFallback(),
-                ...hotspots.map((w) {
-                  const double size = 56;
-                  final left =
-                      (w.positionX! * constraints.maxWidth) - (size / 2);
-                  final top =
-                      (w.positionY! * constraints.maxHeight) - (size / 2);
-                  final active = w.wordId == widget.activeWordId;
-                  return Positioned(
-                    left: left.clamp(0.0, constraints.maxWidth - size),
-                    top: top.clamp(0.0, constraints.maxHeight - size),
-                    width: size,
-                    height: size,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => widget.onWordTap(w),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: active
-                              ? _helpGlow.withOpacity(0.45)
-                              : Colors.transparent,
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ],
+        aspectRatio: aspect,
+        child: Image.network(
+          widget.page.imageUrl!,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return Container(
+              color: _paperDeep,
+              alignment: Alignment.center,
+              child: const CircularProgressIndicator(
+                color: AppColors.primary,
+                strokeWidth: 2,
+              ),
             );
           },
+          errorBuilder: (_, __, ___) => Container(
+            color: _paperDeep,
+            alignment: Alignment.center,
+            child: const Text('🖼️', style: TextStyle(fontSize: 48)),
+          ),
         ),
       ),
     );
   }
 
-  Widget _artFallback() {
-    return Container(
-      color: _paperDeep,
-      alignment: Alignment.center,
-      child: const Text('🖼️', style: TextStyle(fontSize: 48)),
-    );
-  }
-
-  /// The page's words as tappable chips. Left-aligned, generously spaced,
-  /// never justified, never capitalised or italicised (design doc §2).
-  Widget _buildWordChips() {
-    if (widget.page.words.isEmpty) return const SizedBox.shrink();
+  /// Left-aligned, never justified, generously spaced, no capitals or
+  /// italics — the caption or story as tappable chips.
+  Widget _buildText() {
+    if (widget.page.tokens.isEmpty) return const SizedBox.shrink();
     return Align(
       alignment: Alignment.centerLeft,
       child: Wrap(
         alignment: WrapAlignment.start,
         spacing: 8,
-        runSpacing: 10,
-        children: widget.page.words
-            .map((w) => _WordChip(
-          word: w,
-          active: w.wordId == widget.activeWordId,
-          onTap: () => widget.onWordTap(w),
+        runSpacing: 12,
+        children: widget.page.tokens
+            .map((t) => _WordChip(
+          token: t,
+          active: t.isTappable && t.wordId == widget.activeWordId,
+          onTap: () => widget.onWordTap(t),
         ))
             .toList(),
       ),
@@ -482,21 +479,36 @@ class _PageViewState extends State<_PageView>
   }
 }
 
-// ─── One tappable word ──────────────────────────────────────────────────
+// ─── One word ───────────────────────────────────────────────────────────
 
 class _WordChip extends StatelessWidget {
-  final ReadingPageWord word;
+  final ReadingToken token;
   final bool active;
   final VoidCallback onTap;
 
   const _WordChip({
-    required this.word,
+    required this.token,
     required this.active,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final textStyle = AppTextStyles.dyslexicFriendly.copyWith(
+      color: _ink,
+      fontSize: 20,
+      height: 1.4,
+    );
+
+    // A word with no audio isn't dressed up as tappable — it reads as plain
+    // text so no tap ever goes unanswered.
+    if (!token.isTappable) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        child: Text(token.display, textAlign: TextAlign.left, style: textStyle),
+      );
+    }
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedScale(
@@ -515,11 +527,9 @@ class _WordChip extends StatelessWidget {
             ),
           ),
           child: Text(
-            word.wordText,
+            token.display,
             textAlign: TextAlign.left,
-            style: AppTextStyles.dyslexicFriendly.copyWith(
-              color: _ink,
-              fontSize: 20,
+            style: textStyle.copyWith(
               decoration: TextDecoration.underline,
               decorationStyle: TextDecorationStyle.dotted,
               decorationColor: _ink.withOpacity(0.35),
@@ -532,7 +542,7 @@ class _WordChip extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// CLOSING PAGE
+//  CLOSING PAGE
 // ═══════════════════════════════════════════════════════════════════════
 
 class _ClosingPage extends StatefulWidget {
@@ -576,127 +586,121 @@ class _ClosingPageState extends State<_ClosingPage>
       curve: const Interval(0.25, 1.0, curve: Curves.easeOutBack),
     );
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FadeTransition(
-              opacity: CurvedAnimation(
-                parent: _c,
-                curve: const Interval(0.0, 0.5),
-              ),
-              child: Text(
-                'The End',
-                style: AppTextStyles.h2.copyWith(color: _ink),
-              ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FadeTransition(
+            opacity: CurvedAnimation(
+              parent: _c,
+              curve: const Interval(0.0, 0.5),
             ),
-            const SizedBox(height: 6),
-            Text(
-              widget.title,
-              textAlign: TextAlign.left,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: _ink.withOpacity(0.65),
-              ),
+            child: Text('The End', style: AppTextStyles.h2.copyWith(color: _ink)),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.title,
+            textAlign: TextAlign.left,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: _ink.withOpacity(0.65),
             ),
-            const SizedBox(height: 28),
+          ),
+          const SizedBox(height: 28),
 
-            // The book settling onto the shelf — the only "reward", and it
-            // is a visible change to the child's own collection, never a
-            // score, star, or comparison (design doc §3 / §5).
-            SizedBox(
-              height: 110,
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFC89B6A),
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 8,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, -0.9),
-                        end: Offset.zero,
-                      ).animate(settle),
-                      child: FadeTransition(
-                        opacity: settle,
-                        child: Container(
-                          width: 62,
-                          height: 82,
-                          decoration: BoxDecoration(
-                            color: _paperDeep,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                            border: Border.all(
-                                color: const Color(0xFFC89B6A), width: 3),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Text('📕',
-                              style: TextStyle(fontSize: 30)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'This story is on your bookshelf now.',
-              textAlign: TextAlign.left,
-              style: AppTextStyles.body.copyWith(color: _ink),
-            ),
-            const SizedBox(height: 24),
-
-            Row(
+          // The book settling onto the shelf — the only closure this
+          // activity gives, and it is a change to the child's own
+          // collection, not a score or a rating.
+          SizedBox(
+            height: 110,
+            child: Stack(
+              alignment: Alignment.bottomCenter,
               children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: widget.onReadAgain,
-                    child: Container(
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(color: _paperDeep, width: 2),
-                      ),
-                      child: Text('Read again',
-                          style: AppTextStyles.label.copyWith(color: _ink)),
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: _shelfWood,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: widget.onBackToShelf,
-                    child: Container(
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                Positioned(
+                  bottom: 8,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, -0.9),
+                      end: Offset.zero,
+                    ).animate(settle),
+                    child: FadeTransition(
+                      opacity: settle,
+                      child: Container(
+                        width: 62,
+                        height: 82,
+                        decoration: BoxDecoration(
+                          color: _paperDeep,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(color: _shelfWood, width: 3),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Text('📕', style: TextStyle(fontSize: 30)),
                       ),
-                      child: Text('My shelf',
-                          style: AppTextStyles.button),
                     ),
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'This story is on your bookshelf now.',
+            textAlign: TextAlign.left,
+            style: AppTextStyles.body.copyWith(color: _ink),
+          ),
+          const SizedBox(height: 24),
+
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: widget.onReadAgain,
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: _paperDeep, width: 2),
+                    ),
+                    child: Text(
+                      'Read again',
+                      style: AppTextStyles.label.copyWith(color: _ink),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: widget.onBackToShelf,
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                    child: Text('My shelf', style: AppTextStyles.button),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

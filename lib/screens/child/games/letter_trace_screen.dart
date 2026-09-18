@@ -57,6 +57,17 @@
 //     word/sentence) the app moves on anyway rather than trapping the
 //     child — that item just doesn't count toward the category's score.
 //
+// • Quest scaffold fade (added): across a level's ~10 scored units, support
+//     now genuinely fades — Full trace for the first ~40% of items, Dots
+//     for the next ~30%, Blank (real recall check) for the final ~30% —
+//     rather than just dimming the Full guide's opacity. A child who
+//     struggles on a Dots/Blank item automatically gets bumped back up a
+//     support tier for their retry (never the reverse — a struggling child
+//     is never pushed to a harder tier), and can also tap "I need more
+//     help" any time to drop down a tier themselves. Practice Mode (the
+//     free A-Z/a-z browser) is unaffected — the child picks Full/Dots/Blank
+//     by hand there, same as before.
+//
 // Stroke-path geometry: real data lives in `letterforms` (owned centrally,
 // per the design doc) — this screen always prefers that. Until it's
 // populated, capital A-Z fall back to a small built-in placeholder so
@@ -474,29 +485,6 @@ List<_ScoreUnit> _buildScoreUnits(
   ];
 }
 
-String _categoryLabel(String skillTag) {
-  switch (skillTag) {
-    case 'capital_formation':
-      return 'Capital Letters';
-    case 'word_bridge':
-      return 'Write the Word';
-    case 'lowercase_formation':
-      return 'Lowercase Letters';
-    case 'tricky_pair':
-      return 'Tricky Pair';
-    case 'word_writing':
-      return 'Write the Word';
-    case 'harder_letter':
-      return 'Tricky Letter';
-    case 'joining':
-      return 'Joining Letters';
-    case 'sentence_writing':
-      return 'Write the Sentence';
-    default:
-      return 'Letter Trace';
-  }
-}
-
 // ═══════════════════════════════════════════════════════════════════════
 // SCREEN
 // ═══════════════════════════════════════════════════════════════════════
@@ -513,7 +501,6 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     with TickerProviderStateMixin {
   static const double _coverageThreshold = 0.72;
   static const double _tolerance = 0.11; // normalized (0..1) distance
-  static const int _samplesPerStroke = 24;
 
   static const _sand1 = Color(0xFFF3E6C8);
   static const _sand2 = Color(0xFFE7D3A4);
@@ -692,6 +679,44 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     if (mounted) setState(() => _screen = 3);
   }
 
+  // ── Quest scaffold fade (full -> dots -> blank across the level) ────
+
+  /// Roughly 40% Full / 30% Dots / 30% Blank across the level's scored
+  /// units, based on how far into `_units` the child currently is.
+  /// Practice Mode ignores this — the child picks the mode by hand there.
+  TraceScaffoldMode _questScaffoldForCurrentUnit() {
+    if (_units.isEmpty) return TraceScaffoldMode.full;
+    final frac = _unitIdx / _units.length;
+    if (frac < 0.4) return TraceScaffoldMode.full;
+    if (frac < 0.7) return TraceScaffoldMode.dots;
+    return TraceScaffoldMode.blank;
+  }
+
+  static const List<TraceScaffoldMode> _supportLevels = [
+    TraceScaffoldMode.blank,
+    TraceScaffoldMode.dots,
+    TraceScaffoldMode.full,
+  ];
+
+  /// Moves [mode] toward more support (blank -> dots -> full) by [steps].
+  /// Never moves the other direction — a struggling or help-seeking child
+  /// is only ever given more scaffolding, never less.
+  TraceScaffoldMode _addSupport(TraceScaffoldMode mode, int steps) {
+    final idx = (_supportLevels.indexOf(mode) + steps)
+        .clamp(0, _supportLevels.length - 1);
+    return _supportLevels[idx];
+  }
+
+  /// "I need more help" — the child can always drop to an easier tier for
+  /// the current item, on demand, independent of the miss-recovery logic.
+  void _requestMoreHelp() {
+    if (_scaffoldMode == TraceScaffoldMode.full) return;
+    setState(() {
+      _scaffoldMode = _addSupport(_scaffoldMode, 1);
+      _showFullGuideOverride = true;
+    });
+  }
+
   // ── Per-cell setup ───────────────────────────────────────────────────
 
   void _prepareCurrentCell({bool playIntro = false}) {
@@ -700,6 +725,11 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     _completedTrailStrokes.clear();
     _isDemoPlaying = false;
     _feedbackMessage = null;
+
+    if (!_isPracticeMode) {
+      // Fresh item -> recompute where this item sits in the fade schedule.
+      _scaffoldMode = _questScaffoldForCurrentUnit();
+    }
 
     final unit = _units[_unitIdx];
     final cell = unit.cells[_cellIdx];
@@ -761,19 +791,27 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           final p3 = i + 2 < pts.length ? pts[i + 2] : p2;
 
           final cp1 =
-              Offset(p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6);
+          Offset(p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6);
           final cp2 =
-              Offset(p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6);
+          Offset(p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6);
 
           path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p2.dx, p2.dy);
         }
       }
 
-      // Extract evenly spaced sample points along the smooth curve
+      // Extract points spaced evenly along the smooth curve's ACTUAL
+      // length, not a fixed count per stroke — otherwise a short stroke
+      // (e.g. a crossbar) ends up with the same point density as a much
+      // longer one (e.g. a diagonal leg), which is what caused Dots mode
+      // to look clumped on short strokes and sparse/disconnected on long
+      // ones. ~18px of on-canvas travel between points reads as an even,
+      // natural dot spacing regardless of the stroke's length.
+      const double targetSpacing = 18.0;
       final metrics = path.computeMetrics().toList();
       for (final metric in metrics) {
         if (metric.length == 0) continue;
-        final step = metric.length / _samplesPerStroke;
+        final samples = max(2, (metric.length / targetSpacing).round());
+        final step = metric.length / samples;
         for (double d = 0; d <= metric.length; d += step) {
           final tangent = metric.getTangentForOffset(d);
           if (tangent != null) {
@@ -926,6 +964,16 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       }
 
       _showFullGuideOverride = _missStreak <= 2;
+
+      // Quest mode: a child struggling at the current fade tier gets
+      // bumped up a support level for the retry (never down) — the fade
+      // schedule resumes on the NEXT item, this cell just gets easier.
+      if (!_isPracticeMode) {
+        final baseMode = _questScaffoldForCurrentUnit();
+        final boostSteps = _missStreak >= 2 ? 2 : 1;
+        _scaffoldMode = _addSupport(baseMode, boostSteps);
+      }
+
       if (_missStreak == 3) {
         _usedHintThisCell = true;
         await _playSlowDemo();
@@ -1046,66 +1094,77 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   Widget _buildPracticeGridScreen() {
     final letters = List.generate(
       26,
-      (i) => String.fromCharCode((_showLowercaseGrid ? 97 : 65) + i),
+          (i) => String.fromCharCode((_showLowercaseGrid ? 97 : 65) + i),
     );
 
-    return Column(
-      children: [
-        _topBar('Practice', onBack: () => setState(() => _screen = 0)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('ABC',
-                  style: AppTextStyles.h4.copyWith(
-                      color: !_showLowercaseGrid
-                          ? _ink
-                          : _ink.withValues(alpha: 0.3))),
-              Switch(
-                value: _showLowercaseGrid,
-                onChanged: (val) => setState(() => _showLowercaseGrid = val),
-                activeColor: _glow,
-              ),
-              Text('abc',
-                  style: AppTextStyles.h4.copyWith(
-                      color: _showLowercaseGrid
-                          ? _ink
-                          : _ink.withValues(alpha: 0.3))),
-            ],
-          ),
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFBF6EA), _sand1],
         ),
-        Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(24),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 16,
-            ),
-            itemCount: letters.length,
-            itemBuilder: (context, i) {
-              return GestureDetector(
-                onTap: () => _startPracticeLetter(letters[i]),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                          color: Color(0x1A000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 2))
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(letters[i], style: AppTextStyles.h2),
+      ),
+      child: Column(
+        children: [
+          _topBar('Practice', onBack: () => setState(() => _screen = 0)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('ABC',
+                    style: AppTextStyles.h4.copyWith(
+                        color: !_showLowercaseGrid
+                            ? _ink
+                            : _ink.withValues(alpha: 0.3))),
+                Switch(
+                  value: _showLowercaseGrid,
+                  onChanged: (val) => setState(() => _showLowercaseGrid = val),
+                  activeThumbColor: _glow,
                 ),
-              );
-            },
+                Text('abc',
+                    style: AppTextStyles.h4.copyWith(
+                        color: _showLowercaseGrid
+                            ? _ink
+                            : _ink.withValues(alpha: 0.3))),
+              ],
+            ),
           ),
-        ),
-      ],
+          Expanded(
+            child: GridView.builder(
+              padding: const EdgeInsets.all(24),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+              ),
+              itemCount: letters.length,
+              itemBuilder: (context, i) {
+                return GestureDetector(
+                  onTap: () => _startPracticeLetter(letters[i]),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFDF0),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color: const Color(0xFFFFE5B4), width: 1.5),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x1A000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2))
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(letters[i], style: AppTextStyles.h2),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1307,22 +1366,22 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
   Widget _buildFlashcard(String word, String emoji, String targetChar) {
     return Container(
-      width: 82,
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      width: 72,
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFDF0),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 3))
+              color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 2))
         ],
-        border: Border.all(color: const Color(0xFFFFE5B4), width: 1.5),
+        border: Border.all(color: const Color(0xFFFFE5B4), width: 1.2),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 32)),
+          Text(emoji, style: const TextStyle(fontSize: 28)),
           const SizedBox(height: 2),
           _buildHighlightedWord(word, targetChar),
         ],
@@ -1332,30 +1391,29 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
   Widget _buildWoodenTargetCard(String targetChar) {
     return Container(
-      width: 76,
-      height: 110,
+      width: 66,
+      height: 98,
       decoration: BoxDecoration(
         color: const Color(0xFF8B5A2B),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x29000000), blurRadius: 8, offset: Offset(0, 4))
+              color: Color(0x29000000), blurRadius: 6, offset: Offset(0, 3))
         ],
-        border: Border.all(color: const Color(0xFF5D3A1A), width: 2.5),
+        border: Border.all(color: const Color(0xFF5D3A1A), width: 2),
       ),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFFFFD700).withValues(alpha: 0.65),
-                  blurRadius: 20,
-                  spreadRadius: 8,
+                  blurRadius: 16,
                 )
               ],
             ),
@@ -1363,7 +1421,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           Text(
             targetChar,
             style: const TextStyle(
-              fontSize: 46,
+              fontSize: 40,
               fontWeight: FontWeight.w900,
               color: Color(0xFFFFF5CC),
               shadows: [
@@ -1395,6 +1453,55 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           ),
         );
       }),
+    );
+  }
+
+  /// A row of footprints across the level's scored units — filled/glowing
+  /// for done/current, faint for not-reached yet, colour-coded by which
+  /// scaffold tier that item falls in (see `_questScaffoldForCurrentUnit`).
+  /// Purely visual — a lightweight "here's the beach you're walking down"
+  /// progress trail rather than a plain "3 / 10" counter.
+  Widget _buildQuestFootprintTrail() {
+    if (_isPracticeMode || _units.length < 2) return const SizedBox.shrink();
+    return SizedBox(
+      height: 22,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: _units.length,
+        itemBuilder: (context, i) {
+          final frac = i / _units.length;
+          final tierColor = frac < 0.4
+              ? const Color(0xFF00838F) // full-support tier
+              : frac < 0.7
+              ? const Color(0xFFEF9B3D) // dots tier
+              : const Color(0xFFD5573B); // blank/test tier
+          final done = i < _unitIdx;
+          final current = i == _unitIdx;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Container(
+              width: current ? 14 : 10,
+              height: current ? 14 : 10,
+              margin: const EdgeInsets.only(top: 4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done || current
+                    ? tierColor
+                    : tierColor.withValues(alpha: 0.25),
+                boxShadow: current
+                    ? [
+                  BoxShadow(
+                      color: tierColor.withValues(alpha: 0.6),
+                      blurRadius: 8,
+                      spreadRadius: 1)
+                ]
+                    : null,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1433,7 +1540,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
               const SizedBox(width: 8),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE0F7FA),
                   borderRadius: BorderRadius.circular(12),
@@ -1456,12 +1563,12 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
               ),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFD7CCC8),
                   borderRadius: BorderRadius.circular(10),
                   border:
-                      Border.all(color: const Color(0xFF8D6E63), width: 1.5),
+                  Border.all(color: const Color(0xFF8D6E63), width: 1.5),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1479,7 +1586,13 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
             ],
           ),
           const SizedBox(height: 10),
-          _buildScaffoldToggle(),
+          if (_isPracticeMode)
+            _buildScaffoldToggle()
+          else ...[
+            _buildScaffoldToggle(interactive: false),
+            const SizedBox(height: 6),
+            _buildQuestFootprintTrail(),
+          ],
         ],
       ),
     );
@@ -1501,7 +1614,13 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
         final availableWidth = constraints.maxWidth;
         final availableHeight = constraints.maxHeight;
 
-        final canvasSide = min(availableWidth * 0.58, availableHeight * 0.90);
+        // Calculate max available canvas width to guarantee left + center + right fit
+        final leftW = 66.0;
+        final rightW = 72.0;
+        final spacing = 16.0;
+        final maxCanvasW = availableWidth - leftW - rightW - spacing;
+
+        final canvasSide = max(140.0, min(maxCanvasW, availableHeight * 0.85));
 
         return Stack(
           children: [
@@ -1522,7 +1641,17 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                     ],
                   ),
                   const Spacer(),
-                  _buildTraceCanvas(cell, canvasSide),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildTraceCanvas(cell, canvasSide),
+                      if (!_isPracticeMode &&
+                          _scaffoldMode != TraceScaffoldMode.full) ...[
+                        const SizedBox(height: 10),
+                        _buildMoreHelpButton(),
+                      ],
+                    ],
+                  ),
                   const Spacer(),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1534,7 +1663,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                             _playCellAudio(cell);
                           },
                           child:
-                              _buildFlashcard(card.word, card.emoji, cell.char),
+                          _buildFlashcard(card.word, card.emoji, cell.char),
                         ),
                     ],
                   ),
@@ -1544,6 +1673,33 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           ],
         );
       }),
+    );
+  }
+
+  Widget _buildMoreHelpButton() {
+    return GestureDetector(
+      onTap: _requestMoreHelp,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE0D3B0)),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 2))
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('🐚', style: TextStyle(fontSize: 14)),
+            const SizedBox(width: 6),
+            Text('I need more help',
+                style: AppTextStyles.bodySmall.copyWith(color: _ink)),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1616,51 +1772,16 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     final unit = _units[_unitIdx];
     final cell = unit.cells[_cellIdx];
 
-    if (_isPracticeMode) {
-      return Column(
-        children: [
-          _buildOceanTopBar(
-            'Practice Mode',
-            onBack: () => setState(() => _screen = 4),
-          ),
-          Expanded(
-            child: _buildBeachPlayStage(unit, cell),
-          ),
-        ],
-      );
-    }
-
+    // Both Practice Mode and regular Quest play now share the same
+    // beach/ocean staging — see design note at the top of the file.
     return Column(
       children: [
-        _topBar(
+        _buildOceanTopBar(
           _isPracticeMode ? 'Practice Mode' : 'Level $_activeLevel',
           onBack: () => setState(() => _screen = _isPracticeMode ? 4 : 1),
-          trailing: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Text('${_unitIdx + 1} / ${_units.length}',
-                style: AppTextStyles.bodySmall.copyWith(color: _ink)),
-          ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: AppColors.dyslexicBlue,
-                    borderRadius: BorderRadius.circular(20)),
-                child: Text(_categoryLabel(unit.skillTagForLog),
-                    style: AppTextStyles.bodySmall.copyWith(color: _ink)),
-              ),
-              const Spacer(),
-              if (unit.requiresMasteryGate) _buildMasteryDots(),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
         if (unit.parentSentenceLabel.isNotEmpty) ...[
+          const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
@@ -1670,14 +1791,26 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                   .copyWith(color: _ink.withOpacity(0.55)),
             ),
           ),
-          const SizedBox(height: 4),
         ],
-        if (unit.cells.length > 1) _buildWordProgressRow(unit),
-        const SizedBox(height: 10),
-        if (_isPracticeMode) _buildScaffoldToggle(),
-        Expanded(child: _buildStage(unit, cell)),
+        if (unit.cells.length > 1) ...[
+          const SizedBox(height: 6),
+          _buildWordProgressRow(unit),
+        ],
+        Expanded(
+          child: Stack(
+            children: [
+              _buildBeachPlayStage(unit, cell),
+              if (unit.mirrorDistractor != null)
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: _buildMirrorDistractor(unit.mirrorDistractor!, 64),
+                ),
+            ],
+          ),
+        ),
         SizedBox(
-          height: 44,
+          height: 40,
           child: Center(
             child: AnimatedOpacity(
               opacity: _feedbackMessage != null ? 1 : 0,
@@ -1691,72 +1824,63 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     );
   }
 
-  Widget _buildScaffoldToggle() {
+  Widget _buildScaffoldToggle({bool interactive = true}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 2))
-          ],
-        ),
-        padding: const EdgeInsets.all(6),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _ScaffoldModeButton(
-              title: 'Full',
-              icon: Icons.edit_rounded,
-              isSelected: _scaffoldMode == TraceScaffoldMode.full,
-              onTap: () => setState(() {
-                _scaffoldMode = TraceScaffoldMode.full;
-                _prepareCurrentCell();
-              }),
-            ),
-            _ScaffoldModeButton(
-              title: 'Dots',
-              icon: Icons.grain_rounded,
-              isSelected: _scaffoldMode == TraceScaffoldMode.dots,
-              onTap: () => setState(() {
-                _scaffoldMode = TraceScaffoldMode.dots;
-                _prepareCurrentCell();
-              }),
-            ),
-            _ScaffoldModeButton(
-              title: 'Blank',
-              icon: Icons.check_box_outline_blank_rounded,
-              isSelected: _scaffoldMode == TraceScaffoldMode.blank,
-              onTap: () => setState(() {
-                _scaffoldMode = TraceScaffoldMode.blank;
-                _prepareCurrentCell();
-              }),
-            ),
-          ],
+      child: Opacity(
+        opacity: interactive ? 1.0 : 0.85,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 2))
+            ],
+          ),
+          padding: const EdgeInsets.all(6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _ScaffoldModeButton(
+                title: 'Full',
+                icon: Icons.edit_rounded,
+                isSelected: _scaffoldMode == TraceScaffoldMode.full,
+                onTap: !interactive
+                    ? null
+                    : () => setState(() {
+                  _scaffoldMode = TraceScaffoldMode.full;
+                  _prepareCurrentCell();
+                }),
+              ),
+              _ScaffoldModeButton(
+                title: 'Dots',
+                icon: Icons.grain_rounded,
+                isSelected: _scaffoldMode == TraceScaffoldMode.dots,
+                onTap: !interactive
+                    ? null
+                    : () => setState(() {
+                  _scaffoldMode = TraceScaffoldMode.dots;
+                  _prepareCurrentCell();
+                }),
+              ),
+              _ScaffoldModeButton(
+                title: 'Blank',
+                icon: Icons.check_box_outline_blank_rounded,
+                isSelected: _scaffoldMode == TraceScaffoldMode.blank,
+                onTap: !interactive
+                    ? null
+                    : () => setState(() {
+                  _scaffoldMode = TraceScaffoldMode.blank;
+                  _prepareCurrentCell();
+                }),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildMasteryDots() {
-    return Row(
-      children: List.generate(3, (i) {
-        final filled = i < _cellStreak;
-        return Padding(
-          padding: const EdgeInsets.only(left: 4),
-          child: Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: filled ? _glow : Colors.white,
-              border: Border.all(color: _glow, width: 1.4),
-            ),
-          ),
-        );
-      }),
     );
   }
 
@@ -1788,26 +1912,6 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
         }),
       ),
     );
-  }
-
-  Widget _buildStage(_ScoreUnit unit, _Cell cell) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final side =
-          min(constraints.maxWidth * 0.95, constraints.maxHeight * 0.95);
-      return Center(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (unit.mirrorDistractor != null) ...[
-              _buildMirrorDistractor(unit.mirrorDistractor!, side * 0.32),
-              const SizedBox(width: 12),
-            ],
-            _buildTraceCanvas(cell, side),
-          ],
-        ),
-      );
-    });
   }
 
   Widget _buildMirrorDistractor(LetterTraceContent mirror, double size) {
@@ -1877,7 +1981,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   Widget _buildResultsScreen() {
     if (_isPracticeMode) {
       final practicedChar =
-          _units.isNotEmpty ? _units.first.displayLabel : 'Letter';
+      _units.isNotEmpty ? _units.first.displayLabel : 'Letter';
       return Column(
         children: [
           _topBar('Practice Results',
@@ -1907,7 +2011,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                     icon: const Icon(Icons.refresh_rounded),
                     label: Text('Practice \'$practicedChar\' Again',
                         style:
-                            AppTextStyles.button.copyWith(color: Colors.white)),
+                        AppTextStyles.button.copyWith(color: Colors.white)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _glow,
                       padding: const EdgeInsets.symmetric(
@@ -1953,7 +2057,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           children: [
             Icon(passed ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color:
-                    passed ? const Color(0xFF7BAE7F) : const Color(0xFFCBBB8C),
+                passed ? const Color(0xFF7BAE7F) : const Color(0xFFCBBB8C),
                 size: 20),
             const SizedBox(width: 8),
             Expanded(
@@ -2004,7 +2108,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                   ),
                   child: Text('Continue',
                       style:
-                          AppTextStyles.button.copyWith(color: Colors.white)),
+                      AppTextStyles.button.copyWith(color: Colors.white)),
                 ),
               ],
             ),
@@ -2056,22 +2160,22 @@ class _BeachDecorationPainter extends CustomPainter {
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
 
     textPainter.text =
-        const TextSpan(text: '🌿', style: TextStyle(fontSize: 34));
+    const TextSpan(text: '🌿', style: TextStyle(fontSize: 34));
     textPainter.layout();
     textPainter.paint(canvas, const Offset(-8, -8));
 
     textPainter.text =
-        const TextSpan(text: '🦀', style: TextStyle(fontSize: 38));
+    const TextSpan(text: '🦀', style: TextStyle(fontSize: 38));
     textPainter.layout();
     textPainter.paint(canvas, Offset(size.width - 48, size.height - 48));
 
     textPainter.text =
-        const TextSpan(text: '🐚', style: TextStyle(fontSize: 26));
+    const TextSpan(text: '🐚', style: TextStyle(fontSize: 26));
     textPainter.layout();
     textPainter.paint(canvas, Offset(16, size.height - 38));
 
     textPainter.text =
-        const TextSpan(text: '⭐️', style: TextStyle(fontSize: 22));
+    const TextSpan(text: '⭐️', style: TextStyle(fontSize: 22));
     textPainter.layout();
     textPainter.paint(canvas, Offset(size.width - 36, 12));
   }
@@ -2173,17 +2277,12 @@ class _SandTracePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5;
 
-        // Sample 12-14 evenly spaced points along the guide path
-        final step = max(2, guideSamples.length ~/ 12);
-        final keyPoints = <Offset>[];
-        for (int i = 0; i < guideSamples.length; i += step) {
-          keyPoints.add(guideSamples[i]);
-        }
-        if (guideSamples.isNotEmpty && keyPoints.last != guideSamples.last) {
-          keyPoints.add(guideSamples.last);
-        }
-
-        for (final p in keyPoints) {
+        // guideSamples are now already spaced at an even ~18px arc-length
+        // interval per stroke (see `_resampleStrokes`) — Dots mode draws
+        // every sample directly instead of re-sampling a fixed count
+        // across the whole concatenated array, which used to blend
+        // adjacent strokes' spacing together and cause clumping.
+        for (final p in guideSamples) {
           final pt = _denorm(p, size);
           canvas.drawCircle(pt, 5.5, dotPaint);
           canvas.drawCircle(pt, 5.5, whiteOutlinePaint);
@@ -2252,7 +2351,7 @@ class _ScaffoldModeButton extends StatelessWidget {
   final String title;
   final IconData icon;
   final bool isSelected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _ScaffoldModeButton({
     required this.title,
@@ -2280,7 +2379,7 @@ class _ScaffoldModeButton extends StatelessWidget {
             Text(title,
                 style: AppTextStyles.bodySmall.copyWith(
                     color:
-                        isSelected ? Colors.white : const Color(0xFF3E3226))),
+                    isSelected ? Colors.white : const Color(0xFF3E3226))),
           ],
         ),
       ),

@@ -73,38 +73,23 @@ class _LearnTabViewState extends State<LearnTabView>
 
   static const List<Activity> _activities = [
     // Writing
-    Activity(id: 1,  title: 'Letter Tracing Fun',  category: 'Writing', emoji: '✏️',  duration: '5 min',  points: 50,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6E9F8)),
-    Activity(id: 2,  title: 'Word Builder',         category: 'Writing', emoji: '🏗️', duration: '8 min',  points: 75,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6E9F8)),
-    Activity(id: 3,  title: 'Story Creator',        category: 'Writing', emoji: '📝',  duration: '12 min', points: 100, difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFD6E9F8)),
+    Activity(id: 1,   title: 'Letter Trace',       category: 'Writing', emoji: '✏️', duration: '5 min',  points: 50,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6E9F8)),
     // Letters
-    Activity(id: 4,  title: 'Alphabet Adventure',   category: 'Letters', emoji: '🔤', duration: '6 min',  points: 60,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFE8D6F8)),
-    Activity(id: 5,  title: 'Letter Matching',      category: 'Letters', emoji: '🎯', duration: '7 min',  points: 65,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFE8D6F8)),
-    Activity(id: 6,  title: 'Capital Quest',        category: 'Letters', emoji: '👑', duration: '10 min', points: 85,  difficulty: Difficulty.hard,   isLocked: false, color: Color(0xFFE8D6F8)),
-    Activity(id: 16, title: 'Pattern Detective', category: 'Letters', emoji: '🕵️', duration: '6 min', points: 60, difficulty: Difficulty.easy, isLocked: false, color: Color(0xFFE8D6F8)),
+    Activity(id: 16,  title: 'Pattern Detective',  category: 'Letters', emoji: '🕵️', duration: '6 min',  points: 60,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFE8D6F8)),
     // Sounds
-  Activity(id: 7,  title: 'Rhyme Match',          category: 'Sounds',  emoji: '🎵', duration: '8 min',  points: 100, difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
-    Activity(id: 8, title: 'Odd One Out', category: 'Sounds', emoji: '🧩', duration: '8 min', points: 100, difficulty: Difficulty.easy, isLocked: false, color: const Color(0xFFD6E8F8),),
-    Activity(id: 9,  title: 'Phonics Master',       category: 'Sounds',  emoji: '🎼', duration: '11 min', points: 90,  difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFF8E6D6)),
-    Activity(id: 22, title: 'Sound Smash',          category: 'Sounds',  emoji: '🔐', duration: '8 min',  points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
+    Activity(id: 7,   title: 'Rhyme Match',        category: 'Sounds',  emoji: '🎵', duration: '8 min',  points: 100, difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
+    Activity(id: 8,   title: 'Odd One Out',        category: 'Sounds',  emoji: '🧩', duration: '8 min',  points: 100, difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6E8F8)),
+    Activity(id: 22,  title: 'Sound Smash',        category: 'Sounds',  emoji: '🔐', duration: '8 min',  points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
+    Activity(id: 24,  title: 'Sound Detective',    category: 'Sounds',  emoji: '🕵️', duration: '8 min',  points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
     // Reading
-    Activity(id: 10, title: 'Story Time',           category: 'Reading', emoji: '📚', duration: '10 min', points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 11, title: 'Word Detective',       category: 'Reading', emoji: '🔍', duration: '12 min', points: 95,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 12, title: 'Reading Race',         category: 'Reading', emoji: '🏁', duration: '15 min', points: 120, difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFD6F8E8)),
-    Activity(id: 17, title: 'Word Vines',          category: 'Reading', emoji: '🌿', duration: '10 min', points: 100, difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 23, title: 'Reading Time',         category: 'Reading', emoji: '📖', duration: 'Free read', points: 0,   difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6F8E8)),
-    // Games
-    Activity(id: 13, title: 'Color Splash',         category: 'Games',   emoji: '🎨', duration: '7 min',  points: 65,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8D6E8)),
-    Activity(id: 14, title: 'Memory Magic',         category: 'Games',   emoji: '🧙', duration: '8 min',  points: 70,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFF8D6E8)),
-    Activity(id: 15, title: 'Puzzle Paradise',      category: 'Games',   emoji: '🧩', duration: '13 min', points: 100, difficulty: Difficulty.hard,   isLocked: false, color: Color(0xFFF8D6E8)),
-    Activity(id: 21, title: 'Fill the Blank',       category: 'Reading', emoji: '📝', duration: '8 min',  points: 100, difficulty: Difficulty.medium, isLocked: false, color: const Color(0xFFFFE8D6),
-
-    ),
-    Activity(id: 100, title: 'Monster Names',       category: 'Reading', emoji: '⚔️', duration: '10 min', points: 80,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 101, title: 'Beat Your Score',     category: 'Reading', emoji: '⛓️', duration: '10 min', points: 80,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 102, title: 'Word Machine',        category: 'Reading', emoji: '⚙️', duration: '10 min', points: 90,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 103, title: 'Sound to Spell',      category: 'Reading', emoji: '🌱', duration: '10 min', points: 90,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-    Activity(id: 104, title: 'Star Catcher',        category: 'Reading', emoji: '⭐', duration: '8 min',  points: 85,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
-
+    Activity(id: 17,  title: 'Word Vines',         category: 'Reading', emoji: '🌿', duration: '10 min', points: 100, difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 21,  title: 'Fill the Blank',     category: 'Reading', emoji: '📝', duration: '8 min',  points: 100, difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFFFE8D6)),
+    Activity(id: 23,  title: 'Reading Time',       category: 'Reading', emoji: '📖', duration: 'Free read', points: 0, difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 100, title: 'Monster Names',      category: 'Reading', emoji: '⚔️', duration: '10 min', points: 80,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 101, title: 'Beat Your Score',    category: 'Reading', emoji: '⛓️', duration: '10 min', points: 80,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 102, title: 'Word Machine',       category: 'Reading', emoji: '⚙️', duration: '10 min', points: 90,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 103, title: 'Sound to Spell',     category: 'Reading', emoji: '🌱', duration: '10 min', points: 90,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 104, title: 'Star Catcher',       category: 'Reading', emoji: '⭐', duration: '8 min',  points: 85,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
   ];
 
   static const List<ActivityCategory> _categories = [

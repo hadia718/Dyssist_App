@@ -2,26 +2,27 @@
 //
 // "Reading Time" — the library shelf (entry screen).
 //
-// Session flow implemented here (the design doc specifies the philosophy but
-// not the walkthrough, so this is the concrete interpretation):
-//   shelf opens at the child's current working level (content matching, NOT
-//   gating — all three levels stay tappable) -> child freely picks a genre
-//   or leaves it on "All" -> taps a cover -> ReadingBookScreen. On returning
-//   from a finished book the shelf refreshes so the book's bookmark ribbon
-//   and the personal bookshelf strip update immediately — that visible
-//   change IS the reward, per design doc §3/§5.
+// Session flow: the shelf opens at the level the child is currently
+// working at (content matching, NOT gating — all three levels stay
+// tappable, nothing is ever locked) -> the child picks a genre or leaves it
+// on "All" -> taps a cover -> the reader. Returning from a finished book
+// refreshes the shelf so its bookmark ribbon and the personal bookshelf
+// strip update immediately; that visible change is the only reward this
+// activity gives.
 //
-// Hard constraints honoured on this screen: no score, no star rating, no
-// timer, no "books read: N" counter, no comparison to other children.
+// Genre comes from activity_words.skill_tag, level from
+// activity_words.level_number — the shelf derives its chips from whatever
+// is actually registered, so adding books later needs no code change here.
+//
+// Hard constraints honoured: no score, no star rating, no timer, no
+// "books read: N" counter, no comparison to other children.
 import 'package:flutter/material.dart';
 
 import '../../../app_router.dart';
 import '../../../services/reading_time_storage_service.dart';
 import '../../../theme/app_theme.dart';
 
-// Warm, non-pure-white reading surface (design doc §2: dark text on a light,
-// non-pure-white background).
-const Color _paper = Color(0xFFFFF8EE);
+const Color _paper = Color(0xFFFFF8EE); // light, never pure white
 const Color _paperDeep = Color(0xFFF6E7D2);
 const Color _ink = Color(0xFF3E3226);
 const Color _shelfWood = Color(0xFFC89B6A);
@@ -85,10 +86,8 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
     });
   }
 
-  List<ReadingBook> get _visibleBooks {
-    if (_genre == 'All') return _books;
-    return _books.where((b) => b.genre == _genre).toList();
-  }
+  List<ReadingBook> get _visibleBooks =>
+      _genre == 'All' ? _books : _books.where((b) => b.genre == _genre).toList();
 
   List<ReadingBook> get _finishedBooks =>
       _books.where((b) => _finishedIds.contains(b.id)).toList();
@@ -101,10 +100,9 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
         'childId': widget.childId,
         'bookId': book.id,
         'bookTitle': book.title,
-        'genre': book.genre,
+        'levelNumber': book.levelNumber,
       },
     );
-    // Refresh so a just-finished book's ribbon + shelf strip appear.
     if (mounted) await _loadLevel(_level);
   }
 
@@ -154,6 +152,7 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
                     style: AppTextStyles.h3.copyWith(color: _ink)),
                 Text(
                   'Pick any story you like. Just read.',
+                  textAlign: TextAlign.left,
                   style: AppTextStyles.caption.copyWith(
                     color: _ink.withOpacity(0.65),
                   ),
@@ -166,7 +165,7 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
     );
   }
 
-  // ─── Level chips (content matching, never locked) ─────────────────────
+  // ─── Level chips — never locked ───────────────────────────────────────
 
   Widget _buildLevelRow() {
     return SizedBox(
@@ -272,6 +271,7 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('📚', style: TextStyle(fontSize: 56)),
             const SizedBox(height: 12),
@@ -294,7 +294,7 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
     );
   }
 
-  // ─── Personal bookshelf (self-referenced progress only) ───────────────
+  // ─── Personal bookshelf ───────────────────────────────────────────────
 
   Widget _buildBookshelfStrip() {
     final shelf = _finishedBooks;
@@ -304,7 +304,11 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         boxShadow: [
-          BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, -2)),
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 10,
+            offset: Offset(0, -2),
+          ),
         ],
       ),
       child: Column(
@@ -330,7 +334,7 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
                         color: _paperDeep,
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                         border: Border.all(color: _shelfWood, width: 2),
-                        image: (b.coverImageUrl ?? '').isNotEmpty
+                        image: b.coverImageUrl != null
                             ? DecorationImage(
                           image: NetworkImage(b.coverImageUrl!),
                           fit: BoxFit.cover,
@@ -338,7 +342,7 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
                             : null,
                       ),
                       alignment: Alignment.center,
-                      child: (b.coverImageUrl ?? '').isEmpty
+                      child: b.coverImageUrl == null
                           ? const Text('📕', style: TextStyle(fontSize: 20))
                           : null,
                     ),
@@ -376,7 +380,11 @@ class _BookCover extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           boxShadow: const [
-            BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 3)),
+            BoxShadow(
+              color: Color(0x1A000000),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
           ],
         ),
         clipBehavior: Clip.antiAlias,
@@ -387,10 +395,14 @@ class _BookCover extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if ((book.coverImageUrl ?? '').isNotEmpty)
+                  if (book.coverImageUrl != null)
                     Image.network(
                       book.coverImageUrl!,
                       fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return Container(color: _paperDeep);
+                      },
                       errorBuilder: (_, __, ___) => _coverFallback(),
                     )
                   else
@@ -400,16 +412,18 @@ class _BookCover extends StatelessWidget {
                       top: 0,
                       right: 12,
                       child: Container(
-                        padding:
-                        const EdgeInsets.fromLTRB(6, 10, 6, 6),
+                        padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
                         decoration: const BoxDecoration(
                           color: AppColors.accent,
                           borderRadius: BorderRadius.vertical(
                             bottom: Radius.circular(6),
                           ),
                         ),
-                        child: const Icon(Icons.bookmark_rounded,
-                            size: 16, color: Colors.white),
+                        child: const Icon(
+                          Icons.bookmark_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                 ],
@@ -435,6 +449,8 @@ class _BookCover extends StatelessWidget {
                     Text(
                       book.genre,
                       textAlign: TextAlign.left,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.caption.copyWith(
                         color: _ink.withOpacity(0.55),
                         fontSize: 12,
