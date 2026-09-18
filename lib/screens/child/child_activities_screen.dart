@@ -28,7 +28,7 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
   late String _activeCategory;
 
   final List<Activity> _activities = const [
-    Activity(id: 1,  title: 'Letter Tracing Fun',  category: 'Writing', emoji: '✏️', duration: '5 min',  points: 50,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6E9F8)),
+    Activity(id: 1,  title: 'Letter Trace',        category: 'Writing', emoji: '✏️', duration: '8 min',  points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6E9F8)),
     Activity(id: 2,  title: 'Word Builder',         category: 'Writing', emoji: '🏗️', duration: '8 min',  points: 75,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6E9F8)),
     Activity(id: 3,  title: 'Story Creator',        category: 'Writing', emoji: '📝', duration: '12 min', points: 100, difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFD6E9F8)),
     Activity(id: 4,  title: 'Alphabet Adventure',   category: 'Letters', emoji: '🔤', duration: '6 min',  points: 60,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFE8D6F8)),

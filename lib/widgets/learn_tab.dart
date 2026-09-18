@@ -85,11 +85,13 @@ class _LearnTabViewState extends State<LearnTabView>
   Activity(id: 7,  title: 'Rhyme Match',          category: 'Sounds',  emoji: '🎵', duration: '8 min',  points: 100, difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
     Activity(id: 8, title: 'Odd One Out', category: 'Sounds', emoji: '🧩', duration: '8 min', points: 100, difficulty: Difficulty.easy, isLocked: false, color: const Color(0xFFD6E8F8),),
     Activity(id: 9,  title: 'Phonics Master',       category: 'Sounds',  emoji: '🎼', duration: '11 min', points: 90,  difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFF8E6D6)),
+    Activity(id: 22, title: 'Sound Smash',          category: 'Sounds',  emoji: '🔐', duration: '8 min',  points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8E6D6)),
     // Reading
     Activity(id: 10, title: 'Story Time',           category: 'Reading', emoji: '📚', duration: '10 min', points: 80,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6F8E8)),
     Activity(id: 11, title: 'Word Detective',       category: 'Reading', emoji: '🔍', duration: '12 min', points: 95,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
     Activity(id: 12, title: 'Reading Race',         category: 'Reading', emoji: '🏁', duration: '15 min', points: 120, difficulty: Difficulty.hard,   isLocked: true,  color: Color(0xFFD6F8E8)),
     Activity(id: 17, title: 'Word Vines',          category: 'Reading', emoji: '🌿', duration: '10 min', points: 100, difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFD6F8E8)),
+    Activity(id: 23, title: 'Reading Time',         category: 'Reading', emoji: '📖', duration: 'Free read', points: 0,   difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFD6F8E8)),
     // Games
     Activity(id: 13, title: 'Color Splash',         category: 'Games',   emoji: '🎨', duration: '7 min',  points: 65,  difficulty: Difficulty.easy,   isLocked: false, color: Color(0xFFF8D6E8)),
     Activity(id: 14, title: 'Memory Magic',         category: 'Games',   emoji: '🧙', duration: '8 min',  points: 70,  difficulty: Difficulty.medium, isLocked: false, color: Color(0xFFF8D6E8)),
@@ -443,14 +445,20 @@ class _ActivityCardState extends State<_ActivityCard>
                                 style: const TextStyle(
                                     fontSize: 12,
                                     color: Color(0xFF6B7280))),
-                            const SizedBox(width: 12),
-                            const Icon(Icons.emoji_events_rounded,
-                                size: 16, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 4),
-                            Text('${activity.points} pts',
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF6B7280))),
+                            // Reading Time is deliberately unscored (see
+                            // Reading Time design doc §5) — hide the points
+                            // chip entirely rather than show a misleading
+                            // "0 pts".
+                            if (activity.points > 0) ...[
+                              const SizedBox(width: 12),
+                              const Icon(Icons.emoji_events_rounded,
+                                  size: 16, color: Color(0xFFF59E0B)),
+                              const SizedBox(width: 4),
+                              Text('${activity.points} pts',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF6B7280))),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 8),

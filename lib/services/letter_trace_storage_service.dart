@@ -1,0 +1,820 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import 'activity_progress_service.dart';
+import 'supabase_client.dart';
+
+// ═══════════════════════════════════════════════════════════════════════
+// CONTENT MODELS
+// ═══════════════════════════════════════════════════════════════════════
+
+/// One stroke of a letterform (a single continuous pen-down movement),
+/// as an ordered list of normalized (0..1) points within the letter's own
+/// bounding box.
+class LetterStroke {
+  final int order;
+  final List<Offset01> points;
+  const LetterStroke({required this.order, required this.points});
+}
+
+/// Lightweight stand-in for `dart:ui`'s Offset, kept in the service layer
+/// so this file has no Flutter UI dependency beyond foundation.dart.
+class Offset01 {
+  final double x;
+  final double y;
+  const Offset01(this.x, this.y);
+}
+
+/// One sound within a word/letter, in order, with the letter(s) that spell
+/// it — the same shape `word_phonemes` already uses for every other activity.
+class WordPhoneme {
+  final int position;
+  final String graphemeText;
+  final String ipaSymbol;
+  final String? audioIsolatedUrl;
+  final String? audioHeldUrl;
+  final bool isElongatable;
+
+  const WordPhoneme({
+    required this.position,
+    required this.graphemeText,
+    required this.ipaSymbol,
+    required this.audioIsolatedUrl,
+    required this.audioHeldUrl,
+    required this.isElongatable,
+  });
+}
+
+/// A single `words` row — could be a bare letter, a whole word, or a
+/// sentence, distinguished by [contentType] exactly as the word-bank
+/// developer instructions describe.
+class LetterTraceContent {
+  final String wordId;
+  final String text;
+  final String contentType; // 'letter' | 'word' | 'sentence'
+  final List<WordPhoneme> phonemes; // ordered sounds/graphemes
+  final List<LetterStroke> strokes; // only meaningful for content_type='letter'
+  final List<String>? wordSequence; // sentence only: ordered child word_ids
+
+  const LetterTraceContent({
+    required this.wordId,
+    required this.text,
+    required this.contentType,
+    required this.phonemes,
+    required this.strokes,
+    this.wordSequence,
+  });
+}
+
+/// One playable item in a session: a letter, a word, or a sentence, tagged
+/// with which scoring category it belongs to (see design doc Section 5).
+class LetterTraceItem {
+  final String activityWordId;
+  final String skillTag; // exact activity_words.skill_tag value
+  final LetterTraceContent content;
+
+  /// Tricky pairs only: the mirror-image letter shown as a static visual
+  /// distractor alongside the real trace target. Never traceable itself.
+  final LetterTraceContent? mirrorDistractor;
+
+  /// Sentences only: the resolved child word rows, in order.
+  final List<LetterTraceContent>? sentenceWords;
+
+  const LetterTraceItem({
+    required this.activityWordId,
+    required this.skillTag,
+    required this.content,
+    this.mirrorDistractor,
+    this.sentenceWords,
+  });
+}
+
+/// Everything needed to run one level: items grouped by category, already
+/// filtered to no-repeat-last-session and capped at each category's target
+/// count (see design doc Section 5's item counts per category).
+class LevelSessionPlan {
+  final List<LetterTraceItem> items; // final, ordered, ready-to-play queue
+  /// Every known single-character letterform, keyed by its literal text
+  /// (case-sensitive, e.g. 'b' and 'B' are separate keys) — used to trace
+  /// the individual letters inside a word or sentence grapheme-by-grapheme.
+  final Map<String, List<LetterStroke>> letterShapeMap;
+  const LevelSessionPlan(this.items, [this.letterShapeMap = const {}]);
+  bool get isEmpty => items.isEmpty;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// SERVICE
+// ═══════════════════════════════════════════════════════════════════════
+
+class LetterTraceStorageService {
+  static const String activityCode = 'letter_trace';
+
+  /// Category item-count targets per level, per design doc Section 5.
+  /// skillTag -> needed count. Order here also defines play order.
+  static const Map<int, Map<String, int>> categoryTargets = {
+    1: {
+      'capital_formation': 8,
+      'word_bridge': 2,
+    },
+    2: {
+      'lowercase_formation': 4,
+      'tricky_pair': 3,
+      'word_writing': 3,
+    },
+    3: {
+      'harder_letter': 3,
+      'joining': 1,
+      'sentence_writing': 2, // 2 sentences ≈ 6 scored words, per the doc
+    },
+  };
+
+  /// Per-category pass thresholds, design doc Section 5. Level 3's
+  /// "harder letters + joining" is one combined scoring category even
+  /// though it's linked via two skill_tags ('harder_letter' / 'joining'),
+  /// exactly as the doc's table shows it as a single row.
+  static const Map<int, Map<String, double>> categoryPassThresholds = {
+    1: {'capital_formation': 7 / 8, 'word_bridge': 1.0},
+    2: {
+      'lowercase_formation': 3 / 4,
+      'tricky_pair': 2 / 3,
+      'word_writing': 2 / 3
+    },
+    3: {'level3_letters': 3 / 4, 'sentence_writing': 5 / 6},
+  };
+
+  /// Maps a raw skill_tag to the scoring-category key used above.
+  static String scoreCategoryFor(String skillTag) {
+    if (skillTag == 'harder_letter' || skillTag == 'joining')
+      return 'level3_letters';
+    return skillTag;
+  }
+
+  static String ageBandForLevel(int level) {
+    switch (level) {
+      case 1:
+        return '5-6';
+      case 2:
+        return '7-8';
+      case 3:
+        return '9-10';
+      default:
+        return '5-6';
+    }
+  }
+
+  static Future<String?> getActivityId() =>
+      ActivityProgressService.getActivityId(activityCode);
+
+  // ── Session lifecycle (identical shape to SoundSmashStorageService) ────
+
+  static Future<String?> startSession({
+    required String? childId,
+    required int levelNumber,
+    required int totalRounds,
+  }) async {
+    if (childId == null || childId.isEmpty) return null;
+    try {
+      final activityId = await getActivityId();
+      if (activityId == null) return null;
+
+      final response = await supabase
+          .from('activity_sessions')
+          .insert({
+            'child_id': childId,
+            'activity_id': activityId,
+            'level_number': levelNumber,
+            'started_at': DateTime.now().toIso8601String(),
+            'total_rounds': totalRounds,
+            'age_band': ageBandForLevel(levelNumber),
+          })
+          .select('id')
+          .single();
+
+      return response['id'] as String?;
+    } catch (e) {
+      debugPrint('Error starting Letter Trace session: $e');
+      return null;
+    }
+  }
+
+  /// [usedHint] mirrors Sound Smash's convention: true if the slow-motion
+  /// "watch me trace it" replay was triggered before this attempt succeeded.
+  static Future<void> logAttempt({
+    required String? sessionId,
+    required String wordId,
+    required String skillTag,
+    required String targetText,
+    required bool wasCorrect,
+    required bool usedHint,
+    String? selectedAnswer,
+    int? responseTimeMs,
+  }) async {
+    if (sessionId == null) return;
+    try {
+      await supabase.from('activity_attempts').insert({
+        'session_id': sessionId,
+        'word_id': wordId,
+        'skill_tag': skillTag,
+        'target_text': targetText,
+        'was_correct': wasCorrect,
+        'used_hint': usedHint,
+        if (selectedAnswer != null) 'selected_answer': selectedAnswer,
+        if (responseTimeMs != null) 'response_time_ms': responseTimeMs,
+      });
+    } catch (e) {
+      debugPrint('Error logging Letter Trace attempt: $e');
+    }
+  }
+
+  static Future<void> completeSession({
+    required String? sessionId,
+    required int correctCount,
+    required int totalRounds,
+    required bool passed,
+  }) async {
+    if (sessionId == null) return;
+    try {
+      final accuracy =
+          totalRounds > 0 ? (correctCount / totalRounds * 100) : 0.0;
+      await supabase.from('activity_sessions').update({
+        'completed_at': DateTime.now().toIso8601String(),
+        'correct_count': correctCount,
+        'score': correctCount,
+        'accuracy_percent': accuracy,
+        'passed': passed,
+      }).eq('id', sessionId);
+    } catch (e) {
+      debugPrint('Error completing Letter Trace session: $e');
+    }
+  }
+
+  /// Same no-repeat-last-session query pattern used by Sound Smash /
+  /// Pattern Detective, reused rather than re-derived.
+  static Future<List<String>> getLastSessionWordIds({
+    required String? childId,
+    required int levelNumber,
+  }) async {
+    if (childId == null || childId.isEmpty) return [];
+    try {
+      final activityId = await getActivityId();
+      if (activityId == null) return [];
+
+      final lastSession = await supabase
+          .from('activity_sessions')
+          .select('id')
+          .eq('child_id', childId)
+          .eq('activity_id', activityId)
+          .eq('level_number', levelNumber)
+          .not('completed_at', 'is', null)
+          .order('completed_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+
+      if (lastSession == null || lastSession['id'] == null) return [];
+
+      final prevAttempts = await supabase
+          .from('activity_attempts')
+          .select('word_id')
+          .eq('session_id', lastSession['id'] as String);
+
+      return (prevAttempts as List)
+          .map((a) => a['word_id']?.toString())
+          .whereType<String>()
+          .toList();
+    } catch (e) {
+      debugPrint('Error fetching last Letter Trace session word_ids: $e');
+      return [];
+    }
+  }
+
+  // ── Content loading ─────────────────────────────────────────────────
+
+  /// Builds the full, ready-to-play item queue for [levelNumber]: fetches
+  /// every activity_words row for this level, groups by skill_tag category,
+  /// applies no-repeat-last-session exclusion per category (falling back to
+  /// allowing repeats only if a category's bank is too small to avoid it —
+  /// see design doc Section 5's note on this same tradeoff), then hydrates
+  /// each chosen item with its phonemes/strokes/mirror-distractor.
+  static Future<LevelSessionPlan> buildSessionPlan({
+    required String? childId,
+    required int levelNumber,
+  }) async {
+    try {
+      final activityId = await getActivityId();
+      if (activityId == null) return const LevelSessionPlan([]);
+
+      final targets = categoryTargets[levelNumber] ?? {};
+      if (targets.isEmpty) return const LevelSessionPlan([]);
+
+      final rows = await supabase
+          .from('activity_words')
+          .select(
+            'id, word_id, skill_tag, position, '
+            'words!word_id ( id, word_text, content_type, word_sequence )',
+          )
+          .eq('activity_id', activityId)
+          .eq('level_number', levelNumber);
+
+      final allRows = (rows as List).cast<Map<String, dynamic>>();
+      if (allRows.isEmpty) return const LevelSessionPlan([]);
+
+      final lastSessionWordIds = (await getLastSessionWordIds(
+        childId: childId,
+        levelNumber: levelNumber,
+      ))
+          .toSet();
+
+      final rand = Random();
+      final chosen = <Map<String, dynamic>>[];
+
+      for (final entry in targets.entries) {
+        final category = entry.key;
+        final needed = entry.value;
+        final pool = allRows.where((r) => r['skill_tag'] == category).toList();
+        if (pool.isEmpty) continue;
+
+        final fresh = pool
+            .where((r) => !lastSessionWordIds.contains(r['word_id']))
+            .toList();
+        final usableFirst = fresh.length >= needed ? fresh : pool;
+        usableFirst.shuffle(rand);
+        chosen.addAll(usableFirst.take(needed));
+      }
+
+      // Hydrate each chosen activity_words row into a full LetterTraceItem.
+      final itemFutures = chosen.map((row) async {
+        final wordRow = row['words'] as Map<String, dynamic>?;
+        if (wordRow == null) return null;
+        final content = await _hydrateContent(wordRow);
+        if (content == null) return null; // no usable stroke/phoneme data yet
+
+        LetterTraceContent? mirror;
+        List<LetterTraceContent>? sentenceWords;
+
+        if (row['skill_tag'] == 'tricky_pair') {
+          mirror = await _fetchMirrorDistractor(row['id'] as String);
+        }
+        if (content.contentType == 'sentence') {
+          sentenceWords =
+              await _hydrateSentenceWords(content.wordSequence ?? []);
+          if (sentenceWords.isEmpty)
+            return null; // can't play a sentence with no words
+        }
+
+        return LetterTraceItem(
+          activityWordId: row['id'] as String,
+          skillTag: row['skill_tag'] as String,
+          content: content,
+          mirrorDistractor: mirror,
+          sentenceWords: sentenceWords,
+        );
+      });
+
+      final shapeMapFuture = fetchLetterShapeMap();
+      final itemsFuture = Future.wait(itemFutures);
+
+      final results = await Future.wait([itemsFuture, shapeMapFuture]);
+      final itemsList =
+          (results[0] as List).whereType<LetterTraceItem>().toList();
+      final shapeMap = results[1] as Map<String, List<LetterStroke>>;
+
+      itemsList.shuffle(rand);
+      return LevelSessionPlan(itemsList, shapeMap);
+    } catch (e) {
+      debugPrint('Error building Letter Trace session plan: $e');
+      return const LevelSessionPlan([]);
+    }
+  }
+
+  /// Every content_type='letter' row's stroke shape, keyed by its literal
+  /// text — used to trace words/sentences one letter at a time (see
+  /// letter_trace_screen.dart's `_buildCells`). Falls back to the dev
+  /// placeholder capitals so uppercase lookups (Level 1's word-bridge)
+  /// work even before any `words` rows exist for them.
+  static Future<Map<String, List<LetterStroke>>> fetchLetterShapeMap() async {
+    final map = <String, List<LetterStroke>>{};
+    try {
+      final rows = await supabase
+          .from('words')
+          .select('id, word_text')
+          .eq('content_type', 'letter');
+
+      final futures = (rows as List).map((r) async {
+        final id = r['id'] as String?;
+        final text = r['word_text'] as String?;
+        if (id == null || text == null) return null;
+        final strokes = await fetchStrokes(id, text);
+        if (strokes.isNotEmpty) return MapEntry(text, strokes);
+        return null;
+      });
+
+      final results = await Future.wait(futures);
+      for (final r in results) {
+        if (r != null) map[r.key] = r.value;
+      }
+    } catch (e) {
+      debugPrint('Error building letter shape map: $e');
+    }
+    for (final entry in devPlaceholderCapitalStrokes.entries) {
+      map.putIfAbsent(entry.key, () => entry.value);
+    }
+    return map;
+  }
+
+  static Future<LetterTraceContent?> _hydrateContent(
+      Map<String, dynamic> wordRow) async {
+    final wordId = wordRow['id'] as String?;
+    if (wordId == null) return null;
+    final contentType = (wordRow['content_type'] as String?) ?? 'word';
+    final text = (wordRow['word_text'] as String?) ?? '';
+
+    final phonemesFuture = _fetchPhonemes(wordId);
+    final strokesFuture = contentType == 'letter'
+        ? fetchStrokes(wordId, text)
+        : Future.value(const <LetterStroke>[]);
+
+    final results = await Future.wait([phonemesFuture, strokesFuture]);
+    final phonemes = results[0] as List<WordPhoneme>;
+    final strokes = results[1] as List<LetterStroke>;
+
+    // A bare letter with neither a real stroke path nor a placeholder
+    // fallback can't be traced — drop it rather than show a broken shape.
+    if (contentType == 'letter' && strokes.isEmpty) return null;
+
+    List<String>? wordSequence;
+    final rawSeq = wordRow['word_sequence'];
+    if (rawSeq is List) {
+      wordSequence = rawSeq.map((e) => e.toString()).toList();
+    }
+
+    return LetterTraceContent(
+      wordId: wordId,
+      text: text,
+      contentType: contentType,
+      phonemes: phonemes,
+      strokes: strokes,
+      wordSequence: wordSequence,
+    );
+  }
+
+  static Future<List<LetterTraceContent>> _hydrateSentenceWords(
+      List<String> wordIds) async {
+    final futures = wordIds.map((id) async {
+      try {
+        final row = await supabase
+            .from('words')
+            .select('id, word_text, content_type')
+            .eq('id', id)
+            .maybeSingle();
+        if (row == null) return null;
+        return await _hydrateContent(row);
+      } catch (e) {
+        debugPrint('Error hydrating sentence word $id: $e');
+        return null;
+      }
+    });
+
+    final results = await Future.wait(futures);
+    return results.whereType<LetterTraceContent>().toList();
+  }
+
+  static Future<List<WordPhoneme>> _fetchPhonemes(String wordId) async {
+    try {
+      final rows = await supabase
+          .from('word_phonemes')
+          .select(
+            'position, grapheme_text, '
+            'phonemes!phoneme_id ( ipa_symbol, audio_isolated_url, audio_held_url, is_elongatable )',
+          )
+          .eq('word_id', wordId)
+          .order('position');
+
+      return (rows as List).map((r) {
+        final p = r['phonemes'] as Map<String, dynamic>?;
+        return WordPhoneme(
+          position: r['position'] as int,
+          graphemeText: r['grapheme_text'] as String,
+          ipaSymbol: p?['ipa_symbol'] as String? ?? '',
+          audioIsolatedUrl: p?['audio_isolated_url'] as String?,
+          audioHeldUrl: p?['audio_held_url'] as String?,
+          isElongatable: p?['is_elongatable'] as bool? ?? false,
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('Error fetching phonemes for $wordId: $e');
+      return [];
+    }
+  }
+
+  /// Real stroke data from `letterforms`, falling back to a small built-in
+  /// placeholder set for capital A-Z ONLY so Level 1 is testable before the
+  /// real stroke-recording task (design doc Section 6/7) is done. Every
+  /// other letter with no DB row is left with an empty list, which
+  /// `_hydrateContent` treats as "not ready" and filters out.
+  static Future<List<LetterStroke>> fetchStrokes(
+      String wordId, String text) async {
+    try {
+      final rows = await supabase
+          .from('letterforms')
+          .select('stroke_order, stroke_path, start_x, start_y')
+          .eq('word_id', wordId)
+          .order('stroke_order');
+
+      if ((rows as List).isNotEmpty) {
+        return rows.map((r) {
+          final raw = jsonDecode(r['stroke_path'] as String) as List;
+          final points = raw
+              .map((p) =>
+                  Offset01((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+              .toList();
+          return LetterStroke(order: r['stroke_order'] as int, points: points);
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('Error fetching letterforms for $wordId: $e');
+    }
+
+    return devPlaceholderCapitalStrokes[text] ?? const [];
+  }
+
+  static Future<LetterTraceContent?> _fetchMirrorDistractor(
+      String activityWordId) async {
+    try {
+      final row = await supabase
+          .from('activity_word_options')
+          .select(
+              'option_word_id, words!option_word_id ( id, word_text, content_type )')
+          .eq('activity_word_id', activityWordId)
+          .eq('is_correct', false)
+          .maybeSingle();
+      final wordRow = row?['words'] as Map<String, dynamic>?;
+      if (wordRow == null) return null;
+      // Mirror is visual-only: no strokes needed, just its display text.
+      return LetterTraceContent(
+        wordId: wordRow['id'] as String,
+        text: wordRow['word_text'] as String? ?? '',
+        contentType: 'letter',
+        phonemes: const [],
+        strokes: const [],
+      );
+    } catch (e) {
+      debugPrint('Error fetching tricky-pair mirror for $activityWordId: $e');
+      return null;
+    }
+  }
+
+  // ── TEMPORARY dev-only placeholder strokes ──────────────────────────
+  //
+  // Simple block-letter approximations for capital A-Z, normalized 0..1,
+  // used ONLY when `letterforms` has no row yet. These are NOT accurate
+  // handwriting-formation data and must never be treated as production
+  // content — they exist purely so Level 1 can be play-tested before the
+  // real stroke-recording task (design doc Section 6/7) is complete.
+  // Delete entries here as real `letterforms` rows are added; the DB
+  // always takes priority (see `fetchStrokes` above).
+  static final Map<String, List<LetterStroke>> devPlaceholderCapitalStrokes = {
+    'A': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.1, 0.9),
+        Offset01(0.5, 0.1),
+        Offset01(0.9, 0.9)
+      ]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.28, 0.6), Offset01(0.72, 0.6)]),
+    ],
+    'B': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.2, 0.1), Offset01(0.2, 0.9)]),
+      LetterStroke(order: 2, points: const [
+        Offset01(0.2, 0.1),
+        Offset01(0.65, 0.1),
+        Offset01(0.75, 0.28),
+        Offset01(0.65, 0.5),
+        Offset01(0.2, 0.5),
+      ]),
+      LetterStroke(order: 3, points: const [
+        Offset01(0.2, 0.5),
+        Offset01(0.7, 0.5),
+        Offset01(0.8, 0.7),
+        Offset01(0.7, 0.9),
+        Offset01(0.2, 0.9),
+      ]),
+    ],
+    'C': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.85, 0.22),
+        Offset01(0.55, 0.1),
+        Offset01(0.2, 0.3),
+        Offset01(0.2, 0.7),
+        Offset01(0.55, 0.9),
+        Offset01(0.85, 0.78),
+      ]),
+    ],
+    'D': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.2, 0.1), Offset01(0.2, 0.9)]),
+      LetterStroke(order: 2, points: const [
+        Offset01(0.2, 0.1),
+        Offset01(0.6, 0.1),
+        Offset01(0.85, 0.5),
+        Offset01(0.6, 0.9),
+        Offset01(0.2, 0.9),
+      ]),
+    ],
+    'E': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.75, 0.1),
+        Offset01(0.25, 0.1),
+        Offset01(0.25, 0.9),
+        Offset01(0.75, 0.9)
+      ]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.25, 0.5), Offset01(0.65, 0.5)]),
+    ],
+    'F': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.75, 0.1),
+        Offset01(0.25, 0.1),
+        Offset01(0.25, 0.9)
+      ]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.25, 0.5), Offset01(0.65, 0.5)]),
+    ],
+    'G': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.85, 0.22),
+        Offset01(0.55, 0.1),
+        Offset01(0.2, 0.3),
+        Offset01(0.2, 0.7),
+        Offset01(0.55, 0.9),
+        Offset01(0.85, 0.75),
+        Offset01(0.85, 0.55),
+        Offset01(0.55, 0.55),
+      ]),
+    ],
+    'H': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.22, 0.1), Offset01(0.22, 0.9)]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.78, 0.1), Offset01(0.78, 0.9)]),
+      LetterStroke(
+          order: 3, points: const [Offset01(0.22, 0.5), Offset01(0.78, 0.5)]),
+    ],
+    'I': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.5, 0.1), Offset01(0.5, 0.9)]),
+    ],
+    'J': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.7, 0.1),
+        Offset01(0.7, 0.7),
+        Offset01(0.5, 0.9),
+        Offset01(0.3, 0.75),
+      ]),
+    ],
+    'K': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.22, 0.1), Offset01(0.22, 0.9)]),
+      LetterStroke(order: 2, points: const [
+        Offset01(0.78, 0.1),
+        Offset01(0.22, 0.5),
+        Offset01(0.78, 0.9)
+      ]),
+    ],
+    'L': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.25, 0.1),
+        Offset01(0.25, 0.9),
+        Offset01(0.75, 0.9)
+      ]),
+    ],
+    'M': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.15, 0.9),
+        Offset01(0.15, 0.1),
+        Offset01(0.5, 0.55),
+        Offset01(0.85, 0.1),
+        Offset01(0.85, 0.9),
+      ]),
+    ],
+    'N': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.2, 0.9),
+        Offset01(0.2, 0.1),
+        Offset01(0.8, 0.9),
+        Offset01(0.8, 0.1),
+      ]),
+    ],
+    'O': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.5, 0.1),
+        Offset01(0.85, 0.5),
+        Offset01(0.5, 0.9),
+        Offset01(0.15, 0.5),
+        Offset01(0.5, 0.1),
+      ]),
+    ],
+    'P': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.22, 0.1), Offset01(0.22, 0.9)]),
+      LetterStroke(order: 2, points: const [
+        Offset01(0.22, 0.1),
+        Offset01(0.65, 0.1),
+        Offset01(0.78, 0.3),
+        Offset01(0.65, 0.5),
+        Offset01(0.22, 0.5),
+      ]),
+    ],
+    'Q': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.5, 0.1),
+        Offset01(0.85, 0.5),
+        Offset01(0.5, 0.9),
+        Offset01(0.15, 0.5),
+        Offset01(0.5, 0.1),
+      ]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.55, 0.65), Offset01(0.85, 0.95)]),
+    ],
+    'R': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.22, 0.1), Offset01(0.22, 0.9)]),
+      LetterStroke(order: 2, points: const [
+        Offset01(0.22, 0.1),
+        Offset01(0.65, 0.1),
+        Offset01(0.78, 0.3),
+        Offset01(0.65, 0.5),
+        Offset01(0.22, 0.5),
+      ]),
+      LetterStroke(
+          order: 3, points: const [Offset01(0.4, 0.5), Offset01(0.8, 0.9)]),
+    ],
+    'S': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.8, 0.22),
+        Offset01(0.5, 0.1),
+        Offset01(0.2, 0.28),
+        Offset01(0.5, 0.5),
+        Offset01(0.8, 0.72),
+        Offset01(0.5, 0.9),
+        Offset01(0.2, 0.78),
+      ]),
+    ],
+    'T': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.15, 0.1), Offset01(0.85, 0.1)]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.5, 0.1), Offset01(0.5, 0.9)]),
+    ],
+    'U': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.2, 0.1),
+        Offset01(0.2, 0.65),
+        Offset01(0.5, 0.9),
+        Offset01(0.8, 0.65),
+        Offset01(0.8, 0.1),
+      ]),
+    ],
+    'V': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.15, 0.1),
+        Offset01(0.5, 0.9),
+        Offset01(0.85, 0.1)
+      ]),
+    ],
+    'W': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.1, 0.1),
+        Offset01(0.3, 0.9),
+        Offset01(0.5, 0.45),
+        Offset01(0.7, 0.9),
+        Offset01(0.9, 0.1),
+      ]),
+    ],
+    'X': [
+      LetterStroke(
+          order: 1, points: const [Offset01(0.2, 0.1), Offset01(0.8, 0.9)]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.8, 0.1), Offset01(0.2, 0.9)]),
+    ],
+    'Y': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.15, 0.1),
+        Offset01(0.5, 0.5),
+        Offset01(0.85, 0.1)
+      ]),
+      LetterStroke(
+          order: 2, points: const [Offset01(0.5, 0.5), Offset01(0.5, 0.9)]),
+    ],
+    'Z': [
+      LetterStroke(order: 1, points: const [
+        Offset01(0.18, 0.1),
+        Offset01(0.82, 0.1),
+        Offset01(0.18, 0.9),
+        Offset01(0.82, 0.9),
+      ]),
+    ],
+  };
+}

@@ -27,6 +27,11 @@ import 'screens/child/child_activities_screen.dart';
 import 'screens/child/learning_module_screen.dart';
 import 'screens/child/full_learning_map_screen.dart';
 import 'screens/child/activity_player_screen.dart';
+import 'screens/child/games/sound_smash_screen.dart';
+import 'screens/child/games/sound_detective_screen.dart';
+import 'screens/child/games/letter_trace_screen.dart';
+import 'screens/child/games/reading_shelf_screen.dart';
+import 'screens/child/games/reading_book_screen.dart';
 import 'screens/onboarding/child_profile_setup_screen.dart';
 import 'screens/child/games/pattern_detective_screen.dart';
 import 'screens/child/games/word_vines_screen.dart';
@@ -123,6 +128,11 @@ class AppRoutes {
   static const String wordMachine             = '/child/word-machine';
   static const String soundToSpell            = '/child/sound-to-spell';
   static const String starCatcher             = '/child/star-catcher';
+  static const String soundSmash             = '/child/games/sound-smash';
+  static const String soundDetective         = '/child/games/sound-detective';
+  static const String letterTrace            = '/child/games/letter-trace';
+  static const String readingTime            = '/child/games/reading-time';
+  static const String readingBook            = '/child/games/reading-time/book';
 
   // Parent role
   static const String parentDashboard        = '/parent/dashboard';
@@ -403,6 +413,7 @@ class AppRouter {
           builder: (context) => ChildActivitiesScreen(
             onBack: () => Navigator.pop(context),
             onSelectActivity: (activity) {
+              final childId = args['childId'] as String? ?? '';
               if (activity.id == 100) {
                 Navigator.pushNamed(context, AppRoutes.monsterNames);
                 return;
@@ -421,6 +432,21 @@ class AppRouter {
               }
               if (activity.id == 104) {
                 Navigator.pushNamed(context, AppRoutes.starCatcher);
+                return;
+              }
+              if (activity.id == 22 || activity.title == 'Sound Smash') {
+                Navigator.pushNamed(context, AppRoutes.soundSmash,
+                    arguments: {'childId': childId});
+                return;
+              }
+              if (activity.title == 'Letter Trace') {
+                Navigator.pushNamed(context, AppRoutes.letterTrace,
+                    arguments: {'childId': childId});
+                return;
+              }
+              if (activity.id == 23 || activity.title == 'Reading Time') {
+                Navigator.pushNamed(context, AppRoutes.readingTime,
+                    arguments: {'childId': childId});
                 return;
               }
               Navigator.pushNamed(
@@ -453,6 +479,54 @@ class AppRouter {
           settings: settings,
           builder: (context) => FullLearningMapScreen(
             onBack: () => Navigator.pop(context),
+          ),
+        );
+
+      case AppRoutes.soundSmash:
+        final args = settings.arguments as Map<String, dynamic>? ?? {};
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => SoundSmashScreen(
+            childId: args['childId'] as String? ?? '',
+          ),
+        );
+
+      case AppRoutes.soundDetective:
+        final args = settings.arguments as Map<String, dynamic>? ?? {};
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => SoundDetectiveScreen(
+            childId: args['childId'] as String? ?? '',
+          ),
+        );
+
+      case AppRoutes.letterTrace:
+        final args = settings.arguments as Map<String, dynamic>? ?? {};
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => LetterTraceScreen(
+            childId: args['childId'] as String? ?? '',
+          ),
+        );
+
+      case AppRoutes.readingTime:
+        final args = settings.arguments as Map<String, dynamic>? ?? {};
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ReadingShelfScreen(
+            childId: args['childId'] as String? ?? '',
+          ),
+        );
+
+      case AppRoutes.readingBook:
+        final args = settings.arguments as Map<String, dynamic>? ?? {};
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => ReadingBookScreen(
+            childId: args['childId'] as String? ?? '',
+            bookId: args['bookId'] as String? ?? '',
+            bookTitle: args['bookTitle'] as String? ?? '',
+            genre: args['genre'] as String? ?? '',
           ),
         );
 

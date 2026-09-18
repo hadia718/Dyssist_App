@@ -10,72 +10,123 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="6e70987a-dcda-4835-980d-849d8e482aa3" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/beat_your_score_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/beat_your_score_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/fill_the_blank_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/monster_names_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/monster_names_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/odd_one_out_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/pattern_detective_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/rhyme_match_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/sight_word_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/sound_to_spell_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/star_catcher_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/word_machine_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/word_machine_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/word_vines_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/activity_progress_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/activity_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/letter_sounds.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/ocr_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/pattern_game_storage_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/saved_text_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/stt_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/text_reader_pdf_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/tts_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/word_audio_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/font_selector_sheet.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/level_path_widget.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/monster_defeat_animation.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/passage_freed_animation.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.flutter-plugins-dependencies" beforeDir="false" afterPath="$PROJECT_DIR$/.flutter-plugins-dependencies" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/Dyssist_App.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Dyssist_App.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/deviceManager.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/libraries/Dart_Packages2.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/libraries/Dart_SDK.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/libraries/Dart_SDK.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/libraries/KotlinJavaRuntime.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/markdown.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/runConfigurations/main_dart.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/android/app/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/android/app/src/main/AndroidManifest.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/android/dyssist_app_android.iml" beforeDir="false" afterPath="$PROJECT_DIR$/android/dyssist_app_android.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/android/gradle.properties" beforeDir="false" afterPath="$PROJECT_DIR$/android/gradle.properties" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ios/Runner/Info.plist" beforeDir="false" afterPath="$PROJECT_DIR$/ios/Runner/Info.plist" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/letter_trace_screen.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/reading_book_screen.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/reading_shelf_screen.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/sound_detective_screen.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/sound_smash_screen.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/services/letter_trace_storage_service.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/services/reading_time_storage_service.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/services/sound_detective_storage_service.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/services/sound_smash_storage_service.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/services/writing_helper_api_service.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/sound_detective_background.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/sound_detective_evidence_board.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/sound_detective_tools_widget.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777237710669.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777237710697.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777368352653.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777368352731.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777383678716.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777383678945.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777384033650.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777384033685.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777387215975.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777387216055.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777395661859.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777395661901.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777403072120.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777409392528.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777409392581.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777409392599.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777445015295.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777445015357.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777445015380.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777447728613.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777447728653.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777447728846.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777449219325.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777449219360.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777449219374.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777473171908.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777473171969.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777473172000.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777474040597.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777474040646.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777474040658.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777474040672.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777477129023.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777477129141.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777477129167.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777477129207.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777492340768.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777492793740.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777493282459.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777493282481.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777493654221.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777493654232.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777493654242.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777522522568.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777522522615.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777522522710.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777522522748.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777522522778.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777526359498.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777526359579.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777526359633.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777526359662.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777526359690.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777535546137.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777535913042.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777535913065.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777536333646.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777536333677.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777536333704.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777536647172.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777536647193.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777538521591.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777538521606.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777538521626.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777538521636.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777538521647.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539233596.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539233614.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539233633.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539233642.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539233652.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539703346.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539703367.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539703388.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539703401.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777539703413.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777623914160.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777623914180.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777624520179.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777624520205.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777624520229.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777624520243.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777624520254.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777716287567.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777716287598.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777716287630.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777716287645.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777716287665.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777838528363.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777838528399.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777838528432.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777838528449.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1777838528469.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1778527022882.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1778527022910.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1778527022932.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1778527022946.log" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/android/.kotlin/errors/errors-1778527022964.log" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/app_router.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/app_router.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/assistive/speech_to_text_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/speech_to_text_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/assistive/text_reader_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/text_reader_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/assistive/text_to_speech_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/text_to_speech_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assistive/writing_helper_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/writing_helper_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/child/child_activities_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/child_activities_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/child/child_dashboard_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/child_dashboard_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/onboarding/ftue_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/onboarding/ftue_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/onboarding/master_entry_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/onboarding/master_entry_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/onboarding/returning_user_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/onboarding/returning_user_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/services/phonics_api_service.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/services/phonics_api_service.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/widgets/learn_tab.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/widgets/learn_tab.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.cc" beforeDir="false" afterPath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.cc" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.h" beforeDir="false" afterPath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.h" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/linux/flutter/generated_plugins.cmake" beforeDir="false" afterPath="$PROJECT_DIR$/linux/flutter/generated_plugins.cmake" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/macos/Flutter/GeneratedPluginRegistrant.swift" beforeDir="false" afterPath="$PROJECT_DIR$/macos/Flutter/GeneratedPluginRegistrant.swift" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pubspec.lock" beforeDir="false" afterPath="$PROJECT_DIR$/pubspec.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pubspec.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/pubspec.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.cc" beforeDir="false" afterPath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.cc" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.h" beforeDir="false" afterPath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.h" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/windows/flutter/generated_plugins.cmake" beforeDir="false" afterPath="$PROJECT_DIR$/windows/flutter/generated_plugins.cmake" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -112,24 +163,25 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;Flutter.main.dart.executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.cidr.known.project.marker&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.readMode.enableVisualFormatting&quot;: &quot;true&quot;,
-    &quot;cf.first.check.clang-format&quot;: &quot;false&quot;,
-    &quot;cidr.known.project.marker&quot;: &quot;true&quot;,
-    &quot;dart.analysis.tool.window.visible&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;io.flutter.reload.alreadyRun&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;AndroidSdkUpdater&quot;,
-    &quot;show.migrate.to.gradle.popup&quot;: &quot;false&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Flutter.main.dart.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "dart.analysis.tool.window.visible": "false",
+    "git-widget-placeholder": "Rebasing main",
+    "io.flutter.reload.alreadyRun": "true",
+    "run.code.analysis.last.selected.profile": "pProject Default",
+    "settings.editor.selected.configurable": "AndroidSdkUpdater",
+    "show.migrate.to.gradle.popup": "false"
   }
-}</component>
+}]]></component>
   <component name="RunManager">
     <configuration name="main.dart" type="FlutterRunConfigurationType" factoryName="Flutter">
       <option name="filePath" value="$PROJECT_DIR$/lib/main.dart" />
