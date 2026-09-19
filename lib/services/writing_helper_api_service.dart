@@ -163,15 +163,24 @@ class WritingHelperResult {
   final String correctedText;
   final List<WritingHelperChange> changes;
   final String mode;
+  final String? correctedImageBase64;
 
   const WritingHelperResult({
     required this.rawText,
     required this.correctedText,
     required this.changes,
     required this.mode,
+    this.correctedImageBase64,
   });
 
   bool get hasChanges => changes.isNotEmpty;
+
+  /// Decoded bytes of the AI-redrawn "corrected handwriting" image, when
+  /// the input was a photo or drawing and generation succeeded. Null for
+  /// typed-text input, or if image regeneration failed (the correction
+  /// itself still succeeds independently of this).
+  Uint8List? get correctedImageBytes =>
+      correctedImageBase64 != null ? base64Decode(correctedImageBase64!) : null;
 
   factory WritingHelperResult.fromJson(Map<String, dynamic> j) => WritingHelperResult(
     rawText: j['raw_text'] as String? ?? '',
@@ -180,5 +189,6 @@ class WritingHelperResult {
         .map((e) => WritingHelperChange.fromJson(e as Map<String, dynamic>))
         .toList(),
     mode: j['mode'] as String? ?? 'strict',
+    correctedImageBase64: j['corrected_image_base64'] as String?,
   );
 }

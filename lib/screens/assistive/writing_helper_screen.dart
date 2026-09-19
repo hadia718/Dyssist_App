@@ -261,6 +261,10 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
                         const SizedBox(height: 16),
                       ],
                       _buildCorrectedText(result),
+                      if (result.correctedImageBytes != null) ...[
+                        const SizedBox(height: 16),
+                        _buildCorrectedImage(result.correctedImageBytes!),
+                      ],
                     ],
                   ],
                 ),
@@ -740,6 +744,44 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             ),
             child: Text(result.correctedText,
                 style: const TextStyle(fontSize: 16, color: Color(0xFF333333), height: 1.8)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────
+  // CORRECTED IMAGE (redrawn in the same handwriting)
+  // ─────────────────────────────────────────
+  Widget _buildCorrectedImage(Uint8List bytes) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFD1FAE5), width: 2),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_fix_high, color: Color(0xFF10B981), size: 20),
+              SizedBox(width: 10),
+              Text('Corrected in your handwriting:',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.memory(bytes, width: double.infinity, fit: BoxFit.contain),
           ),
         ],
       ),
