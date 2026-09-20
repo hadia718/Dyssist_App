@@ -80,8 +80,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 
-import '../../../services/letter_trace_storage_service.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/letter_trace_storage_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../theme/app_theme.dart';
 
 const Color _ink = Color(0xFF3E3226);
@@ -890,22 +891,78 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
     setState(() => _isEvaluating = true);
 
-    // In blank mode, we are much more forgiving since they are writing from memory.
-    final currentTolerance = _scaffoldMode == TraceScaffoldMode.blank
-        ? _tolerance * 2.5
-        : _tolerance;
-    final currentThreshold = _scaffoldMode == TraceScaffoldMode.blank
-        ? _coverageThreshold * 0.4
-        : _coverageThreshold;
-
     final allDrawn = _completedTrailStrokes.expand((s) => s).toList();
-    var covered = 0;
+
+    // Tolerance = how close a point must be to "count" as near the guide.
+    // Blank mode gets a *little* extra room for natural hand wobble since
+    // there's no guide to follow, but nowhere near the old 2.5x — that
+    // made the whole check nearly meaningless.
+    final tolerance = switch (_scaffoldMode) {
+      TraceScaffoldMode.blank => _tolerance * 1.3,
+      TraceScaffoldMode.dots => _tolerance * 1.1,
+      TraceScaffoldMode.full => _tolerance,
+    };
+
+    // RECALL — how much of the correct letter did they actually cover?
+    // (catches "only traced half of it")
+    var guideCovered = 0;
     for (final g in _guideSamples) {
-      final near = allDrawn.any((p) => (p - g).distance < currentTolerance);
-      if (near) covered++;
+      if (allDrawn.any((p) => (p - g).distance < tolerance)) guideCovered++;
     }
-    final coverage = covered / _guideSamples.length;
-    final passed = coverage >= currentThreshold;
+    final recall = guideCovered / _guideSamples.length;
+
+    // PRECISION — how much of what they drew actually falls near the
+    // correct letter? This is the check that was missing entirely, and
+    // it's the one that catches both scribbling everywhere AND drawing a
+    // DIFFERENT letter that happens to pass through some of the same
+    // on-screen area (e.g. N vs S, or a scribble that loops back over
+    // itself) — a wrong shape almost always wanders outside the correct
+    // letter's tolerance band somewhere, but recall alone never looks at
+    // the child's own path to notice that.
+    var onTarget = 0;
+    for (final p in allDrawn) {
+      if (_guideSamples.any((g) => (p - g).distance < tolerance)) onTarget++;
+    }
+    final precision = allDrawn.isEmpty ? 0.0 : onTarget / allDrawn.length;
+
+    // START POINT — does their first stroke begin near where the correct
+    // letter actually starts? The single most important check for
+    // catching reversals (b/d, p/q, m/w, n/u) and for telling apart two
+    // letters that share a lot of the same drawing area — a wrong letter
+    // is very often started from a different point entirely.
+    final startPoint = _completedTrailStrokes.first.first;
+    final startOk =
+        (startPoint - _guideSamples.first).distance < tolerance * 1.8;
+
+    // Blank/Test mode is the real recall check, so it should NOT be more
+    // lenient than Full/Dots on coverage — only the point-distance
+    // tolerance gets a small bump for natural wobble (above). Loosening
+    // the pass threshold instead (the old 0.4x) is what let almost
+    // anything through.
+    final requiredRecall = _coverageThreshold;
+    final requiredPrecision = 0.6;
+
+    final passed = recall >= requiredRecall &&
+        precision >= requiredPrecision &&
+        startOk;
+
+String _mapLetterTraceSkillTag(String tag) {
+  switch (tag) {
+    case 'capital_formation':
+    case 'lowercase_formation':
+    case 'harder_letter':
+    case 'joining':
+    case 'tricky_pair':
+    case 'practice':
+      return SkillTags.letterFormation;
+    case 'word_bridge':
+    case 'word_writing':
+    case 'sentence_writing':
+      return SkillTags.soundBasedWriting;
+    default:
+      return tag.isNotEmpty ? tag : SkillTags.letterFormation;
+  }
+}
 
     _cellStopwatch.stop();
     final unit = _units[_unitIdx];
@@ -915,7 +972,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     await LetterTraceStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: unit.logWordId,
-      skillTag: unit.skillTagForLog,
+      skillTag: _mapLetterTraceSkillTag(unit.skillTagForLog),
       targetText: unit.displayLabel,
       wasCorrect: passed,
       usedHint: _usedHintThisCell,
@@ -1121,7 +1178,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                 Switch(
                   value: _showLowercaseGrid,
                   onChanged: (val) => setState(() => _showLowercaseGrid = val),
-                  activeThumbColor: _glow,
+                  activeColor: _glow,
                 ),
                 Text('abc',
                     style: AppTextStyles.h4.copyWith(
@@ -1366,22 +1423,22 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
   Widget _buildFlashcard(String word, String emoji, String targetChar) {
     return Container(
-      width: 72,
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      width: 82,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFDF0),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 2))
+              color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 3))
         ],
-        border: Border.all(color: const Color(0xFFFFE5B4), width: 1.2),
+        border: Border.all(color: const Color(0xFFFFE5B4), width: 1.5),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 28)),
+          Text(emoji, style: const TextStyle(fontSize: 32)),
           const SizedBox(height: 2),
           _buildHighlightedWord(word, targetChar),
         ],
@@ -1391,29 +1448,30 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
   Widget _buildWoodenTargetCard(String targetChar) {
     return Container(
-      width: 66,
-      height: 98,
+      width: 76,
+      height: 110,
       decoration: BoxDecoration(
         color: const Color(0xFF8B5A2B),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x29000000), blurRadius: 6, offset: Offset(0, 3))
+              color: Color(0x29000000), blurRadius: 8, offset: Offset(0, 4))
         ],
-        border: Border.all(color: const Color(0xFF5D3A1A), width: 2),
+        border: Border.all(color: const Color(0xFF5D3A1A), width: 2.5),
       ),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 50,
+            height: 50,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFFFFD700).withValues(alpha: 0.65),
-                  blurRadius: 16,
+                  blurRadius: 20,
+                  spreadRadius: 8,
                 )
               ],
             ),
@@ -1421,7 +1479,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           Text(
             targetChar,
             style: const TextStyle(
-              fontSize: 40,
+              fontSize: 46,
               fontWeight: FontWeight.w900,
               color: Color(0xFFFFF5CC),
               shadows: [
@@ -1614,13 +1672,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
         final availableWidth = constraints.maxWidth;
         final availableHeight = constraints.maxHeight;
 
-        // Calculate max available canvas width to guarantee left + center + right fit
-        final leftW = 66.0;
-        final rightW = 72.0;
-        final spacing = 16.0;
-        final maxCanvasW = availableWidth - leftW - rightW - spacing;
-
-        final canvasSide = max(140.0, min(maxCanvasW, availableHeight * 0.85));
+        final canvasSide = min(availableWidth * 0.58, availableHeight * 0.90);
 
         return Stack(
           children: [

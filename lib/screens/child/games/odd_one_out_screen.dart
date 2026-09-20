@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 
 // ============================================================================
@@ -455,7 +456,8 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
 
         _sessionId = res?['id'] as String?;
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error starting session: $e');
       _sessionId = null;
     }
 
@@ -504,7 +506,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
           await supabase.from('activity_attempts').insert({
             'session_id': _sessionId,
             'word_id': round.slotWordId,
-            'skill_tag': round.skillTag,
+            'skill_tag': round.skillTag.isNotEmpty ? round.skillTag : SkillTags.phonemeIsolation,
             'target_text': round.slotWordText,
             'selected_answer': tappedOption.wordText,
             'was_correct': isCorrect,
@@ -677,11 +679,14 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
       try {
         await supabase.from('activity_sessions').update({
           'completed_at': DateTime.now().toIso8601String(),
+          'correct_count': _firstTryCorrectCount,
           'score': _score,
           'accuracy_percent': accuracy,
           'passed': passed,
         }).eq('id', _sessionId!);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error completing session: $e');
+      }
     }
 
     if (passed && _resolvedChildId.isNotEmpty) {

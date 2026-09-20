@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/writing_helper_api_service.dart';
+import '../../theme/app_theme.dart';
 
 enum _InputSource { type, photo, draw }
 
@@ -240,8 +241,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Type, upload, or draw your writing to get help.',
-                        style: TextStyle(
-                            fontSize: 16, color: Color(0xFF6B7280), height: 1.6)),
+                        style: AppTextStyles.bodySmall),
                     const SizedBox(height: 24),
                     _buildModeToggle(),
                     const SizedBox(height: 20),
@@ -261,10 +261,6 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
                         const SizedBox(height: 16),
                       ],
                       _buildCorrectedText(result),
-                      if (result.correctedImageBytes != null) ...[
-                        const SizedBox(height: 16),
-                        _buildCorrectedImage(result.correctedImageBytes!),
-                      ],
                     ],
                   ],
                 ),
@@ -295,8 +291,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
           ),
           const SizedBox(width: 4),
           const Text('Writing Helper ✍️',
-              style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+              style: AppTextStyles.h3),
         ],
       ),
     );
@@ -324,9 +319,8 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: AppTextStyles.caption.copyWith(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
                 color: selected ? Colors.white : const Color(0xFF6B7280),
               ),
             ),
@@ -366,9 +360,8 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
                     color: selected ? const Color(0xFF10B981) : const Color(0xFF9CA3AF)),
                 const SizedBox(height: 4),
                 Text(label,
-                    style: TextStyle(
+                    style: AppTextStyles.caption.copyWith(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
                       color: selected ? const Color(0xFF10B981) : const Color(0xFF9CA3AF),
                     )),
               ],
@@ -440,12 +433,11 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             const SizedBox(height: 16),
             const Text('Upload Image or File 📁',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                style: AppTextStyles.h4),
             const SizedBox(height: 8),
             const Text('Upload handwritten or typed work',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.6)),
+                style: AppTextStyles.bodySmall),
           ],
         ),
       ),
@@ -475,7 +467,8 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
           TextButton.icon(
             onPressed: (_isCheckingBySource[_InputSource.photo] ?? false) ? null : _clearImage,
             icon: const Icon(Icons.close, color: Color(0xFFEF4444), size: 18),
-            label: const Text('Remove photo', style: TextStyle(color: Color(0xFFEF4444))),
+            label: Text('Remove photo',
+                style: AppTextStyles.caption.copyWith(color: const Color(0xFFEF4444))),
           ),
         ],
       ),
@@ -490,8 +483,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('Write with your finger or a stylus:',
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            style: AppTextStyles.label),
         const SizedBox(height: 8),
         GestureDetector(
           onPanStart: (details) {
@@ -533,7 +525,8 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             child: TextButton.icon(
               onPressed: (_isCheckingBySource[_InputSource.draw] ?? false) ? null : _clearCanvas,
               icon: const Icon(Icons.refresh, color: Color(0xFFEF4444), size: 18),
-              label: const Text('Clear', style: TextStyle(color: Color(0xFFEF4444))),
+              label: Text('Clear',
+                  style: AppTextStyles.caption.copyWith(color: const Color(0xFFEF4444))),
             ),
           ),
       ],
@@ -548,17 +541,16 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('Type Your Writing:',
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            style: AppTextStyles.label),
         const SizedBox(height: 8),
         TextField(
           controller: _controller,
           maxLines: 8,
           onChanged: (_) => setState(() {}),
-          style: const TextStyle(fontSize: 16, color: Color(0xFF333333), height: 1.8),
+          style: AppTextStyles.body.copyWith(fontSize: 16),
           decoration: InputDecoration(
             hintText: 'Start writing here...',
-            hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+            hintStyle: AppTextStyles.bodySmall,
             contentPadding: const EdgeInsets.all(16),
             filled: true,
             fillColor: Colors.white,
@@ -607,8 +599,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             const SizedBox(width: 10),
             Text(
               isChecking ? 'Checking...' : 'Check Writing',
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+              style: AppTextStyles.button.copyWith(fontSize: 16),
             ),
           ],
         ),
@@ -634,7 +625,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(message,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF991B1B))),
+                style: AppTextStyles.bodySmall.copyWith(color: const Color(0xFF991B1B))),
           ),
         ],
       ),
@@ -662,8 +653,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
               const SizedBox(width: 12),
               Text(
                   'Found ${changes.length} suggestion${changes.length > 1 ? 's' : ''}:',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  style: AppTextStyles.h4.copyWith(fontSize: 16)),
             ],
           ),
           const SizedBox(height: 14),
@@ -675,28 +665,25 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
                 children: [
                   RichText(
                     text: TextSpan(
-                      style: const TextStyle(
-                          fontSize: 15, color: Color(0xFF333333), height: 1.5),
+                      style: AppTextStyles.body.copyWith(fontSize: 15),
                       children: [
                         const TextSpan(text: '"'),
                         TextSpan(
                             text: c.original,
                             style: const TextStyle(
-                                color: Color(0xFFEF4444), fontWeight: FontWeight.w600)),
+                                color: Color(0xFFEF4444), fontWeight: FontWeight.w700)),
                         const TextSpan(text: '" → "'),
                         TextSpan(
                             text: c.corrected,
                             style: const TextStyle(
-                                color: Color(0xFF10B981), fontWeight: FontWeight.w600)),
+                                color: Color(0xFF10B981), fontWeight: FontWeight.w700)),
                         const TextSpan(text: '"'),
                       ],
                     ),
                   ),
                   if (c.explanation.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(c.explanation,
-                        style: const TextStyle(
-                            fontSize: 13, color: Color(0xFF6B7280), height: 1.5)),
+                    Text(c.explanation, style: AppTextStyles.caption),
                   ],
                 ],
               ),
@@ -707,7 +694,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
   }
 
   // ─────────────────────────────────────────
-  // CORRECTED TEXT
+  // CORRECTED TEXT (with corrections highlighted inline)
   // ─────────────────────────────────────────
   Widget _buildCorrectedText(WritingHelperResult result) {
     return Container(
@@ -725,13 +712,12 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
-              SizedBox(width: 10),
+              const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
+              const SizedBox(width: 10),
               Text('Corrected Text:',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  style: AppTextStyles.h4.copyWith(fontSize: 16)),
             ],
           ),
           const SizedBox(height: 12),
@@ -742,50 +728,54 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
               color: const Color(0xFFF0FDF4),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(result.correctedText,
-                style: const TextStyle(fontSize: 16, color: Color(0xFF333333), height: 1.8)),
+            child: RichText(
+              text: TextSpan(
+                style: AppTextStyles.body,
+                children: _highlightCorrections(result.correctedText, result.changes),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ─────────────────────────────────────────
-  // CORRECTED IMAGE (redrawn in the same handwriting)
-  // ─────────────────────────────────────────
-  Widget _buildCorrectedImage(Uint8List bytes) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD1FAE5), width: 2),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.auto_fix_high, color: Color(0xFF10B981), size: 20),
-              SizedBox(width: 10),
-              Text('Corrected in your handwriting:',
-                  style: TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.memory(bytes, width: double.infinity, fit: BoxFit.contain),
-          ),
-        ],
-      ),
-    );
+  /// Splits [text] into spans, styling any word/phrase that appears in
+  /// [changes] (the corrected side of a suggestion) so the fixed spots
+  /// stand out right where they read in context -- a free visual payoff
+  /// that needs no image generation.
+  List<TextSpan> _highlightCorrections(String text, List<WritingHelperChange> changes) {
+    final corrected = changes.map((c) => c.corrected.trim()).where((w) => w.isNotEmpty).toSet();
+    if (corrected.isEmpty) {
+      return [TextSpan(text: text)];
+    }
+
+    // Longest phrases first, so a multi-word correction isn't shadowed by
+    // a shorter one that happens to be a substring of it.
+    final sorted = corrected.toList()..sort((a, b) => b.length.compareTo(a.length));
+    final pattern = sorted.map(RegExp.escape).join('|');
+    final regex = RegExp(r'\b(' + pattern + r')\b', caseSensitive: false);
+
+    final spans = <TextSpan>[];
+    var last = 0;
+    for (final match in regex.allMatches(text)) {
+      if (match.start > last) {
+        spans.add(TextSpan(text: text.substring(last, match.start)));
+      }
+      spans.add(TextSpan(
+        text: text.substring(match.start, match.end),
+        style: const TextStyle(
+          color: Color(0xFF047857),
+          fontWeight: FontWeight.w700,
+          backgroundColor: Color(0xFFD1FAE5),
+        ),
+      ));
+      last = match.end;
+    }
+    if (last < text.length) {
+      spans.add(TextSpan(text: text.substring(last)));
+    }
+    return spans;
   }
 }
 

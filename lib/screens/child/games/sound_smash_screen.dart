@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../../services/activity_progress_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/sound_smash_storage_service.dart';
 import '../../../services/supabase_client.dart';
 import '../../../theme/app_theme.dart';
@@ -709,7 +710,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     await SoundSmashStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: round.word.id,
-      skillTag: round.word.skillTag,
+      skillTag: round.word.skillTag.isNotEmpty ? round.word.skillTag : SkillTags.cvcFullSupport,
       targetText: round.word.wordText,
       wasCorrect: isCorrect,
       usedHint: _usedHintThisRound,

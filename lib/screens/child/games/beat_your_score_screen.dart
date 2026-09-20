@@ -36,6 +36,7 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/letter_sounds.dart';
 import '../../../services/phonics_api_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
@@ -947,7 +948,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: _passage!.id,
+      skillTag: SkillTags.multisyllabicDecode,
       targetText: target,
       wasCorrect: independent,
       selectedAnswer:

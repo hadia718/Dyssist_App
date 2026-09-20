@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 
 // ============================================================================
@@ -142,7 +143,8 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         _bestScore = best;
         _isLoading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error loading progress: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -177,7 +179,9 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
             .whereType<String>()
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error finding recent attempts: $e');
+    }
 
     // 2. Fetch words linked to this activity and level
     final response = await supabase
@@ -315,7 +319,8 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
           _sessionId = sessionResponse['id'] as String?;
         }
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error starting session: $e');
       _sessionId = null;
     }
 
@@ -346,6 +351,15 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
 
   // --- INTERACTION HANDLERS ---
 
+String _mapCategoryToSkillTag(String category) {
+  final cat = category.toLowerCase();
+  if (cat.contains('fruit')) return SkillTags.categoryFruit;
+  if (cat.contains('animal')) return SkillTags.categoryAnimal;
+  if (cat.contains('vehicle')) return SkillTags.categoryVehicle;
+  if (cat.contains('clothing') || cat.contains('clothes')) return SkillTags.categoryClothing;
+  return SkillTags.categoryFruit;
+}
+
   void _onItemDropped(WordItem item, String targetCategory) async {
     _roundStopwatch.stop();
     bool isCorrect = item.category == targetCategory;
@@ -356,7 +370,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         await supabase.from('activity_attempts').insert({
           'session_id': _sessionId,
           'word_id': item.id,
-          'skill_tag': 'category_${item.category.toLowerCase()}',
+          'skill_tag': _mapCategoryToSkillTag(item.category),
           'target_text': item.category,
           'selected_answer': targetCategory,
           'was_correct': isCorrect,
@@ -364,7 +378,9 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
           'attempt_number': _attemptCounter,
           'created_at': DateTime.now().toIso8601String(),
         });
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error logging attempt: $e');
+      }
     }
 
     if (isCorrect) {
@@ -411,7 +427,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         await supabase.from('activity_attempts').insert({
           'session_id': _sessionId,
           'word_id': item.id,
-          'skill_tag': 'word_web_${webTarget.category.toLowerCase()}',
+          'skill_tag': _mapCategoryToSkillTag(webTarget.category),
           'target_text': webTarget.category,
           'selected_answer': item.label,
           'was_correct': isCorrect,
@@ -419,7 +435,9 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
           'attempt_number': _attemptCounter,
           'created_at': DateTime.now().toIso8601String(),
         });
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error logging attempt: $e');
+      }
     }
 
     setState(() {
@@ -475,11 +493,14 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
       try {
         await supabase.from('activity_sessions').update({
           'completed_at': DateTime.now().toIso8601String(),
+          'correct_count': _correctCount,
           'score': _score,
           'accuracy_percent': accuracy,
           'passed': passed,
         }).eq('id', _sessionId!);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error completing session: $e');
+      }
     }
 
     if (passed) {

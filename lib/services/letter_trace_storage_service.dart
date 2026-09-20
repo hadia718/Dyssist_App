@@ -182,13 +182,13 @@ class LetterTraceStorageService {
       final response = await supabase
           .from('activity_sessions')
           .insert({
-            'child_id': childId,
-            'activity_id': activityId,
-            'level_number': levelNumber,
-            'started_at': DateTime.now().toIso8601String(),
-            'total_rounds': totalRounds,
-            'age_band': ageBandForLevel(levelNumber),
-          })
+        'child_id': childId,
+        'activity_id': activityId,
+        'level_number': levelNumber,
+        'started_at': DateTime.now().toIso8601String(),
+        'total_rounds': totalRounds,
+        'age_band': ageBandForLevel(levelNumber),
+      })
           .select('id')
           .single();
 
@@ -237,7 +237,7 @@ class LetterTraceStorageService {
     if (sessionId == null) return;
     try {
       final accuracy =
-          totalRounds > 0 ? (correctCount / totalRounds * 100) : 0.0;
+      totalRounds > 0 ? (correctCount / totalRounds * 100) : 0.0;
       await supabase.from('activity_sessions').update({
         'completed_at': DateTime.now().toIso8601String(),
         'correct_count': correctCount,
@@ -311,9 +311,9 @@ class LetterTraceStorageService {
       final rows = await supabase
           .from('activity_words')
           .select(
-            'id, word_id, skill_tag, position, '
+        'id, word_id, skill_tag, position, '
             'words!word_id ( id, word_text, content_type, word_sequence )',
-          )
+      )
           .eq('activity_id', activityId)
           .eq('level_number', levelNumber);
 
@@ -358,7 +358,7 @@ class LetterTraceStorageService {
         }
         if (content.contentType == 'sentence') {
           sentenceWords =
-              await _hydrateSentenceWords(content.wordSequence ?? []);
+          await _hydrateSentenceWords(content.wordSequence ?? []);
           if (sentenceWords.isEmpty)
             return null; // can't play a sentence with no words
         }
@@ -377,7 +377,7 @@ class LetterTraceStorageService {
 
       final results = await Future.wait([itemsFuture, shapeMapFuture]);
       final itemsList =
-          (results[0] as List).whereType<LetterTraceItem>().toList();
+      (results[0] as List).whereType<LetterTraceItem>().toList();
       final shapeMap = results[1] as Map<String, List<LetterStroke>>;
 
       itemsList.shuffle(rand);
@@ -485,9 +485,9 @@ class LetterTraceStorageService {
       final rows = await supabase
           .from('word_phonemes')
           .select(
-            'position, grapheme_text, '
+        'position, grapheme_text, '
             'phonemes!phoneme_id ( ipa_symbol, audio_isolated_url, audio_held_url, is_elongatable )',
-          )
+      )
           .eq('word_id', wordId)
           .order('position');
 
@@ -513,6 +513,54 @@ class LetterTraceStorageService {
   /// real stroke-recording task (design doc Section 6/7) is done. Every
   /// other letter with no DB row is left with an empty list, which
   /// `_hydrateContent` treats as "not ready" and filters out.
+  /// The stroke-recording tool's canvas is 400x400 and `letterforms
+  /// .stroke_path` stores raw canvas coordinates in that space, e.g.
+  /// "M 200,70 L 260,330" — NOT normalized 0..1. This divides every
+  /// coordinate down into the 0..1 space the rest of this pipeline (and
+  /// `_SandTracePainter`'s `_denorm`) expects.
+  static const double _letterformCoordSpace = 400.0;
+
+  /// Parses one `letterforms.stroke_path` value into normalized points.
+  /// Primary format is an SVG-style path string ("M x,y L x,y L x,y ...").
+  /// A plain JSON array of [x,y] pairs is also accepted for back-compat,
+  /// in case any row ever gets authored that way instead.
+  static List<Offset01> _parseStrokePath(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return const [];
+
+    if (trimmed.startsWith('[')) {
+      try {
+        final decoded = jsonDecode(trimmed) as List;
+        return decoded
+            .map((p) => Offset01(
+          (p[0] as num).toDouble() / _letterformCoordSpace,
+          (p[1] as num).toDouble() / _letterformCoordSpace,
+        ))
+            .toList();
+      } catch (_) {
+        // Not valid JSON after all — fall through to SVG-path parsing.
+      }
+    }
+
+    final segments = trimmed
+        .replaceAll('M', '')
+        .split('L')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty);
+
+    final points = <Offset01>[];
+    for (final seg in segments) {
+      final parts = seg.split(',');
+      if (parts.length != 2) continue;
+      final x = double.tryParse(parts[0].trim());
+      final y = double.tryParse(parts[1].trim());
+      if (x == null || y == null) continue;
+      points.add(
+          Offset01(x / _letterformCoordSpace, y / _letterformCoordSpace));
+    }
+    return points;
+  }
+
   static Future<List<LetterStroke>> fetchStrokes(
       String wordId, String text) async {
     try {
@@ -523,14 +571,14 @@ class LetterTraceStorageService {
           .order('stroke_order');
 
       if ((rows as List).isNotEmpty) {
-        return rows.map((r) {
-          final raw = jsonDecode(r['stroke_path'] as String) as List;
-          final points = raw
-              .map((p) =>
-                  Offset01((p[0] as num).toDouble(), (p[1] as num).toDouble()))
-              .toList();
-          return LetterStroke(order: r['stroke_order'] as int, points: points);
-        }).toList();
+        final strokes = <LetterStroke>[];
+        for (final r in rows) {
+          final points = _parseStrokePath(r['stroke_path'] as String? ?? '');
+          if (points.length < 2) continue; // unusable — skip this stroke
+          strokes.add(
+              LetterStroke(order: r['stroke_order'] as int, points: points));
+        }
+        if (strokes.isNotEmpty) return strokes;
       }
     } catch (e) {
       debugPrint('Error fetching letterforms for $wordId: $e');
@@ -545,7 +593,7 @@ class LetterTraceStorageService {
       final row = await supabase
           .from('activity_word_options')
           .select(
-              'option_word_id, words!option_word_id ( id, word_text, content_type )')
+          'option_word_id, words!option_word_id ( id, word_text, content_type )')
           .eq('activity_word_id', activityWordId)
           .eq('is_correct', false)
           .maybeSingle();

@@ -829,11 +829,6 @@ GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 # so this doesn't go stale the way a pinned version string can (this bit
 # us twice already with pinned Groq/OpenRouter model names).
 GEMINI_TEXT_MODEL = "gemini-flash-latest"
-# Nano Banana -- current GA image-editing model. Unlike the text alias
-# above, image models don't have a "-latest" alias at time of writing, so
-# this one may need updating by hand if Google retires it later; verify
-# in Google AI Studio's model picker if this starts failing.
-GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image"
 
 
 def _gemini_api_key() -> str:
@@ -924,73 +919,6 @@ def transcribe_handwriting_image(image_path: str) -> str:
         )
 
     return text
-
-
-def generate_corrected_handwriting_image(image_path: str, corrected_text: str) -> str:
-    """
-    Use Gemini's image-editing model (Nano Banana) to redraw the original
-    handwriting photo/drawing with spelling/grammar corrected, keeping the
-    same handwriting style and page. Returns a base64-encoded PNG.
-
-    NOTE: this calls a paid image-generation endpoint (no free tier --
-    roughly $0.04-0.07 per call as of writing). Only call this for
-    image-based input (photo or drawing); never for typed text, both
-    because there's no handwriting to preserve and to avoid an
-    unnecessary charge on the most common input path.
-    """
-    api_key = _gemini_api_key()
-
-    with open(image_path, "rb") as f:
-        image_b64 = base64.b64encode(f.read()).decode("utf-8")
-
-    prompt = (
-        "This is a photo of a child's handwriting. Redraw it correcting only "
-        "the spelling and grammar mistakes -- keep the exact same handwriting "
-        "style, pen/pencil color, paper or background, and layout. Do not "
-        "change anything else about the image. The corrected text should read: "
-        f'"{corrected_text}"'
-    )
-
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt},
-                    {
-                        "inline_data": {
-                            "mime_type": _image_mime_type(image_path),
-                            "data": image_b64,
-                        }
-                    },
-                ]
-            }
-        ],
-        "generationConfig": {"responseModalities": ["IMAGE"]},
-    }
-
-    resp = httpx.post(
-        f"{GEMINI_API_BASE}/models/{GEMINI_IMAGE_MODEL}:generateContent",
-        params={"key": api_key},
-        json=payload,
-        timeout=60,
-    )
-
-    if resp.status_code != 200:
-        raise RuntimeError(
-            f"Gemini image generation failed ({resp.status_code}): {resp.text}"
-        )
-
-    data = resp.json()
-    try:
-        parts = data["candidates"][0]["content"]["parts"]
-        for part in parts:
-            inline = part.get("inlineData") or part.get("inline_data")
-            if inline and inline.get("data"):
-                return inline["data"]  # already base64-encoded PNG
-    except (KeyError, IndexError, TypeError) as e:
-        raise RuntimeError(f"Unexpected Gemini image response shape: {e}")
-
-    raise RuntimeError("Gemini did not return a corrected image.")
 
 
 def correct_writing(raw_text: str, mode: str) -> dict:
@@ -1273,29 +1201,11 @@ async def writing_helper_endpoint(
                 raise HTTPException(status_code=422, detail="text cannot be empty")
 
         result = correct_writing(raw_text, mode)
-
-        corrected_image_base64 = None
-        if tmp_path is not None:
-            # Only for image-based input (photo or drawing) -- there's
-            # nothing to redraw for typed text, and this step costs money
-            # per call, so it should never fire on the free text path.
-            try:
-                corrected_image_base64 = generate_corrected_handwriting_image(
-                    tmp_path, result["corrected_text"]
-                )
-            except Exception:
-                # This is a bonus on top of the core correction -- if
-                # image regeneration fails, still return the correction
-                # itself rather than failing the whole request over it.
-                traceback.print_exc()
-                corrected_image_base64 = None
-
         return {
             "raw_text": raw_text,
             "corrected_text": result["corrected_text"],
             "changes": result["changes"],
             "mode": mode,
-            "corrected_image_base64": corrected_image_base64,
         }
     except HTTPException:
         raise

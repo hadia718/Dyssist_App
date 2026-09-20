@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../services/activity_progress_service.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 
 // ─── Models ─────────────────────────────────────────────────────────────────
@@ -349,7 +350,9 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       if (data != null && mounted) {
         setState(() => _childId = data['id'] as String?);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error fetching child id: $e');
+    }
   }
 
   Future<void> _loadProgress() async {
@@ -377,7 +380,8 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           _loadingProgress = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error loading progress: $e');
       if (mounted) setState(() => _loadingProgress = false);
     }
   }
@@ -455,7 +459,9 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
             .whereType<String>()
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error finding recent attempts: $e');
+    }
 
     // 2. Fetch words linked to this level
     final response = await supabase
@@ -616,7 +622,8 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
 
         _sessionId = res?['id'] as String?;
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error starting session: $e');
       _sessionId = null;
     }
 
@@ -696,7 +703,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
         await supabase.from('activity_attempts').insert({
           'session_id': _sessionId,
           'word_id': round.wordId,
-          'skill_tag': round.patternTag,
+          'skill_tag': round.patternTag.isNotEmpty ? round.patternTag : SkillTags.ranPatternDetection,
           'target_text': round.anchorText ?? round.instruction,
           'selected_answer': _selectedIndices.map((i) => round.options[i].text).join(', '),
           'was_correct': isCorrect,
@@ -704,7 +711,9 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           'attempt_number': _attemptCounter,
           'created_at': DateTime.now().toIso8601String(),
         });
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error logging attempt: $e');
+      }
     }
 
     Future.delayed(const Duration(milliseconds: 1300), () {
@@ -734,11 +743,14 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       try {
         await supabase.from('activity_sessions').update({
           'completed_at': DateTime.now().toIso8601String(),
+          'correct_count': _correctCount,
           'score': _correctCount * 10,
           'accuracy_percent': accuracy,
           'passed': passed,
         }).eq('id', _sessionId!);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error completing session: $e');
+      }
     }
 
     if (passed &&

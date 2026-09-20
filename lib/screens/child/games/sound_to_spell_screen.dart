@@ -41,6 +41,7 @@ import 'package:flutter/services.dart';
 import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/letter_sounds.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
@@ -532,7 +533,7 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
     // right/wrong, so a teacher can see which patterns go astray.
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: _word.skillTag,
+      skillTag: _word.skillTag.isNotEmpty ? _word.skillTag : SkillTags.soundBasedWriting,
       targetText: _target,
       wasCorrect: independent,
       selectedAnswer: '$tag:${attempt.isEmpty ? "(nothing)" : attempt}',

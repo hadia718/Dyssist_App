@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../../services/activity_progress_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/sound_detective_storage_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../widgets/sound_detective_evidence_board.dart';
@@ -494,6 +495,27 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
     _tallies[category] = _Tally(t.total + 1, t.correct + (correct ? 1 : 0));
   }
 
+String _mapSdSkillTag(String tag) {
+  switch (tag) {
+    case 'isolation':
+      return SkillTags.phonemeIsolation;
+    case 'counting':
+    case 'scanning':
+    case 'scan':
+      return SkillTags.phonemeSegmentation;
+    case 'deletion':
+    case 'final_deletion':
+    case 'blend_initial_deletion':
+    case 'bridge_deletion_initial':
+    case 'bridge_deletion_final':
+    case 'internal_deletion':
+    case 'substitution':
+      return SkillTags.phonemeBlending;
+    default:
+      return tag.isNotEmpty ? tag : SkillTags.phonemeIsolation;
+  }
+}
+
   Future<void> _resolveAnswer({
     required bool isCorrect,
     required String selectedAnswer,
@@ -510,7 +532,7 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
       await SoundDetectiveStorageService.logAttempt(
         sessionId: _sessionId,
         wordId: item.word.wordId,
-        skillTag: item.skillTag,
+        skillTag: _mapSdSkillTag(item.skillTag),
         targetText: item.word.wordText,
         wasCorrect: true,
         usedHint: _hintUsedThisItem,
@@ -548,7 +570,7 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
     await SoundDetectiveStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: item.word.wordId,
-      skillTag: item.skillTag,
+      skillTag: _mapSdSkillTag(item.skillTag),
       targetText: item.word.wordText,
       wasCorrect: false,
       usedHint: true,

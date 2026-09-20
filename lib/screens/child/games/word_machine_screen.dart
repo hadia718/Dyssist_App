@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 
 import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import '../../../widgets/level_path_widget.dart';
 import '../../../widgets/success_modal.dart';
@@ -379,7 +380,7 @@ class _WordMachineScreenState extends State<WordMachineScreen>
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: '${_word.skillTag}:L$_selectedLevel',
+      skillTag: _word.skillTag.isNotEmpty ? _word.skillTag : SkillTags.multisyllabicDecode,
       targetText: _word.full,
       wasCorrect: independent,
       selectedAnswer: '$tag:${_word.full}',

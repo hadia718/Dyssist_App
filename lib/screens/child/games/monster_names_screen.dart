@@ -34,6 +34,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/phonics_api_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
@@ -690,7 +691,7 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: word.skillTag,
+      skillTag: word.skillTag.isNotEmpty ? word.skillTag : SkillTags.cvcShortA,
       targetText: word.targetWord,
       wasCorrect: independent,
       selectedAnswer: '$tag:${spoken.isEmpty ? "(no answer)" : spoken}',

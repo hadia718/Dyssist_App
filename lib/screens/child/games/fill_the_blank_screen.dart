@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 
 // ============================================================================
@@ -195,7 +196,9 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
               .toList();
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error finding recent attempts: $e');
+    }
 
     try {
       final actWordsResponse = await supabase
@@ -213,7 +216,8 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
       for (var actWord in (actWordsResponse as List)) {
         final actWordId = actWord['id'].toString();
         final sentenceWordId = actWord['word_id'].toString();
-        final skillTag = actWord['skill_tag']?.toString() ?? 'cloze_comprehension';
+        final rawTag = actWord['skill_tag']?.toString();
+        final skillTag = (rawTag != null && rawTag.isNotEmpty) ? rawTag : SkillTags.clozeContext;
 
         // Fetch sentence row
         final sentenceRow = await supabase
@@ -322,7 +326,8 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
 
         _sessionId = res?['id'] as String?;
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error starting session: $e');
       _sessionId = null;
     }
 
@@ -363,7 +368,7 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
           await supabase.from('activity_attempts').insert({
             'session_id': _sessionId,
             'word_id': round.sentenceId,
-            'skill_tag': round.skillTag,
+            'skill_tag': round.skillTag.isNotEmpty ? round.skillTag : SkillTags.clozeContext,
             'target_text': round.fullSentence,
             'selected_answer': option.text,
             'was_correct': wasCorrectFirstTry,
@@ -371,7 +376,9 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
             'attempt_number': _attemptCounter,
             'created_at': DateTime.now().toIso8601String(),
           });
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Error logging attempt: $e');
+        }
       }
 
       if (wasCorrectFirstTry) {
@@ -442,11 +449,14 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
       try {
         await supabase.from('activity_sessions').update({
           'completed_at': DateTime.now().toIso8601String(),
+          'correct_count': _correctCount,
           'score': _score,
           'accuracy_percent': accuracy,
           'passed': passed,
         }).eq('id', _sessionId!);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error completing session: $e');
+      }
     }
 
     if (passed && _resolvedChildId.isNotEmpty) {
