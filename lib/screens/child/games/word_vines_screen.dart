@@ -98,7 +98,6 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
   int _correctCount = 0;
   int _totalPossibleCount = 0;
   int _score = 0;
-  int _attemptCounter = 0;
 
   List<GameRound> _rounds = [];
   String? _sessionId;
@@ -281,7 +280,6 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     _correctCount = 0;
     _totalPossibleCount = 0;
     _score = 0;
-    _attemptCounter = 0;
     _isFinished = false;
 
     _rounds = await _fetchAndBuildRounds(level);
@@ -363,7 +361,6 @@ String _mapCategoryToSkillTag(String category) {
   void _onItemDropped(WordItem item, String targetCategory) async {
     _roundStopwatch.stop();
     bool isCorrect = item.category == targetCategory;
-    _attemptCounter++;
 
     if (_sessionId != null) {
       try {
@@ -375,8 +372,7 @@ String _mapCategoryToSkillTag(String category) {
           'selected_answer': targetCategory,
           'was_correct': isCorrect,
           'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempt_number': _attemptCounter,
-          'created_at': DateTime.now().toIso8601String(),
+          'attempted_at': DateTime.now().toIso8601String(),
         });
       } catch (e) {
         debugPrint('Error logging attempt: $e');
@@ -420,7 +416,6 @@ String _mapCategoryToSkillTag(String category) {
 
     _roundStopwatch.stop();
     bool isCorrect = webTarget.correctIds.contains(item.id);
-    _attemptCounter++;
 
     if (_sessionId != null) {
       try {
@@ -432,8 +427,7 @@ String _mapCategoryToSkillTag(String category) {
           'selected_answer': item.label,
           'was_correct': isCorrect,
           'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempt_number': _attemptCounter,
-          'created_at': DateTime.now().toIso8601String(),
+          'attempted_at': DateTime.now().toIso8601String(),
         });
       } catch (e) {
         debugPrint('Error logging attempt: $e');

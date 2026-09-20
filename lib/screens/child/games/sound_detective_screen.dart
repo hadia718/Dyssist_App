@@ -534,7 +534,7 @@ String _mapSdSkillTag(String tag) {
         wordId: item.word.wordId,
         skillTag: _mapSdSkillTag(item.skillTag),
         targetText: item.word.wordText,
-        wasCorrect: true,
+        wasCorrect: !_hintUsedThisItem,
         usedHint: _hintUsedThisItem,
         selectedAnswer: selectedAnswer,
         responseTimeMs: _itemStopwatch.elapsedMilliseconds,

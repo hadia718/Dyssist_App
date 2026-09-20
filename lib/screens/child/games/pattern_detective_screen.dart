@@ -206,7 +206,6 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   String? _childId;
   String? _activityUUID;
   String? _sessionId;
-  int _attemptCounter = 0;
   final Stopwatch _roundStopwatch = Stopwatch();
 
   PatternLevel? _activeLevel;
@@ -583,7 +582,6 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
 
   Future<void> _startLevel(PatternLevel levelDef) async {
     setState(() => _loadingProgress = true);
-    _attemptCounter = 0;
 
     final generatedRounds = await _fetchAndBuildRounds(levelDef.number);
 
@@ -674,7 +672,6 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
     if (_selectedIndices.isEmpty) return;
 
     _roundStopwatch.stop();
-    _attemptCounter++;
 
     final correctSet = round.correctIndices.toSet();
     final isCorrect = _selectedIndices.length == correctSet.length &&
@@ -708,8 +705,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           'selected_answer': _selectedIndices.map((i) => round.options[i].text).join(', '),
           'was_correct': isCorrect,
           'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempt_number': _attemptCounter,
-          'created_at': DateTime.now().toIso8601String(),
+          'attempted_at': DateTime.now().toIso8601String(),
         });
       } catch (e) {
         debugPrint('Error logging attempt: $e');

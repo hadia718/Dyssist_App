@@ -936,6 +936,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
 
   void _finalizeWord({required _Mastery mastery, required String spoken}) {
     final target = _currentTargetWord;
+    final word = _bankPassage?.wordAt(_currentWordIndex);
     final responseTimeMs = _wordShownAt == null
         ? 0
         : DateTime.now().difference(_wordShownAt!).inMilliseconds;
@@ -948,7 +949,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: SkillTags.multisyllabicDecode,
+      skillTag: _skillTagForWord(word),
       targetText: target,
       wasCorrect: independent,
       selectedAnswer:
@@ -981,6 +982,13 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
     });
   }
 
+  String _skillTagForWord(BankWord? word) {
+    final syllables = word?.syllableCount;
+    if (syllables == null) return SkillTags.multisyllabicDecode;
+    return syllables <= 1
+        ? SkillTags.decodingSingleSyllable
+        : SkillTags.multisyllabicDecode;
+  }
   // ── UI ────────────────────────────────────────────────────────
 
   @override

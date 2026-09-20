@@ -64,7 +64,7 @@ class FillTheBlankScreen extends StatefulWidget {
 class _FillTheBlankScreenState extends State<FillTheBlankScreen>
     with TickerProviderStateMixin {
   static const String _activityCode = 'fill_the_blank';
-  static const int _roundsPerSession = 5;
+  static const int _roundsPerSession = 10;
 
   String _resolvedChildId = '';
   int _currentLevel = 1;
@@ -359,7 +359,6 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
 
     if (_roundRetries == 0) {
       _roundStopwatch.stop();
-      _attemptCounter++;
 
       final wasCorrectFirstTry = option.isCorrect;
 
@@ -373,8 +372,7 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
             'selected_answer': option.text,
             'was_correct': wasCorrectFirstTry,
             'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-            'attempt_number': _attemptCounter,
-            'created_at': DateTime.now().toIso8601String(),
+            'attempted_at': DateTime.now().toIso8601String(),
           });
         } catch (e) {
           debugPrint('Error logging attempt: $e');
