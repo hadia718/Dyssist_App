@@ -178,6 +178,15 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   static const _bgStart = Color(0xFFFAF5FF);
   static const _bgEnd = Color(0xFFFFF7ED);
 
+  static const Map<String, String> _chunkToSkillTag = {
+    'th': SkillTags.digraphTh,
+    'ch': SkillTags.digraphCh,
+    'sh': SkillTags.digraphSh,
+    'oo': SkillTags.vowelTeamOo,
+    'ay': SkillTags.vowelTeamAy,
+    'ing': SkillTags.chunkIngEnding,
+  };
+
   final List<PatternLevel> _levelDefinitions = const [
     PatternLevel(
       number: 1,
@@ -509,7 +518,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           instruction: 'Which one is the same word?',
           anchorText: word.toUpperCase(),
           anchorStyleBuilder: _standard,
-          patternTag: 'word_level',
+          patternTag: SkillTags.patternWordMatching,
           options: options,
         ));
       }
@@ -534,7 +543,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           instruction: 'Find the matching word — look closely!',
           anchorText: word.substring(0, 1).toUpperCase() + word.substring(1),
           anchorStyleBuilder: anchorStyles[0],
-          patternTag: 'word_level',
+          patternTag: SkillTags.patternWordMatching,
           options: options,
         ));
       }
@@ -569,7 +578,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           wordId: wordId,
           mode: RoundMode.multiSelect,
           instruction: 'Tap every word that has "$chunk" in it',
-          patternTag: 'chunk_$chunk',
+          patternTag: _chunkToSkillTag[chunk] ?? SkillTags.ranPatternDetection,
           options: options,
         ));
       }
