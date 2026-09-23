@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
@@ -255,7 +256,9 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
               .toList();
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error finding recent attempts: $e');
+    }
 
     try {
       final actWordsResponse = await supabase
@@ -278,7 +281,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
         final rhymeWord = RhymeWord(
           id: wordData['id'].toString(),
           wordText: wordData['word_text']?.toString() ?? '',
-          skillTag: item['skill_tag']?.toString() ?? 'rhyme_general',
+          skillTag: (item['skill_tag']?.toString().isNotEmpty == true) ? item['skill_tag'].toString() : SkillTags.rhymeAt,
           audioUrl: wordData['audio_normal_url']?.toString(),
         );
 
@@ -378,7 +381,8 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
 
         _sessionId = res?['id'] as String?;
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error starting session: $e');
       _sessionId = null;
     }
 
@@ -425,7 +429,8 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       _audioPlayer.onPlayerComplete.first.then((_) {
         if (mounted) setState(() => _isPlayingAudio = false);
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error playing audio: $e');
       if (mounted) setState(() => _isPlayingAudio = false);
     }
   }
@@ -443,7 +448,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
           await supabase.from('activity_attempts').insert({
             'session_id': _sessionId,
             'word_id': round.target.id,
-            'skill_tag': round.target.skillTag,
+            'skill_tag': round.target.skillTag.isNotEmpty ? round.target.skillTag : SkillTags.rhymeAt,
             'target_text': round.target.wordText,
             'selected_answer': tappedOption.wordText,
             'was_correct': isCorrect,
@@ -599,11 +604,14 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       try {
         await supabase.from('activity_sessions').update({
           'completed_at': DateTime.now().toIso8601String(),
+          'correct_count': _firstTryCorrectCount,
           'score': _score,
           'accuracy_percent': accuracy,
           'passed': passed,
         }).eq('id', _sessionId!);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error completing session: $e');
+      }
     }
 
     if (passed && _resolvedChildId.isNotEmpty) {

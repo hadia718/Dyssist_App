@@ -36,6 +36,7 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/letter_sounds.dart';
 import '../../../services/phonics_api_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
@@ -956,6 +957,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
 
   void _finalizeWord({required _Mastery mastery, required String spoken}) {
     final target = _currentTargetWord;
+    final word = _bankPassage?.wordAt(_currentWordIndex);
     final responseTimeMs = _wordShownAt == null
         ? 0
         : DateTime.now().difference(_wordShownAt!).inMilliseconds;
@@ -974,7 +976,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: _passage!.id,
+      skillTag: _skillTagForWord(word),
       targetText: target,
       wasCorrect: independent,
       selectedAnswer:
@@ -1007,6 +1009,13 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
     });
   }
 
+  String _skillTagForWord(BankWord? word) {
+    final syllables = word?.syllableCount;
+    if (syllables == null) return SkillTags.multisyllabicDecode;
+    return syllables <= 1
+        ? SkillTags.decodingSingleSyllable
+        : SkillTags.multisyllabicDecode;
+  }
   // ── UI ────────────────────────────────────────────────────────
 
   @override

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
@@ -99,7 +100,6 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
   int _correctCount = 0;
   int _totalPossibleCount = 0;
   int _score = 0;
-  int _attemptCounter = 0;
 
   List<GameRound> _rounds = [];
   String? _sessionId;
@@ -144,7 +144,8 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         _bestScore = best;
         _isLoading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error loading progress: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -179,7 +180,9 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
             .whereType<String>()
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error finding recent attempts: $e');
+    }
 
     // 2. Fetch words linked to this activity and level
     final response = await supabase
@@ -279,7 +282,6 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     _correctCount = 0;
     _totalPossibleCount = 0;
     _score = 0;
-    _attemptCounter = 0;
     _isFinished = false;
 
     _rounds = await _fetchAndBuildRounds(level);
@@ -317,7 +319,8 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
           _sessionId = sessionResponse['id'] as String?;
         }
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Error starting session: $e');
       _sessionId = null;
     }
 
@@ -354,25 +357,34 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
 
   // --- INTERACTION HANDLERS ---
 
+String _mapCategoryToSkillTag(String category) {
+  final cat = category.toLowerCase();
+  if (cat.contains('fruit')) return SkillTags.categoryFruit;
+  if (cat.contains('animal')) return SkillTags.categoryAnimal;
+  if (cat.contains('vehicle')) return SkillTags.categoryVehicle;
+  if (cat.contains('clothing') || cat.contains('clothes')) return SkillTags.categoryClothing;
+  return SkillTags.categoryFruit;
+}
+
   void _onItemDropped(WordItem item, String targetCategory) async {
     _roundStopwatch.stop();
     bool isCorrect = item.category == targetCategory;
-    _attemptCounter++;
 
     if (_sessionId != null) {
       try {
         await supabase.from('activity_attempts').insert({
           'session_id': _sessionId,
           'word_id': item.id,
-          'skill_tag': 'category_${item.category.toLowerCase()}',
+          'skill_tag': _mapCategoryToSkillTag(item.category),
           'target_text': item.category,
           'selected_answer': targetCategory,
           'was_correct': isCorrect,
           'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempt_number': _attemptCounter,
-          'created_at': DateTime.now().toIso8601String(),
+          'attempted_at': DateTime.now().toIso8601String(),
         });
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error logging attempt: $e');
+      }
     }
 
     if (isCorrect) {
@@ -414,22 +426,22 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
 
     _roundStopwatch.stop();
     bool isCorrect = webTarget.correctIds.contains(item.id);
-    _attemptCounter++;
 
     if (_sessionId != null) {
       try {
         await supabase.from('activity_attempts').insert({
           'session_id': _sessionId,
           'word_id': item.id,
-          'skill_tag': 'word_web_${webTarget.category.toLowerCase()}',
+          'skill_tag': _mapCategoryToSkillTag(webTarget.category),
           'target_text': webTarget.category,
           'selected_answer': item.label,
           'was_correct': isCorrect,
           'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempt_number': _attemptCounter,
-          'created_at': DateTime.now().toIso8601String(),
+          'attempted_at': DateTime.now().toIso8601String(),
         });
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error logging attempt: $e');
+      }
     }
 
     setState(() {
@@ -487,11 +499,14 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
       try {
         await supabase.from('activity_sessions').update({
           'completed_at': DateTime.now().toIso8601String(),
+          'correct_count': _correctCount,
           'score': _score,
           'accuracy_percent': accuracy,
           'passed': passed,
         }).eq('id', _sessionId!);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error completing session: $e');
+      }
     }
 
     if (passed) {
@@ -658,22 +673,26 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         Container(
           height: 110,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: _remainingItems.map((item) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: Draggable<WordItem>(
-                  data: item,
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: _buildItemCard(item, isDragging: true),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: _remainingItems.map((item) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Draggable<WordItem>(
+                    data: item,
+                    feedback: Material(
+                      color: Colors.transparent,
+                      child: _buildItemCard(item, isDragging: true),
+                    ),
+                    childWhenDragging: Opacity(opacity: 0.3, child: _buildItemCard(item)),
+                    child: _buildItemCard(item),
                   ),
-                  childWhenDragging: Opacity(opacity: 0.3, child: _buildItemCard(item)),
-                  child: _buildItemCard(item),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ),
         const Spacer(),

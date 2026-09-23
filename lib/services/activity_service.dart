@@ -79,6 +79,7 @@ class BankWord {
   /// The word's sounds in order. Empty when `word_phonemes` has no curated
   /// breakdown for this word yet.
   final List<WordSound> sounds;
+  final int? syllableCount;
 
   const BankWord({
     required this.wordId,
@@ -86,6 +87,7 @@ class BankWord {
     required this.skillTag,
     this.audioUrl,
     this.sounds = const [],
+    this.syllableCount,
   });
 
   bool get hasWordAudio => audioUrl != null && audioUrl!.isNotEmpty;
@@ -105,6 +107,7 @@ class BankWord {
       skillTag: '',
       audioUrl: WordSound._url(w['audio_normal_url']),
       sounds: sounds,
+      syllableCount: (w['syllable_count'] as num?)?.toInt(),
     );
   }
 
@@ -529,7 +532,7 @@ class ActivityService {
       final ids = <String>{for (final p in passages) ...p.wordIds};
       if (ids.isNotEmpty) {
         final wordRows = await supabase.from('words').select(
-          'id, word_text, audio_normal_url, '
+          'id, word_text, audio_normal_url, syllable_count, '
               'word_phonemes(position, grapheme_text, '
               'phonemes(ipa_symbol, display_label, is_elongatable, '
               'audio_isolated_url, audio_held_url))',

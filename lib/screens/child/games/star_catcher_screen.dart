@@ -34,6 +34,7 @@ import 'package:flutter/material.dart';
 
 import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
+import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
@@ -407,9 +408,9 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
         : DateTime.now().difference(_fellAt!).inMilliseconds;
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      // The confusion type rides along on the skill tag so a miss says WHICH
-      // kind of look-alike caught the child out, per the doc.
-      skillTag: 'sight_word:${_confusion.tag}',
+      skillTag: _confusion.tag == 'reversal'
+          ? SkillTags.sightWordReversal
+          : SkillTags.sightWordRecognition,
       targetText: _word.text,
       wasCorrect: caught,
       selectedAnswer: caught

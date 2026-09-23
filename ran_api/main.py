@@ -824,32 +824,44 @@ def analyse_ran(
 
 # ─── Writing Helper (stateless — nothing persisted server-side) ──────────────
 
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+# "-latest" alias: Google repoints this at a current model automatically,
+# so this doesn't go stale the way a pinned version string can (this bit
+# us twice already with pinned Groq/OpenRouter model names).
+GEMINI_TEXT_MODEL = "gemini-flash-latest"
+
+
+def _gemini_api_key() -> str:
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY environment variable is not set")
+    return api_key
+
+
+def _image_mime_type(image_path: str) -> str:
+    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
+    if ext == "jpg":
+        ext = "jpeg"
+    return f"image/{ext}"
+
+
 def transcribe_handwriting_image(image_path: str) -> str:
     """
-    Use a free vision-capable model via OpenRouter to literally transcribe a
-    photo of a child's handwriting — including spelling errors — so the
-    correction step below has the child's actual writing to work with, not
-    an already-cleaned-up version.
+    Use Gemini to literally transcribe a photo/drawing of a child's
+    handwriting -- including spelling errors -- so the correction step
+    below has the child's actual writing to work with, not an
+    already-cleaned-up version. Free tier, no billing required.
     """
-    api_key = os.environ.get("OPENROUTER_API_KEY")
-    if not api_key:
-        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set")
+    api_key = _gemini_api_key()
 
     with open(image_path, "rb") as f:
         image_b64 = base64.b64encode(f.read()).decode("utf-8")
 
-    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
-    if ext == "jpg":
-        ext = "jpeg"
-
     payload = {
-        "model": "openrouter/free",
-        "messages": [
+        "contents": [
             {
-                "role": "user",
-                "content": [
+                "parts": [
                     {
-                        "type": "text",
                         "text": (
                             "Transcribe exactly what is handwritten in this image. "
                             "Include every spelling mistake, letter reversal, and "
@@ -857,45 +869,41 @@ def transcribe_handwriting_image(image_path: str) -> str:
                             "anything. Return ONLY the transcribed text, nothing "
                             "else, no commentary. If nothing is legible, return an "
                             "empty string."
-                        ),
+                        )
                     },
                     {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/{ext};base64,{image_b64}"},
+                        "inline_data": {
+                            "mime_type": _image_mime_type(image_path),
+                            "data": image_b64,
+                        }
                     },
-                ],
+                ]
             }
-        ],
-        "temperature": 0,
+        ]
     }
 
     resp = httpx.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
+        f"{GEMINI_API_BASE}/models/{GEMINI_TEXT_MODEL}:generateContent",
+        params={"key": api_key},
         json=payload,
         timeout=60,
     )
 
     if resp.status_code != 200:
-        raise RuntimeError(
-            f"OpenRouter transcription failed ({resp.status_code}): {resp.text}"
-        )
+        raise RuntimeError(f"Gemini transcription failed ({resp.status_code}): {resp.text}")
 
     data = resp.json()
     try:
-        text = data["choices"][0]["message"]["content"].strip()
-    except (KeyError, IndexError) as e:
-        raise RuntimeError(f"Unexpected OpenRouter response shape: {e}")
+        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+    except (KeyError, IndexError, TypeError) as e:
+        raise RuntimeError(f"Unexpected Gemini response shape: {e}")
 
     if not text:
         raise RuntimeError(
             "Could not read any text in that photo. Try a clearer, well-lit picture."
         )
 
-    # Guard against the router occasionally handing back something that
+    # Guard against the model occasionally handing back something that
     # isn't a transcription at all (e.g. a stray safety-classifier reply
     # instead of doing the requested task). Target the actual failure
     # pattern rather than length, since legitimate writing can be a

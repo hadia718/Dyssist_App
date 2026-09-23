@@ -1083,6 +1083,34 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           Navigator.pushNamed(context, AppRoutes.soundToSpell);
         } else if (activity.id == 104) {
           Navigator.pushNamed(context, AppRoutes.starCatcher);
+        } else if (activity.id == 22 || activity.title == 'Sound Smash') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.soundSmash,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.id == 24 || activity.title == 'Sound Detective') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.soundDetective,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.id == 1 || activity.title == 'Letter Trace') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.letterTrace,
+            arguments: {'childId': childId},
+          );
+        } else if (activity.id == 23 || activity.title == 'Reading Time') {
+          final childId = childService.currentChild?['id']?.toString() ?? '';
+          Navigator.pushNamed(
+            context,
+            AppRoutes.readingTime,
+            arguments: {'childId': childId},
+          );
         } else {
           Navigator.pushNamed(
             context,
