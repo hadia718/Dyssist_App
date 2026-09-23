@@ -26,6 +26,8 @@ import '../../services/phonics_api_service.dart';
 import '../../services/phonics_storage_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 // ─── App Config  ──────────────────────────────────────────────────────────────
 // Create  lib/config/app_config.dart  with the content below and load these
@@ -1406,6 +1408,13 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
   void _loadQuestion() {
     _countdownTimer?.cancel();
     _silenceTimer?.cancel();
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'letter_word_fun',
+      'mode': _mode.name,
+      'itemNumber': _currentIdx + 1,
+      'totalItems': _questions.length,
+    });
 
     setState(() {
       _submitted = false;

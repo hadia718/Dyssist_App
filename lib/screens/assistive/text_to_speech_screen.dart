@@ -19,6 +19,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/tts_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 enum _Mode { idle, playing, paused }
 
@@ -93,6 +95,10 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   @override
   void initState() {
     super.initState();
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'text_to_speech',
+    });
 
     final handedOver = widget.initialText?.trim();
     if (handedOver != null && handedOver.isNotEmpty) {

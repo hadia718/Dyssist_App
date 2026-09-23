@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -335,6 +337,12 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     _highlightedCorrectTarget = null;
 
     final round = _rounds[_currentRoundIndex];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'word_vines',
+      'level': _currentLevel,
+      'roundType': round.type == RoundType.sort ? 'sort' : 'web',
+    });
+
     if (round.type == RoundType.sort) {
       _remainingItems = List.from(round.itemsToSort);
       _binContents = {for (var cat in round.categories) cat: []};
@@ -368,6 +376,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     }
 
     if (isCorrect) {
+      context.read<CompanionController>().reportCorrectAnswer();
       setState(() {
         _remainingItems.removeWhere((i) => i.id == item.id);
         _binContents[targetCategory]!.add(item);
@@ -380,6 +389,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         Future.delayed(const Duration(milliseconds: 900), _nextRound);
       }
     } else {
+      context.read<CompanionController>().reportWrongAnswer();
       // Gentle reveal without stopping game progression
       setState(() {
         _highlightedCorrectTarget = item.category;
@@ -427,6 +437,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     });
 
     if (isCorrect) {
+      context.read<CompanionController>().reportCorrectAnswer();
       setState(() {
         _correctCount++;
         _score += 10;
@@ -438,6 +449,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         Future.delayed(const Duration(milliseconds: 1000), _nextRound);
       }
     } else {
+      context.read<CompanionController>().reportWrongAnswer();
       // Reveal correct option gently and progress
       setState(() {
         _highlightedCorrectTarget = webTarget.category;

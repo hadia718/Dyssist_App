@@ -160,6 +160,7 @@ class AppRoutes {
   static const String quickNaming            = '/assessment/quick-naming';
   static const String soundGames             = '/assessment/sound-games';
   static const String writingQuest           = '/assessment/writing-quest';
+  static const String writingResults         = '/assessment/writing-results';
 
   // Assistive tools
   static const String assistiveTools         = '/assistive-tools';
@@ -225,6 +226,7 @@ class AppRouter {
         final args = settings.arguments as Map<String, dynamic>?;
         final childId = args?['childId'] as String? ?? '';
         return MaterialPageRoute(
+          settings: settings,
           builder: (_) => RhymeMatchScreen(childId: childId),
         );
 
@@ -232,6 +234,7 @@ class AppRouter {
         final args = settings.arguments as Map<String, dynamic>?;
         final childId = args?['childId'] as String? ?? '';
         return MaterialPageRoute(
+          settings: settings,
           builder: (_) => OddOneOutScreen(childId: childId),
         );
       case AppRoutes.monsterNames:

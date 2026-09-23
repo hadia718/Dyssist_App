@@ -27,6 +27,8 @@ import '../../../services/supabase_client.dart';
 import '../../../widgets/level_path_widget.dart';
 import '../../../widgets/success_modal.dart';
 import 'word_machine_data.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 /// The wizard's tower at the end of the road — reached once all three levels
 /// of word-magic are mastered. The traveller is the same Girl Knight from
@@ -143,6 +145,10 @@ class _WordMachineScreenState extends State<WordMachineScreen>
         setState(() {
           _error = 'Please log in to play.';
           _phase = _Phase.levelSelect;
+          context.read<CompanionController>().updateScreenContext({
+            'screen':'word_machine_level_select', // change per game
+            'description': 'Child is choosing a level, no round started yet.',
+          });
         });
         return;
       }
@@ -175,12 +181,20 @@ class _WordMachineScreenState extends State<WordMachineScreen>
         _error =
         child == null ? 'No child profile found for this account yet.' : null;
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'word_machine_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Could not load Word Machine: $e';
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'word_machine_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     }
   }
@@ -225,6 +239,14 @@ class _WordMachineScreenState extends State<WordMachineScreen>
   void _prepareWord() {
     final word = _word;
     final level = _selectedLevel ?? 1;
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'word_machine',
+      'level': level,
+      'word': word.full,
+      'wordNumber': _index + 1,
+      'totalWords': _round.length,
+    });
 
     setState(() {
       _usedHint = false;
@@ -320,9 +342,14 @@ class _WordMachineScreenState extends State<WordMachineScreen>
     if (_wordComplete || !_allSlotsFilled) return;
 
     if (_orderIsCorrect) {
+      if (!_usedHint) {
+        context.read<CompanionController>().reportCorrectAnswer();
+      }
       _completeWord();
       return;
     }
+
+    context.read<CompanionController>().reportWrongAnswer();
 
     final want = _word.partTexts;
     final wrong = <int>[];
@@ -1301,6 +1328,10 @@ class _WordMachineScreenState extends State<WordMachineScreen>
                               onPressed: () => setState(() {
                                 _selectedLevel = null;
                                 _phase = _Phase.levelSelect;
+                                context.read<CompanionController>().updateScreenContext({
+                                  'screen': 'word_machine_level_select', // change per game
+                                  'description': 'Child is choosing a level, no round started yet.',
+                                });
                               }),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -1332,6 +1363,10 @@ class _WordMachineScreenState extends State<WordMachineScreen>
               _showSuccessModal = false;
               _selectedLevel = null;
               _phase = _Phase.levelSelect;
+              context.read<CompanionController>().updateScreenContext({
+                'screen': 'word_machine_level_select', // change per game
+                'description': 'Child is choosing a level, no round started yet.',
+              });
             });
           },
         ),

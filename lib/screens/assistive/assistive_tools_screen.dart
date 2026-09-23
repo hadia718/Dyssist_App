@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../app_router.dart';
+import '../../providers/companion_controller.dart';
 
 class _Tool {
   final String name;
@@ -19,9 +21,14 @@ class _Tool {
   });
 }
 
-class AssistiveToolsScreen extends StatelessWidget {
+class AssistiveToolsScreen extends StatefulWidget {
   const AssistiveToolsScreen({super.key});
 
+  @override
+  State<AssistiveToolsScreen> createState() => _AssistiveToolsScreenState();
+}
+
+class _AssistiveToolsScreenState extends State<AssistiveToolsScreen> {
   static const _tools = [
     _Tool(
       name: 'Text Reader',
@@ -56,6 +63,20 @@ class AssistiveToolsScreen extends StatelessWidget {
       route: AppRoutes.textToSpeech,
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'assistive_tools_hub',
+          'description':
+          'Child is browsing the Assistive Tools menu (Text Reader, Writing Helper, Speech to Text, Text to Speech).',
+        });
+      }
+    });
+  }
 
   // ─────────────────────────────────────────
   // BUILD

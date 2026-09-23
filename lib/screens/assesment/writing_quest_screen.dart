@@ -9,6 +9,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/writing_api_service.dart';
 import '../../services/writing_assessment_service.dart';
 import 'writing_results_screen.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
+import '../../app_router.dart';
 
 class WritingQuestScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -45,6 +48,29 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
 
   final ImagePicker _picker = ImagePicker();
 
+  void _reportWritingContext() {
+    if (!mounted) return;
+    String stage;
+    if (_isAnalyzing) {
+      stage = 'Child\'s writing photo is being analyzed. Please wait.';
+    } else if (_error != null) {
+      stage = 'Something went wrong analyzing the writing photo: $_error';
+    } else if (_qualityWarning != null) {
+      stage = 'Photo was accepted but flagged as low quality: $_qualityWarning';
+    } else if (_selectedImage != null) {
+      stage = 'Child took/picked a photo of their writing and can now submit it for analysis.';
+    } else {
+      stage = 'Child is looking at the writing prompt and needs to copy it by hand, '
+          'then take a photo of what they wrote.';
+    }
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'writing_quest',
+      'is_analyzing': _isAnalyzing,
+      'has_photo': _selectedImage != null,
+      'description': stage,
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +81,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     _pulseAnim = Tween<double>(begin: 1.0, end: 1.07).animate(
       CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
     );
+    _reportWritingContext();
     _loadChild();
   }
 
@@ -102,9 +129,11 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
         _progress = 50;
         _error = null;
       });
+      _reportWritingContext();
     } catch (e) {
       if (mounted) {
         setState(() => _error = 'Could not pick image: $e');
+        _reportWritingContext();
       }
     }
   }
@@ -114,6 +143,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
   Future<void> _analyze() async {
     if (_selectedImage == null || _isAnalyzing) return;
     setState(() { _isAnalyzing = true; _error = null; _qualityWarning = null; });
+    _reportWritingContext();
 
     try {
       final result = await WritingApiService.analyzeWriting(
@@ -138,6 +168,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
         // Soft warning — allow proceeding but flag it
         setState(() => _qualityWarning =
         '⚠️ Image looks overexposed. Results may be less accurate.');
+        _reportWritingContext();
       }
 
       // ── Proceed to results ───────────────────────────────────
@@ -145,6 +176,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
       writingAssessmentService.saveResult(result: result).ignore();
 
       Navigator.of(context).push(MaterialPageRoute(
+        settings: const RouteSettings(name: AppRoutes.writingResults),
         builder: (_) => WritingResultsScreen(
           result:    result,
           childName: _childName,
@@ -158,11 +190,13 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
       if (mounted) setState(() => _error = 'Unexpected error: $e');
     } finally {
       if (mounted) setState(() => _isAnalyzing = false);
+      _reportWritingContext();
     }
   }
 
   void _showRetakeDialog(String reason) {
     setState(() => _isAnalyzing = false);
+    _reportWritingContext();
     showDialog(
       context: context,
       barrierDismissible: false,

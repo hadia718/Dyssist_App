@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../../widgets/child_side_nav.dart';
-import '../../widgets/ai_helper_chat.dart';
+//import '../../widgets/ai_helper_chat.dart';
 import '../../widgets/success_modal.dart';
 import '../../widgets/learning_path_preview.dart';
 import '../../widgets/learn_tab.dart';
@@ -17,6 +17,8 @@ import '../../services/child_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../teacher/assignment_details_screen.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 class ChildDashboardScreen extends StatefulWidget {
   final VoidCallback onLogout;
@@ -37,7 +39,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   String _currentView = 'home';
   bool _isMobileMenuOpen = false;
   bool _isSidebarCollapsed = true;
-  bool _isAIChatOpen = false;
+  //bool _isAIChatOpen = false;
   bool _showSuccessModal = false;
   bool _showPinSheet = false;
   String _pin = '';
@@ -81,6 +83,44 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       CurvedAnimation(parent: _floatController2, curve: Curves.easeInOut),
     );
     _loadParentPin();
+    final childId = childService.currentChild?['id']?.toString();
+    if (childId != null) {
+      context.read<CompanionController>().setChildId(childId);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportDashboardContext();
+    });
+  }
+
+  // Human-readable blurb per tab so the companion can answer
+  // "what is this" / "where am I" without guessing.
+  static const Map<String, String> _tabDescriptions = {
+    'home':    'Child is on the dashboard home tab — the main landing screen '
+        'with quick links to activities, streak/points, and recent progress.',
+    'map':     'Child is viewing the learning map tab — a visual path of '
+        'stations/levels showing what\'s completed, current, and locked.',
+    'learn':   'Child is on the learn tab — browsing learning activities and '
+        'games grouped by category (Writing, Letters, Sounds, Reading, Games).',
+    'rewards': 'Child is on the rewards tab — viewing points, badges, and '
+        'streaks earned so far.',
+    'profile': 'Child is on the profile tab — where they can see and edit '
+        'their name, avatar, and profile picture.',
+  };
+
+  void _reportDashboardContext() {
+    if (!mounted) return;
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'child_dashboard',
+      'tab': _currentView,
+      'description': _tabDescriptions[_currentView] ??
+          'Child is on the main dashboard/home screen.',
+    });
+  }
+
+  void _handleTabChange(String newView) {
+    setState(() => _currentView = newView);
+    _reportDashboardContext();
   }
 
   Future<void> _loadParentPin() async {
@@ -110,9 +150,6 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     super.dispose();
   }
 
-  void _handleTabChange(String newView) {
-    setState(() => _currentView = newView);
-  }
 
   void _handlePinInput(String digit) {
     if (_pin.length < 4) {
@@ -292,15 +329,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               points: _points,
               streak: _streak,
               onSwitchToParentDashboard: widget.onSwitchToParentDashboard,
-              onOpenAIChat: () => setState(() => _isAIChatOpen = true),
+              onOpenAIChat: () => context.read<CompanionController>().openChat(),
             ),
 
           // AI Chat overlay
-          if (_isAIChatOpen)
+          /*if (_isAIChatOpen)
             AIHelperChat(
               isOpen: _isAIChatOpen,
               onClose: () => setState(() => _isAIChatOpen = false),
-            ),
+            ),*/
 
           // Success modal
           if (_showSuccessModal)
@@ -316,33 +353,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           // PIN sheet
           if (_showPinSheet) _buildPinSheetOverlay(),
 
-          // Floating AI Buddy button (home only)
-          if (_currentView == 'home')
-            Positioned(
-              bottom: 96,
-              right: 16,
-              child: GestureDetector(
-                onTap: () => setState(() => _isAIChatOpen = true),
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-                    ),
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFEC4899).withOpacity(0.4),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 28),
-                ),
-              ),
-            ),
+
         ],
       ),
     );
@@ -973,7 +984,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 const Text('🤖', style: TextStyle(fontSize: 48)),
                 const SizedBox(height: 12),
                 GestureDetector(
-                  onTap: () => setState(() => _isAIChatOpen = true),
+                  onTap: () => context.read<CompanionController>().openChat(),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(8)),
@@ -1025,7 +1036,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   Widget _buildMapTab() {
     return MapTabView(
-      onOpenAI: () => setState(() => _isAIChatOpen = true),
+      onOpenAI: () => context.read<CompanionController>().openChat(),
     );
   }
 
@@ -1080,7 +1091,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           );
         }
       },
-      onOpenAI: () => setState(() => _isAIChatOpen = true),
+      onOpenAI: () => context.read<CompanionController>().openChat(),
       initialCategory: _selectedCategory,
     );
   }

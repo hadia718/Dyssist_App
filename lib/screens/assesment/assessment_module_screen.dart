@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 import '../../services/notification_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -40,6 +42,12 @@ class _AssessmentModuleScreenState extends State<AssessmentModuleScreen> {
   int _currentStep = 0;
   final Map<int, String> _answers = {};
   bool _isRecording = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportStepContext());
+  }
 
   static const List<_AssessmentStep> _steps = [
     _AssessmentStep(
@@ -83,13 +91,27 @@ class _AssessmentModuleScreenState extends State<AssessmentModuleScreen> {
   void _handleNext() {
     if (_currentStep < _steps.length - 1) {
       setState(() => _currentStep++);
+      _reportStepContext();
     } else {
       _showCompleteDialog();
     }
   }
 
+  void _reportStepContext() {
+    final step = _steps[_currentStep];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'assessment_module',
+      'step': _currentStep + 1,
+      'totalSteps': _steps.length,
+      'stepTitle': step.title,
+    });
+  }
+
   void _handlePrevious() {
-    if (_currentStep > 0) setState(() => _currentStep--);
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+      _reportStepContext();
+    }
   }
 
   void _handleAnswer(String value) {

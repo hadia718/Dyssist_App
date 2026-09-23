@@ -10,72 +10,43 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="6e70987a-dcda-4835-980d-849d8e482aa3" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/beat_your_score_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/beat_your_score_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/fill_the_blank_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/monster_names_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/monster_names_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/odd_one_out_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/pattern_detective_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/rhyme_match_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/sight_word_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/sound_to_spell_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/star_catcher_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/word_machine_data.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/word_machine_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/screens/child/games/word_vines_screen.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/activity_progress_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/activity_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/letter_sounds.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/ocr_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/pattern_game_storage_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/saved_text_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/stt_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/text_reader_pdf_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/tts_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/services/word_audio_service.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/font_selector_sheet.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/level_path_widget.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/monster_defeat_animation.dart" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/lib/widgets/passage_freed_animation.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.flutter-plugins-dependencies" beforeDir="false" afterPath="$PROJECT_DIR$/.flutter-plugins-dependencies" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/Dyssist_App.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Dyssist_App.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/deviceManager.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/libraries/Dart_Packages2.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/libraries/Dart_SDK.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/libraries/Dart_SDK.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/libraries/KotlinJavaRuntime.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/markdown.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/modules.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/runConfigurations/main_dart.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/android/app/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/android/app/src/main/AndroidManifest.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/android/dyssist_app_android.iml" beforeDir="false" afterPath="$PROJECT_DIR$/android/dyssist_app_android.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/android/gradle.properties" beforeDir="false" afterPath="$PROJECT_DIR$/android/gradle.properties" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ios/Runner/Info.plist" beforeDir="false" afterPath="$PROJECT_DIR$/ios/Runner/Info.plist" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/providers/companion_controller.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/services/companion_api_service.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/companion/companion_character.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/companion/companion_chat_sheet.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/companion/companion_overlay.dart" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/lib/widgets/companion/companion_route_observer.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/app_router.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/app_router.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/main.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/main.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/assessment_complete_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/assessment_complete_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/assessment_hub_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/assessment_hub_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/assessment_module_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/assessment_module_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/letter_word_fun_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/letter_word_fun_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/quick_naming_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/quick_naming_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/sound_games_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/sound_games_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/writing_quest_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/writing_quest_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assesment/writing_results_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assesment/writing_results_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assistive/assistive_tools_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/assistive_tools_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/assistive/speech_to_text_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/speech_to_text_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/assistive/text_reader_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/text_reader_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/assistive/text_to_speech_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/text_to_speech_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/assistive/writing_helper_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/assistive/writing_helper_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/activity_player_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/activity_player_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/child/child_activities_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/child_activities_screen.dart" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/lib/screens/child/child_dashboard_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/child_dashboard_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/onboarding/ftue_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/onboarding/ftue_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/onboarding/master_entry_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/onboarding/master_entry_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/screens/onboarding/returning_user_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/onboarding/returning_user_screen.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/services/phonics_api_service.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/services/phonics_api_service.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/lib/widgets/learn_tab.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/widgets/learn_tab.dart" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.cc" beforeDir="false" afterPath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.cc" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.h" beforeDir="false" afterPath="$PROJECT_DIR$/linux/flutter/generated_plugin_registrant.h" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/linux/flutter/generated_plugins.cmake" beforeDir="false" afterPath="$PROJECT_DIR$/linux/flutter/generated_plugins.cmake" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/macos/Flutter/GeneratedPluginRegistrant.swift" beforeDir="false" afterPath="$PROJECT_DIR$/macos/Flutter/GeneratedPluginRegistrant.swift" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pubspec.lock" beforeDir="false" afterPath="$PROJECT_DIR$/pubspec.lock" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/pubspec.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/pubspec.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.cc" beforeDir="false" afterPath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.cc" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.h" beforeDir="false" afterPath="$PROJECT_DIR$/windows/flutter/generated_plugin_registrant.h" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/windows/flutter/generated_plugins.cmake" beforeDir="false" afterPath="$PROJECT_DIR$/windows/flutter/generated_plugins.cmake" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/full_learning_map_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/full_learning_map_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/beat_your_score_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/beat_your_score_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/fill_the_blank_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/fill_the_blank_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/monster_names_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/monster_names_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/odd_one_out_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/odd_one_out_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/pattern_detective_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/pattern_detective_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/rhyme_match_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/rhyme_match_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/sound_to_spell_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/sound_to_spell_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/star_catcher_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/star_catcher_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/word_machine_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/word_machine_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/games/word_vines_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/games/word_vines_screen.dart" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lib/screens/child/learning_module_screen.dart" beforeDir="false" afterPath="$PROJECT_DIR$/lib/screens/child/learning_module_screen.dart" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />

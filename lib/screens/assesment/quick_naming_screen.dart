@@ -11,6 +11,8 @@ import '../../services/ran_storage_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../services/notification_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 enum _Phase { categorySelect, ready, recording, analyzing, results, timedDone }
 
@@ -116,6 +118,10 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
   }
 
   void _selectCategory(_Category c) {
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'quick_naming',
+      'category': c.id,
+    });
     setState(() { _cat = c; _phase = _Phase.ready; });
     _setProgress(0.4);
     if (c.aiPowered) {

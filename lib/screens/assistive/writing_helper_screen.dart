@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 class _Suggestion {
   final String original;
@@ -18,12 +20,20 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
   bool _isChecking = false;
   bool _hasChecked = false;
   List<_Suggestion> _suggestions = [];
+  @override
+  void initState() {
+    super.initState();
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'writing_helper',
+    });
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
+
 
   void _handleUpload() {
     setState(() {

@@ -7,6 +7,10 @@ import 'package:provider/provider.dart';
 import 'app_router.dart';
 import 'theme/app_theme.dart';
 import 'providers/font_provider.dart';
+import 'providers/companion_controller.dart';
+import 'services/child_service.dart';
+import 'widgets/companion/companion_overlay.dart';
+import 'widgets/companion/companion_route_observer.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,8 +30,11 @@ Future<void> main() async {
 
   // YOUR CODE: Wrapped the app in the FontProvider
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => FontProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FontProvider()),
+        ChangeNotifierProvider(create: (_) => CompanionController()),
+      ],
       child: const MyApp(),
     ),
   );
@@ -152,6 +159,11 @@ class _DyssistAppState extends State<DyssistApp> {
           .eq('parent_id', userId)
           .maybeSingle();
 
+      // ADD THIS: tell the companion who the current child is.
+      if (existing != null && mounted) {
+        context.read<CompanionController>().setChildId(existing['id'] as String);
+      }
+
       final destination = existing != null
           ? AppRoutes.returningUser
           : AppRoutes.childProfileSetup;
@@ -176,6 +188,24 @@ class _DyssistAppState extends State<DyssistApp> {
       themeMode: ThemeMode.light,
       initialRoute: AppRoutes.ftue,
       onGenerateRoute: AppRouter.generateRoute,
+      navigatorObservers: [CompanionRouteObserver()],
+      builder: (context, child) {
+        return Stack(
+          children: [
+            child!,
+            Overlay(
+              initialEntries: [
+                OverlayEntry(
+                  builder: (context) => const Material(
+                    type: MaterialType.transparency,
+                    child: CompanionOverlay(),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
