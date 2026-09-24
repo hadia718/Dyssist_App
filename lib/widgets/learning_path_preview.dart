@@ -1,9 +1,38 @@
 import 'package:flutter/material.dart';
 
+import '../services/activity_service.dart';
+import '../services/recommendation_api_service.dart';
+
+/// The home screen's snapshot of where the child is up to.
+///
+/// Given a [childId] it shows real activities at the real level the child has
+/// reached, read from `activity_progress` — never a fixed lock/unlock
+/// pattern. Passing [recommendedActivityCode] lightly highlights the one
+/// activity the Recommendation Engine suggests doing next; it changes what is
+/// emphasised, never what is unlocked. Only Adaptive Difficulty unlocks a
+/// level, and nothing here writes to progress.
 class LearningPathPreview extends StatefulWidget {
   final Function(String, String)? onStationClick;
 
-  const LearningPathPreview({super.key, this.onStationClick});
+  /// Null falls back to the illustrative demo path below, which is what this
+  /// screen showed before any of it was wired to real data.
+  final String? childId;
+
+  /// `activities.code` of the suggested next activity, if there is one.
+  final String? recommendedActivityCode;
+
+  /// The Recommendation Engine's ordered path: weak skills first, otherwise
+  /// the most important skills. When given, the strip follows this order
+  /// exactly and its first stop is the one starred.
+  final List<LearningPathStop> path;
+
+  const LearningPathPreview({
+    super.key,
+    this.onStationClick,
+    this.childId,
+    this.recommendedActivityCode,
+    this.path = const [],
+  });
 
   @override
   State<LearningPathPreview> createState() => _LearningPathPreviewState();
@@ -14,12 +43,37 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
   late AnimationController _bounceController;
   late Animation<double> _bounceAnim;
 
-  final List<Map<String, dynamic>> _stations = [
+  /// A small, recognisable face per activity. One that isn't listed still
+  /// shows, with a neutral marker.
+  static const Map<String, String> _emojiFor = {
+    'sound_smash': '💥',
+    'sound_detective': '🕵️',
+    'letter_trace': '✏️',
+    'reading_time': '📚',
+    'pattern_detective': '🔍',
+    'word_vines': '🌿',
+    'fill_the_blank': '🧩',
+    'rhyme_match': '🎵',
+    'odd_one_out': '🎯',
+    'monster_names': '👾',
+    'beat_your_score': '⏱️',
+    'word_machine': '⚙️',
+    'sound_to_spell': '🔤',
+    'sight_word_flash': '⭐',
+  };
+
+  /// Shown until the real path loads, and kept as the fallback when a child
+  /// has no progress rows yet or the fetch fails — an illustrative path is
+  /// friendlier to a brand-new child than an empty strip.
+  static const List<Map<String, dynamic>> _demoStations = [
     {'id': 'letter-match', 'name': 'Letter Match', 'emoji': '🎯', 'status': 'completed', 'sublabel': '100%'},
     {'id': 'color-splash', 'name': 'Color Splash', 'emoji': '🎨', 'status': 'completed', 'sublabel': '95%'},
     {'id': 'camp', 'name': 'Camp', 'emoji': '⛺', 'status': 'current', 'sublabel': 'In Progress'},
     {'id': 'sound-hunt', 'name': 'Sound Hunt', 'emoji': '🎵', 'status': 'locked', 'sublabel': 'LOCKED'},
   ];
+
+  List<Map<String, dynamic>> _stations = _demoStations;
+  bool _isRealPath = false;
 
   @override
   void initState() {
@@ -31,6 +85,118 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
     _bounceAnim = Tween<double>(begin: 0, end: -8).animate(
       CurvedAnimation(parent: _bounceController, curve: Curves.easeInOut),
     );
+    _loadPath();
+  }
+
+  @override
+  void didUpdateWidget(LearningPathPreview old) {
+    super.didUpdateWidget(old);
+    if (old.childId != widget.childId ||
+        old.recommendedActivityCode != widget.recommendedActivityCode ||
+        !_samePath(old.path, widget.path)) {
+      _loadPath();
+    }
+  }
+
+  static bool _samePath(List<LearningPathStop> a, List<LearningPathStop> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].activityCode != b[i].activityCode ||
+          a[i].levelNumber != b[i].levelNumber) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _loadPath() async {
+    final childId = widget.childId;
+    if (childId == null || childId.isEmpty) return;
+
+    final summaries =
+        await ActivityService.progressOverview(childId: childId);
+    if (!mounted) return;
+
+    if (widget.path.isNotEmpty) {
+      _applyEnginePath(summaries);
+      return;
+    }
+    if (summaries.isEmpty) return;
+
+    // Furthest along first, so the strip reads as a journey. The suggested
+    // activity is pulled to the front so it is visible without scrolling.
+    final recommended = widget.recommendedActivityCode;
+    summaries.sort((a, b) {
+      if (a.code == recommended) return -1;
+      if (b.code == recommended) return 1;
+      final started = (b.hasStarted ? 1 : 0) - (a.hasStarted ? 1 : 0);
+      if (started != 0) return started;
+      return b.unlockedLevel.compareTo(a.unlockedLevel);
+    });
+
+    setState(() {
+      _isRealPath = true;
+      _stations = [
+        for (final s in summaries.take(6))
+          {
+            'id': s.code,
+            'name': s.name.isEmpty ? s.code.replaceAll('_', ' ') : s.name,
+            'emoji': _emojiFor[s.code] ?? '🎲',
+            'status': _statusFor(s),
+            'sublabel': _sublabelFor(s),
+            'recommended': s.code == recommended,
+          },
+      ];
+    });
+  }
+
+  /// The engine's order, stop for stop. Every stop is playable — the engine
+  /// only picks unlocked levels — so nothing here is drawn as locked.
+  void _applyEnginePath(List<ActivityProgressSummary> summaries) {
+    final byCode = {for (final s in summaries) s.code: s};
+    setState(() {
+      _isRealPath = true;
+      _stations = [
+        for (var i = 0; i < widget.path.length; i++)
+          () {
+            final stop = widget.path[i];
+            final progress = byCode[stop.activityCode];
+            return {
+              'id': stop.activityCode,
+              'name': stop.activityName.isNotEmpty
+                  ? stop.activityName
+                  : (progress?.name ?? stop.activityCode.replaceAll('_', ' ')),
+              'emoji': _emojiFor[stop.activityCode] ?? '🎲',
+              'status': i == 0
+                  ? 'current'
+                  : (progress?.isFullyCleared ?? false)
+                      ? 'completed'
+                      : 'open',
+              'sublabel': stop.needsPractice
+                  ? 'Practise · L${stop.levelNumber}'
+                  : 'Level ${stop.levelNumber}',
+              'recommended': i == 0,
+            };
+          }(),
+      ];
+    });
+  }
+
+  /// 'completed' once every level is cleared, 'current' for anything the
+  /// child has started, 'locked' for what they have not opened yet.
+  ///
+  /// "locked" here means "not started": Level 1 of every activity is always
+  /// available, so this dims what is untouched rather than barring it.
+  String _statusFor(ActivityProgressSummary s) {
+    if (s.isFullyCleared) return 'completed';
+    if (s.hasStarted) return 'current';
+    return 'locked';
+  }
+
+  String _sublabelFor(ActivityProgressSummary s) {
+    if (s.isFullyCleared) return 'All done';
+    if (s.hasStarted) return 'Level ${s.playableLevel}';
+    return 'Not started';
   }
 
   @override
@@ -78,9 +244,11 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          '🗺️ Tap a station to explore!',
-          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+        Text(
+          _recommendedName == null
+              ? '🗺️ Tap a station to explore!'
+              : '⭐ Suggested next: $_recommendedName',
+          style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
           textAlign: TextAlign.center,
         ),
       ],
@@ -97,8 +265,21 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
     );
   }
 
+  /// Display name of the suggested activity, once the real path has loaded.
+  /// Null on the demo path, so the original hint text stays.
+  String? get _recommendedName {
+    if (!_isRealPath) return null;
+    for (final s in _stations) {
+      if (s['recommended'] == true) return s['name'] as String?;
+    }
+    return null;
+  }
+
   Widget _buildStationCard(Map<String, dynamic> station) {
     final status = station['status'] as String;
+    final isRecommended = station['recommended'] == true;
+    // The suggestion is a highlight, not an unlock: a recommended activity
+    // still draws with whatever status its real progress gives it.
     final isCurrent = status == 'current';
     final isCompleted = status == 'completed';
     final isLocked = status == 'locked';
@@ -120,6 +301,8 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
         sublabelColor = const Color(0xFF9CA3AF);
         break;
     }
+
+    if (isRecommended) borderColor = const Color(0xFF6366F1);
 
     return GestureDetector(
       onTap: () => widget.onStationClick?.call(station['id'], status),
@@ -214,7 +397,7 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                 ),
               ),
 
-            if (isLocked)
+            if (isLocked && !isRecommended)
               Positioned(
                 top: -4,
                 right: -4,
@@ -228,6 +411,22 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                   alignment: Alignment.center,
                   child: const Icon(Icons.lock,
                       color: Color(0xFF9CA3AF), size: 16),
+                ),
+              ),
+
+            if (isRecommended)
+              Positioned(
+                top: -6,
+                right: -6,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF6366F1),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.star, color: Colors.white, size: 13),
                 ),
               ),
           ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/class_ai_chat.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import 'submissions_tracker_screen.dart';
@@ -2083,6 +2084,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Container(
               margin: const EdgeInsets.all(24),
               padding: const EdgeInsets.all(24),
+              constraints: BoxConstraints(
+                maxWidth: 760,
+                maxHeight: MediaQuery.of(context).size.height * 0.85,
+              ),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE0E7FF), width: 3)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2100,29 +2105,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFF3F4F6), width: 3)),
-                    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('📊 What does this show?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                      SizedBox(height: 6),
-                      Text('This chart displays the average performance of your class across four key skill areas. The trend lines show improvement over the past 4 weeks.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5)),
-                    ]),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFBBF7D0), width: 3)),
-                    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('✅ Key Insights', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
-                      SizedBox(height: 6),
-                      Text('• Phonics shows the strongest improvement (+8 points)\n• All areas are trending upward\n• Writing needs additional focus (lowest at 68%)', style: TextStyle(fontSize: 13, color: Color(0xFF047857), height: 1.6)),
-                    ]),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFDE68A), width: 3)),
-                    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('💡 AI Recommendation', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
-                      SizedBox(height: 6),
-                      Text('Consider increasing writing practice activities by 20%. Students respond well to visual writing prompts.', style: TextStyle(fontSize: 13, color: Color(0xFFB45309), height: 1.5)),
-                    ]),
-                  ),
+                  // Real overview from every child's saved results, then a
+                  // conversation. Replaces three cards of fixed sample text.
+                  const Flexible(child: ClassAiChat(color: Color(0xFF4338CA))),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/recommendation_api_service.dart';
+import 'recommendation_card.dart';
+
 // ─── Data Model ───────────────────────────────────────────────────────────────
 
 class Assignment {
@@ -44,7 +47,23 @@ extension AssignmentFilterLabel on AssignmentFilter {
 class AssignmentsDetailView extends StatefulWidget {
   final VoidCallback onBack;
 
-  const AssignmentsDetailView({super.key, required this.onBack});
+  /// When set, the child's real recommendation is shown above the list.
+  ///
+  /// The per-assignment cards below it are still sample content; this puts
+  /// the one genuinely computed suggestion at the top rather than leaving
+  /// the whole screen fictional. Null (a caller with no child in context)
+  /// leaves the screen exactly as it was.
+  final String? childId;
+
+  /// Used in the recommendation copy when available.
+  final String? childName;
+
+  const AssignmentsDetailView({
+    super.key,
+    required this.onBack,
+    this.childId,
+    this.childName,
+  });
 
   @override
   State<AssignmentsDetailView> createState() => _AssignmentsDetailViewState();
@@ -55,6 +74,8 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
 
   final Set<int> _expandedCards = {};
   AssignmentFilter _activeFilter = AssignmentFilter.all;
+
+  Recommendation? _recommendation;
   late final AnimationController _headerAnim;
   late final Animation<Offset> _headerSlide;
   late final Animation<double> _headerFade;
@@ -141,6 +162,17 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _headerAnim, curve: Curves.easeOut));
     _headerFade = CurvedAnimation(parent: _headerAnim, curve: Curves.easeOut);
+    _loadRecommendation();
+  }
+
+  /// Reads the cached recommendation for this child. Opening a screen is
+  /// never a trigger to recompute one — only a finished session is.
+  Future<void> _loadRecommendation() async {
+    final childId = widget.childId;
+    if (childId == null || childId.isEmpty) return;
+    final rec = await RecommendationApiService.fetch(childId);
+    if (!mounted) return;
+    setState(() => _recommendation = rec);
   }
 
   @override
@@ -316,6 +348,22 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
               ),
 
               const SizedBox(height: 16),
+
+              // ── What to practise next ────────────────────────────────────────
+              // The one genuinely computed item on this screen, above the
+              // sample cards below it.
+              if (_recommendation != null) ...[
+                _AnimatedSection(
+                  delay: const Duration(milliseconds: 100),
+                  child: RecommendationCard(
+                    recommendation: _recommendation!,
+                    audience: RecommendationAudience.parent,
+                    childId: widget.childId,
+                    childName: widget.childName,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // ── Assignments List ─────────────────────────────────────────────
               ..._filtered.asMap().entries.map((entry) {

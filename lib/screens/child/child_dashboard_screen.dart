@@ -14,6 +14,8 @@ import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
 import '../../services/child_service.dart';
+import '../../services/recommendation_api_service.dart';
+import '../../services/teacher_assignment_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../teacher/assignment_details_screen.dart';
@@ -50,6 +52,21 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   int _points = 1250;
   int _streak = 5;
 
+  /// The child's current suggestion, read from the cache the backend wrote
+  /// when they last finished a session. Opening this screen reads it; it
+  /// never triggers a recompute.
+  Recommendation? _recommendation;
+
+  /// Teacher-assigned games not played yet, oldest first. The first one is
+  /// Today's Challenge; with none, the challenge comes from [_recommendation].
+  List<TeacherAssignment> _teacherAssignments = const [];
+
+  /// Games finished today, so a recommended game shows as done.
+  Set<String> _playedToday = const {};
+  bool _recommendationLoading = true;
+
+  String get _childId => childService.currentChild?['id']?.toString() ?? '';
+
   late AnimationController _floatController1;
   late AnimationController _floatController2;
   late Animation<double> _floatAnim1;
@@ -81,6 +98,46 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       CurvedAnimation(parent: _floatController2, curve: Curves.easeInOut),
     );
     _loadParentPin();
+    _loadRecommendation();
+  }
+
+  Future<void> _loadRecommendation() async {
+    final childId = _childId;
+    if (childId.isEmpty) {
+      if (mounted) setState(() => _recommendationLoading = false);
+      return;
+    }
+    final results = await Future.wait([
+      RecommendationApiService.fetch(childId),
+      TeacherAssignmentService.pendingForChild(childId),
+      _loadPlayedToday(childId),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _recommendation = results[0] as Recommendation;
+      _teacherAssignments = results[1] as List<TeacherAssignment>;
+      _playedToday = results[2] as Set<String>;
+      _recommendationLoading = false;
+    });
+  }
+
+  Future<Set<String>> _loadPlayedToday(String childId) async {
+    try {
+      final now = DateTime.now();
+      final startOfDay = DateTime(now.year, now.month, now.day);
+      final rows = await supabase
+          .from('activity_sessions')
+          .select('activities!inner(code)')
+          .eq('child_id', childId)
+          .gte('completed_at', startOfDay.toUtc().toIso8601String());
+      return {
+        for (final r in List<Map<String, dynamic>>.from(rows))
+          if ((r['activities'] as Map?)?['code'] != null)
+            (r['activities'] as Map)['code'].toString(),
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<void> _loadParentPin() async {
@@ -661,7 +718,18 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     );
   }
 
+  /// Today's Challenge, in the original card layout: a short list of games,
+  /// a completed count, a progress bar and a start button.
+  ///
+  /// The list used to be fixed copy ("Read 3 short stories, 60%"). It is now
+  /// the teacher's assigned games first, then the Recommendation Engine's
+  /// games for this child. No percentages: those are a grown-up's numbers
+  /// and live on the parent dashboard next to the "Why?" button.
   Widget _buildAssignmentsCard() {
+    final items = _todaysChallenges();
+    final done = items.where((c) => c.isDone).length;
+    final next = items.where((c) => !c.isDone).firstOrNull;
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.85),
@@ -698,7 +766,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      "Today's Assignments 📘",
+                      "Today's Challenge \u{1F3C6}",
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
@@ -707,49 +775,61 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     ),
                     const SizedBox(height: 16),
 
-                    _buildAssignmentItem(
-                      'Read 3 short stories',
-                      '60%',
-                      'AI Score: 8/10',
-                      false,
-                    ),
-                    const SizedBox(height: 12),
-                    _buildAssignmentItem(
-                      'Answer fun questions',
-                      '100%',
-                      'AI Score: 9/10',
-                      true,
-                    ),
-                    const SizedBox(height: 16),
+                    if (_recommendationLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 18),
+                        child: Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          ),
+                        ),
+                      )
+                    else if (items.isEmpty)
+                      Text(
+                        _suggestionHeadline(_recommendation),
+                        style: const TextStyle(
+                            fontSize: 16, color: Color(0xFF374151), height: 1.5),
+                      )
+                    else ...[
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        _buildAssignmentItem(items[i]),
+                      ],
+                      const SizedBox(height: 16),
 
-                    // Progress text
-                    const Text(
-                      '60% • 2/3 completed',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF6B7280),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-
-                    // Progress bar
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: const LinearProgressIndicator(
-                        value: 0.6,
-                        minHeight: 12,
-                        backgroundColor: Color(0xFFE5E7EB),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Color(0xFF6366F1),
+                      // Progress text
+                      Text(
+                        '$done/${items.length} completed',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF6B7280),
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 6),
+
+                      // Progress bar
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: done / items.length,
+                          minHeight: 12,
+                          backgroundColor: const Color(0xFFE5E7EB),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            Color(0xFF6366F1),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
-                    // Start button
+                    // Start button: the next game not done yet.
                     GestureDetector(
-                      onTap: () => _handleTabChange('assignments'),
+                      onTap: () => next == null
+                          ? _handleTabChange('learn')
+                          : _startChallenge(next),
                       child: Container(
                         width: double.infinity,
                         height: 48,
@@ -760,9 +840,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                           borderRadius: BorderRadius.circular(12),
                         ),
                         alignment: Alignment.center,
-                        child: const Text(
-                          'START ASSIGNMENT',
-                          style: TextStyle(
+                        child: Text(
+                          next == null ? 'PICK A GAME' : 'START CHALLENGE',
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
@@ -780,42 +860,135 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     );
   }
 
-  Widget _buildAssignmentItem(String title, String percent, String score, bool isComplete) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('•', style: TextStyle(color: Color(0xFF6366F1), fontSize: 16)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(fontSize: 16, color: Color(0xFF333333), fontWeight: FontWeight.w500),
-                      overflow: TextOverflow.ellipsis,
+  /// One game row, same shape as the original assignment rows. Tapping it
+  /// starts that game.
+  Widget _buildAssignmentItem(_Challenge c) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _startChallenge(c),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('•', style: TextStyle(color: Color(0xFF6366F1), fontSize: 16)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        c.label,
+                        style: const TextStyle(fontSize: 16, color: Color(0xFF333333), fontWeight: FontWeight.w500),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  Text(
-                    percent,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: isComplete ? const Color(0xFF10B981) : const Color(0xFF6366F1),
-                      fontWeight: FontWeight.w600,
+                    Text(
+                      c.isDone ? 'Done ✓' : 'To do',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: c.isDone ? const Color(0xFF10B981) : const Color(0xFF6366F1),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(score, style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(c.subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
+  }
+
+  Future<void> _startChallenge(_Challenge c) async {
+    final route = AppRoutes.routeForActivity(c.activityCode);
+    if (route == null) {
+      _handleTabChange('learn');
+      return;
+    }
+    await Navigator.pushNamed(context, route, arguments: {'childId': _childId});
+    // The finished session updates done/not done and the recommendation.
+    if (mounted) _loadRecommendation();
+  }
+
+  /// Child-facing wording for each of the three states. None of them invent
+  /// a score, and none of them imply the child is behind.
+  String _suggestionHeadline(Recommendation? rec) {
+    if (rec == null) return 'Pick a game and let\'s get started!';
+    switch (rec.status) {
+      case RecommendationStatus.ok:
+        final skill = rec.skillDisplay;
+        return skill == null
+            ? 'Here is a good one to try next.'
+            : "Let's practise ${_childFriendly(skill)}.";
+      case RecommendationStatus.allMastered:
+        return "You're on top of everything right now. Pick any game you like!";
+      case RecommendationStatus.insufficientData:
+        return 'Play a few more rounds and I\'ll have a tip for you!';
+    }
+  }
+
+  /// The registry's wording is already plain English; this only trims the
+  /// trailing examples, which read as clutter on a child's screen.
+  String _childFriendly(String display) {
+    final cut = display.indexOf(' like ');
+    return cut == -1 ? display : display.substring(0, cut);
+  }
+
+  static const int _challengeCount = 3;
+
+  /// Today's games, up to [_challengeCount], in priority order:
+  ///   1. the teacher's assigned games not played yet (oldest first);
+  ///   2. the Recommendation Engine's pick for a weak skill;
+  ///   3. the next stops on the learning path (most important skills).
+  /// Each game appears once. A recommended game counts as done once it has
+  /// been finished today.
+  List<_Challenge> _todaysChallenges() {
+    final out = <_Challenge>[];
+    final seen = <String>{};
+    void add(_Challenge c) {
+      if (out.length < _challengeCount && seen.add(c.activityCode)) out.add(c);
+    }
+
+    for (final a in _teacherAssignments) {
+      add(_Challenge(
+        activityCode: a.activityCode,
+        label: a.activityLabel,
+        subtitle: a.note == null
+            ? 'From your teacher'
+            : 'From your teacher: “${a.note}”',
+      ));
+    }
+    final rec = _recommendation;
+    if (rec != null) {
+      if (rec.hasSuggestion) {
+        final skill = rec.skillDisplay;
+        add(_Challenge(
+          activityCode: rec.activityCode!,
+          label: rec.activityLabel,
+          subtitle: skill == null
+              ? 'Picked for you'
+              : 'Practise ${_childFriendly(skill)}',
+          isDone: _playedToday.contains(rec.activityCode),
+        ));
+      }
+      for (final stop in rec.learningPath) {
+        final skill = stop.skillDisplay;
+        add(_Challenge(
+          activityCode: stop.activityCode,
+          label: '${stop.activityName}, Level ${stop.levelNumber}',
+          subtitle: skill == null
+              ? 'Picked for you'
+              : 'Practise ${_childFriendly(skill)}',
+          isDone: _playedToday.contains(stop.activityCode),
+        ));
+      }
+    }
+    return out;
   }
 
   Widget _buildLearningPathSection() {
@@ -841,8 +1014,30 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         ),
         const SizedBox(height: 16),
         LearningPathPreview(
-          onStationClick: (stationId, status) {
-            if (status != 'locked') _handleTabChange('map');
+          // Real unlocked levels for this child, with the suggested
+          // activity starred. The star is a highlight only — what is
+          // unlocked comes from activity_progress, which only Adaptive
+          // Difficulty writes.
+          childId: _childId,
+          recommendedActivityCode: _recommendation?.activityCode,
+          // Weak skills first, otherwise the most important ones — built by
+          // the engine and stored with the recommendation.
+          path: _recommendation?.learningPath ?? const [],
+          onStationClick: (stationId, status) async {
+            // Tapping a stop starts that game. A code with no screen (the
+            // demo path) falls back to the map, as before.
+            final route = AppRoutes.routeForActivity(stationId);
+            if (route == null) {
+              if (status != 'locked') _handleTabChange('map');
+              return;
+            }
+            await Navigator.pushNamed(
+              context,
+              route,
+              arguments: {'childId': _childId},
+            );
+            // The finished session recomputed the path; show the new one.
+            if (mounted) _loadRecommendation();
           },
         ),
       ],
@@ -1330,4 +1525,19 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       ),
     );
   }
+}
+
+/// One game in the Today's Challenge list, whichever source it came from.
+class _Challenge {
+  final String activityCode;
+  final String label;
+  final String subtitle;
+  final bool isDone;
+
+  const _Challenge({
+    required this.activityCode,
+    required this.label,
+    required this.subtitle,
+    this.isDone = false,
+  });
 }

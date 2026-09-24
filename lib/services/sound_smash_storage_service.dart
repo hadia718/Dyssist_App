@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'activity_progress_service.dart';
+import 'skill_tags.dart';
 import 'supabase_client.dart';
 
 /// Storage service for the Sound Smash phonics activity.
@@ -85,7 +86,7 @@ class SoundSmashStorageService {
       await supabase.from('activity_attempts').insert({
         'session_id': sessionId,
         'word_id': wordId,
-        'skill_tag': skillTag,
+        'skill_tag': SkillTags.canonicalize(skillTag),
         'target_text': targetText,
         'was_correct': wasCorrect,
         'used_hint': usedHint,

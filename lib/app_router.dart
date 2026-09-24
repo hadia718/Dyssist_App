@@ -182,6 +182,51 @@ class AppRoutes {
   static const String notifications          = '/notifications';
   static const String profile                = '/profile';
   static const String settings               = '/settings';
+
+  // ── activities.code -> route ──────────────────────────────────────
+  //
+  // The Recommendation Engine names the activity it suggests by its
+  // `activities.code` — the same value the games register themselves under.
+  // This is the one place that code is turned into something navigable, so
+  // a recommendation card doesn't need to know how any game is launched.
+  static const Map<String, String> _activityRoutes = {
+    'sound_smash':       soundSmash,
+    'sound_detective':   soundDetective,
+    'letter_trace':      letterTrace,
+    'reading_time':      readingTime,
+    'pattern_detective': patternDetective,
+    'word_vines':        wordVines,
+    'fill_the_blank':    fillTheBlank,
+    'rhyme_match':       rhymeMatch,
+    'odd_one_out':       oddOneOut,
+    'monster_names':     monsterNames,
+    'beat_your_score':   beatYourScore,
+    'word_machine':      wordMachine,
+    'sound_to_spell':    soundToSpell,
+    'sight_word_flash':  starCatcher,
+  };
+
+  /// The route for an activity code, or null when nothing plays it.
+  static String? routeForActivity(String? activityCode) =>
+      activityCode == null ? null : _activityRoutes[activityCode];
+
+  /// Opens the activity an engine recommended. Returns false when the code
+  /// has no screen — the caller then leaves its button out rather than
+  /// offering a dead end.
+  static bool openActivity(
+    BuildContext context,
+    String? activityCode, {
+    String? childId,
+  }) {
+    final route = routeForActivity(activityCode);
+    if (route == null) return false;
+    Navigator.pushNamed(
+      context,
+      route,
+      arguments: {'childId': childId ?? ''},
+    );
+    return true;
+  }
 }
 
 // ============================================================

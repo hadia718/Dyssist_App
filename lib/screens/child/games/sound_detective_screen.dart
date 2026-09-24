@@ -23,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../../services/activity_progress_service.dart';
+import '../../../services/recommendation_api_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/sound_detective_storage_service.dart';
 import '../../../theme/app_theme.dart';
@@ -623,6 +624,12 @@ String _mapSdSkillTag(String tag) {
       );
       if (mounted) setState(() => _unlockedLevel = unlocked);
     }
+
+    // Step 3 of the end-of-session sequence: recompute what this child
+    // should practise next, after the unlock above so the engine never runs
+    // against a stale unlocked level. Fire-and-forget by design — the game
+    // must finish normally even if the backend is asleep.
+    unawaited(RecommendationApiService.refresh(widget.childId));
 
     if (!mounted) return;
     setState(() => _screen = 2);

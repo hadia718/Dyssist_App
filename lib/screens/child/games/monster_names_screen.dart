@@ -473,7 +473,11 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
       score: _independentCount,
       passedOverride: passed,
     );
-    await ActivityService.unlockNextLevelIfPassed(
+    // Unlocks the next level, then asks the backend to recompute what this
+    // child should practise next — in that order, so the recommendation is
+    // never computed against a stale unlocked level. The refresh is
+    // fire-and-forget: the game finishes normally either way.
+    await ActivityService.finishSession(
       childId: _childId!,
       activityId: _activityId!,
       levelNumber: level,

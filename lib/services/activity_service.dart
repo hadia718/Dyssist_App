@@ -5,8 +5,12 @@
 // activity_progress). New activities should import this instead of adding
 // another bespoke *_storage_service.dart / another table.
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'recommendation_api_service.dart';
+import 'skill_tags.dart';
 import 'supabase_client.dart';
 
 /// One sound inside a word, from `word_phonemes` joined to `phonemes`.
@@ -297,6 +301,16 @@ class ActivityService {
   /// back to the shared `words` table (nullable column) — pass it whenever
   /// the question came from the shared word bank so no-repeat-last-session
   /// logic (see [recentWordIds]) can work.
+  ///
+  /// [skillTag] is normalised through [SkillTags.canonicalize] before it is
+  /// stored, so the column only ever holds a value from the registry (or
+  /// null). Callers may still pass whatever their content carries — several
+  /// games derive the tag from `activity_words.skill_tag`, which doubles as
+  /// content-linking machinery and cannot be renamed — and the canonical
+  /// form lands here regardless. A tag that isn't a skill at all (a passage
+  /// id, an event, an empty string) is stored as null, which makes it
+  /// invisible to the Recommendation Engine rather than rankable as a
+  /// weakness.
   static Future<void> logAttempt({
     required String sessionId,
     required String skillTag,
@@ -308,7 +322,7 @@ class ActivityService {
   }) async {
     await supabase.from('activity_attempts').insert({
       'session_id': sessionId,
-      'skill_tag': skillTag,
+      'skill_tag': SkillTags.canonicalize(skillTag),
       'target_text': targetText,
       'was_correct': wasCorrect,
       'selected_answer': selectedAnswer,
@@ -398,6 +412,83 @@ class ActivityService {
           .from('activity_progress')
           .update(payload)
           .eq('id', existing['id']);
+    }
+  }
+
+  /// The end-of-session sequence, in the one order it is allowed to run in.
+  ///
+  ///   1. the game has already called [completeSession]
+  ///   2. Adaptive Difficulty writes `unlocked_level`
+  ///   3. the recommendation is recomputed, fire-and-forget
+  ///
+  /// Step 3 runs *after* step 2 so the recommendation is never computed
+  /// against a stale unlocked level — the engine refuses to suggest content
+  /// the child hasn't reached, and it reads that from `activity_progress`.
+  ///
+  /// The refresh is not awaited and cannot fail the call: if the backend is
+  /// asleep or unreachable, the child's game still finishes normally and the
+  /// dashboard keeps showing the previous recommendation.
+  ///
+  /// Note it fires whether or not the level was passed. A session the child
+  /// struggled with is exactly when the suggestion most needs to change.
+  static Future<void> finishSession({
+    required String childId,
+    required String activityId,
+    required int levelNumber,
+    required bool passed,
+  }) async {
+    await unlockNextLevelIfPassed(
+      childId: childId,
+      activityId: activityId,
+      levelNumber: levelNumber,
+      passed: passed,
+    );
+    unawaited(RecommendationApiService.refresh(childId));
+  }
+
+  /// Every activity in the catalogue with the level this child has reached,
+  /// for the learning map and the home-screen path preview.
+  ///
+  /// Read-only: it reports `unlocked_level`, it never sets it. Adaptive
+  /// Difficulty is the sole writer of that column.
+  ///
+  /// An activity the child has never opened has no progress row, so it comes
+  /// back at level 1 — Level 1 is always available, and that is not the same
+  /// as "locked".
+  static Future<List<ActivityProgressSummary>> progressOverview({
+    required String childId,
+  }) async {
+    try {
+      final activities =
+          await supabase.from('activities').select('id, code, name, domain');
+
+      final progressRows = await supabase
+          .from('activity_progress')
+          .select('activity_id, unlocked_level, updated_at')
+          .eq('child_id', childId);
+
+      final byActivity = <String, Map<String, dynamic>>{
+        for (final r in (progressRows as List))
+          (r as Map<String, dynamic>)['activity_id'] as String: r,
+      };
+
+      return (activities as List).map((a) {
+        final row = a as Map<String, dynamic>;
+        final progress = byActivity[row['id'] as String];
+        return ActivityProgressSummary(
+          activityId: row['id'] as String,
+          code: (row['code'] as String?) ?? '',
+          name: (row['name'] as String?) ?? '',
+          domain: (row['domain'] as String?) ?? '',
+          unlockedLevel: (progress?['unlocked_level'] as num?)?.toInt() ?? 1,
+          startedAt: progress == null
+              ? null
+              : DateTime.tryParse(progress['updated_at']?.toString() ?? ''),
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('[ActivityService] progressOverview failed: $e');
+      return const [];
     }
   }
 
@@ -716,4 +807,191 @@ class ActivityService {
         .maybeSingle();
     return attempt?['skill_tag'] as String?;
   }
+
+  // ── The two shared accuracy numbers ─────────────────────────────
+  //
+  // Adaptive Difficulty and the Recommendation Engine both form an opinion
+  // about what a child is good and bad at. If each defined that opinion
+  // separately the app would contradict itself in front of a parent — one
+  // screen saying "Level 2 unlocked, well done" while another says "needs
+  // practice on the 'sh' sound", off the same data on the same day.
+  //
+  // So there are exactly two numbers, with two different jobs, each defined
+  // once, here. The Python backend mirrors both in ran_api/recommendation.py.
+  // If a window or a formula changes, it changes in both places and nowhere
+  // else — neither feature keeps a private variant.
+  //
+  //                  levelAccuracy()              skillAccuracy()
+  //   Answers        "ready for the next level     "what is this child worst
+  //                   of THIS activity?"            at, across everything?"
+  //   Owned by       Adaptive Difficulty           Recommendation Engine
+  //   Grain          child x activity x level      child x skill_tag
+  //   Reads          sessions.accuracy_percent     attempts.was_correct
+  //   Window         last 5 completed sessions     last 20 attempts
+
+  /// Mean accuracy over the child's last [SkillBands.levelWindow] *completed*
+  /// sessions at this activity and level, or null when they haven't finished
+  /// any yet.
+  ///
+  /// This is the number the level up/down rules are allowed to use. It is a
+  /// whole-session figure and therefore mixes several skills together, which
+  /// is exactly why it cannot answer "which skill is weakest" — see
+  /// [skillAccuracy] for that.
+  static Future<int?> levelAccuracy({
+    required String childId,
+    required String activityId,
+    required int levelNumber,
+  }) async {
+    final accuracies = await recentAccuracies(
+      childId: childId,
+      activityId: activityId,
+      levelNumber: levelNumber,
+      limit: SkillBands.levelWindow,
+    );
+    if (accuracies.isEmpty) return null;
+    final sum = accuracies.fold<int>(0, (a, b) => a + b);
+    return (sum / accuracies.length).round();
+  }
+
+  /// How the child is doing at one skill, across every activity that
+  /// teaches it, over their last [SkillBands.skillWindow] attempts.
+  ///
+  /// Returns null — meaning `insufficient_data`, not 0% — when there are
+  /// fewer than [SkillBands.minAttempts] attempts to go on. A skill below
+  /// that bar is never called weak and never called mastered.
+  ///
+  /// Deliberate choices, each of which has to hold for the "Why?" popup to
+  /// be defensible to a parent:
+  ///
+  /// * **Attempts, not sessions.** `activity_sessions.accuracy_percent` is a
+  ///   whole-session number and one session mixes several skills, so per-skill
+  ///   accuracy cannot be derived from it. Reusing it would produce confident,
+  ///   wrong recommendations.
+  /// * **Completed sessions only.** An abandoned session is not evidence.
+  /// * **Unweighted mean.** The window is already recent-only, and a decayed
+  ///   score cannot be explained honestly — "72%, from the last 20 tries" is
+  ///   something a parent can check; a weighted score is not.
+  /// * **20 attempts, not N sessions**, because sessions vary in length and a
+  ///   child may meet a skill 3 times in one game and 30 in another.
+  /// * **Across all activities.** A skill belongs to the child, not to the
+  ///   game they met it in: the 'sh' sound practised in Sound Smash and in
+  ///   Monster Names is the same skill.
+  static Future<SkillAccuracy> skillAccuracy({
+    required String childId,
+    required String skillTag,
+  }) async {
+    try {
+      final rows = await supabase
+          .from('activity_attempts')
+          .select('was_correct, attempted_at, '
+              'activity_sessions!inner(child_id, completed_at)')
+          .eq('skill_tag', skillTag)
+          .eq('activity_sessions.child_id', childId)
+          .not('activity_sessions.completed_at', 'is', null)
+          .order('attempted_at', ascending: false)
+          .limit(SkillBands.skillWindow);
+
+      final attempts = (rows as List).cast<Map<String, dynamic>>();
+      if (attempts.length < SkillBands.minAttempts) {
+        return SkillAccuracy.insufficient(skillTag, attempts.length);
+      }
+
+      final correct =
+          attempts.where((a) => (a['was_correct'] as bool?) ?? false).length;
+      final accuracy = (100 * correct / attempts.length).round();
+
+      return SkillAccuracy(
+        skillTag: skillTag,
+        accuracyPercent: accuracy,
+        attemptsCounted: attempts.length,
+        lastAttemptAt:
+            DateTime.tryParse(attempts.first['attempted_at']?.toString() ?? ''),
+      );
+    } catch (e) {
+      debugPrint('[ActivityService] skillAccuracy($skillTag) failed: $e');
+      return SkillAccuracy.insufficient(skillTag, 0);
+    }
+  }
+}
+
+/// The result of [ActivityService.skillAccuracy] — the accuracy together
+/// with the evidence it rests on.
+///
+/// The count and the date travel with the percentage on purpose. A bare
+/// "52%" invites "out of what?", and the "Why?" popup has to be able to
+/// answer that from stored numbers rather than by asking a model to guess.
+class SkillAccuracy {
+  final String skillTag;
+
+  /// Null when there wasn't enough evidence to say anything.
+  final int? accuracyPercent;
+  final int attemptsCounted;
+  final DateTime? lastAttemptAt;
+
+  const SkillAccuracy({
+    required this.skillTag,
+    required this.accuracyPercent,
+    required this.attemptsCounted,
+    this.lastAttemptAt,
+  });
+
+  const SkillAccuracy.insufficient(this.skillTag, this.attemptsCounted)
+      : accuracyPercent = null,
+        lastAttemptAt = null;
+
+  bool get hasEnoughData => accuracyPercent != null;
+
+  /// One of [SkillBands.bandStruggling], [SkillBands.bandDeveloping],
+  /// [SkillBands.bandMastered] or [SkillBands.bandNoData].
+  String get band =>
+      SkillBands.bandFor(accuracyPercent ?? 0, attemptsCounted);
+
+  bool get isStruggling => band == SkillBands.bandStruggling;
+  bool get isMastered => band == SkillBands.bandMastered;
+
+  /// Parent-facing name for the skill. The raw tag is never shown.
+  String get displayName => SkillTags.displayName(skillTag);
+
+  /// The shape stored in `child_recommendations.metrics` and echoed by the
+  /// API, so a card and its own explanation can never disagree.
+  Map<String, dynamic> toMetrics() => {
+        'accuracy': accuracyPercent,
+        'attempts_counted': attemptsCounted,
+        'window': SkillBands.skillWindowLabel,
+        'last_attempt_at': lastAttemptAt?.toUtc().toIso8601String(),
+      };
+}
+
+/// One activity and how far this child has got in it.
+class ActivityProgressSummary {
+  final String activityId;
+  final String code;
+  final String name;
+  final String domain;
+
+  /// Highest level reached. Clearing the last level stores
+  /// [ActivityService.maxLevel] + 1 as the "all cleared" signal — there is
+  /// no level 4 to play, so [isFullyCleared] is how to read that.
+  final int unlockedLevel;
+
+  /// When progress was last written, or null if the child hasn't played it.
+  final DateTime? startedAt;
+
+  const ActivityProgressSummary({
+    required this.activityId,
+    required this.code,
+    required this.name,
+    required this.domain,
+    required this.unlockedLevel,
+    this.startedAt,
+  });
+
+  bool get isFullyCleared => unlockedLevel > ActivityService.maxLevel;
+  bool get hasStarted => startedAt != null;
+
+  /// The level to actually open: never above [ActivityService.maxLevel].
+  int get playableLevel =>
+      unlockedLevel > ActivityService.maxLevel
+          ? ActivityService.maxLevel
+          : unlockedLevel;
 }

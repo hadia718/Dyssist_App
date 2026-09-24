@@ -3,6 +3,8 @@ Dyssist Assessment API
   - /analyze-ran   : RAN assessment (Groq Whisper large-v3) supporting colors, animals, shapes.
   - /analyze-writing: Handwriting dyslexia detection (SVM-RBF, 7 visual features)
   - /transcribe    : Simple speech-to-text for Phonics modules
+  - /writing-helper: Spelling/grammar corrections with kid-friendly explanations
+  - /recommendation: What a child should practise next, + the "Why?" explanation
 Deploy to Render.com (free tier) — set GROQ_API_KEY as environment variable.
 """
 
@@ -25,11 +27,14 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 from skimage.metrics import structural_similarity as ssim
 
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from groq import Groq
 from dotenv import load_dotenv
 import shutil
+
+import recommendation
 
 # Load environment variables from .env
 load_dotenv()
@@ -1224,3 +1229,197 @@ async def writing_helper_endpoint(
                 os.unlink(tmp_path)
             except OSError:
                 pass
+
+
+
+# ─── Recommendation Engine ────────────────────────────────────────────────────
+#
+# The maths lives in recommendation.py; these are thin wrappers so the shape
+# of a request stays visible next to the other endpoints.
+#
+# Three statuses are returned by design, not by accident: "ok",
+# "insufficient_data" (a new child, nothing to say yet) and "all_mastered"
+# (nothing below the practice threshold). Both of the latter are normal
+# states with their own card in the app, so a brand-new child never sees an
+# empty box or a false "needs practice" claim.
+
+
+class RefreshRequest(BaseModel):
+    child_id: str
+
+
+class ExplainRequest(BaseModel):
+    recommendation_id: str | None = None
+    child_id: str | None = None
+    question: str | None = None
+    # Set to explain one game on the child's learning path, not the headline.
+    activity_code: str | None = None
+    # Earlier turns in the same popup: [{"question": ..., "answer": ...}].
+    history: list[dict[str, str]] | None = None
+
+
+@app.get("/recommendation/{child_id}")
+def get_recommendation(child_id: str):
+    """Read the cached recommendation for a child.
+
+    Deliberately read-only: this never recomputes, however stale the row is.
+    A dashboard opening is not a trigger — only a finished session is. A row
+    older than 7 days is still returned, with its computed_at, because stale
+    but honest beats blank.
+    """
+    try:
+        return recommendation.fetch(child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Recommendation lookup failed: {e}")
+
+
+@app.post("/recommendation/refresh")
+def refresh_recommendation(req: RefreshRequest):
+    """Recompute after a session completes.
+
+    Called fire-and-forget by the app, *after* Adaptive Difficulty has
+    written unlocked_level, so the recommendation is never computed against
+    a stale unlocked level. If this fails the child's game still finishes
+    normally and the dashboard shows the previous recommendation.
+    """
+    try:
+        return recommendation.recompute(req.child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Recompute failed: {e}")
+
+
+@app.post("/explain")
+def explain_recommendation(req: ExplainRequest):
+    """Back the "Why?" button.
+
+    Does not recompute the recommendation — it explains the row that is
+    already stored, from the metrics that row was built on. Every figure in
+    the returned text is traceable to child_recommendations.metrics, which
+    comes back as metrics_used so the caller can show the same numbers.
+    """
+    if not req.recommendation_id and not req.child_id:
+        raise HTTPException(
+            status_code=422, detail="Provide recommendation_id or child_id"
+        )
+    try:
+        return recommendation.explain(
+            recommendation_id=req.recommendation_id,
+            child_id=req.child_id,
+            question=req.question,
+            groq_client=get_groq(),
+            activity_code=req.activity_code,
+            history=req.history,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Explain failed: {e}")
+
+
+class ClassExplainRequest(BaseModel):
+    question: str | None = None
+    # Earlier turns in the same popup: [{"question": ..., "answer": ...}].
+    history: list[dict[str, str]] | None = None
+
+
+@app.post("/class-explain")
+def class_explain(req: ClassExplainRequest):
+    """Back the teacher's AI Explanation popup.
+
+    Summarises every child's stored recommendation and answers the teacher's
+    questions about it. Figures come only from child_recommendations.
+    """
+    try:
+        return recommendation.class_explain(
+            question=req.question,
+            history=req.history,
+            groq_client=get_groq(),
+        )
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Class explain failed: {e}")
+
+
+# ─── Teacher assignments (Today's Challenge) ─────────────────────────────────
+#
+# Stored in the existing notifications table by assignments.py — no new
+# table. Teacher endpoints take the caller's Supabase access token in the
+# Authorization header and check the role server-side.
+
+import assignments
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return None
+
+
+class CreateAssignmentRequest(BaseModel):
+    child_ids: list[str]
+    activity_code: str
+    level_number: int = 1
+    note: str | None = None
+    due_date: str | None = None
+
+
+@app.get("/assignments/children")
+def assignment_children(authorization: str | None = Header(default=None)):
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.all_children()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+@app.get("/assignments/mine")
+def my_assignments(authorization: str | None = Header(default=None)):
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.for_teacher(teacher)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+@app.post("/assignments")
+def create_assignment(
+    req: CreateAssignmentRequest,
+    authorization: str | None = Header(default=None),
+):
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        n = assignments.create(
+            teacher, req.child_ids, req.activity_code,
+            req.level_number, req.note, req.due_date,
+        )
+        return {"created": n}
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Could not save: {e}")
+
+
+@app.delete("/assignments/{assignment_id}")
+def delete_assignment(
+    assignment_id: str,
+    authorization: str | None = Header(default=None),
+):
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        assignments.delete(teacher, assignment_id)
+        return {"deleted": True}
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+@app.get("/assignments/child/{child_id}")
+def child_assignments(child_id: str):
+    """Not-yet-played assignments for Today's Challenge, oldest first.
+    Read-only, like /recommendation/{child_id}."""
+    try:
+        return assignments.for_child(child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")

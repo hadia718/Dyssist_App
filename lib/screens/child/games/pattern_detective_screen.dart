@@ -3,11 +3,13 @@
 // "Pattern Detective" — Merge A: Same-Look + Pattern Spotter
 // Domain 3: Automaticity / RAN (orthographic pattern recognition)
 
+import 'dart:async' show unawaited;
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../services/activity_progress_service.dart';
+import '../../../services/recommendation_api_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
@@ -769,6 +771,12 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
     }
 
     await _loadProgress();
+
+    // Step 3 of the end-of-session sequence: recompute what this child
+    // should practise next, after the unlock above so the engine never runs
+    // against a stale unlocked level. Fire-and-forget by design — the game
+    // must finish normally even if the backend is asleep.
+    unawaited(RecommendationApiService.refresh(_childId ?? ''));
 
     if (mounted) {
       setState(() => _screen = 2);

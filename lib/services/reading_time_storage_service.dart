@@ -349,7 +349,10 @@ class ReadingTimeStorageService {
       'session_id': sessionId,
       'word_id': bookId,
       'was_correct': true, // nothing to get wrong in free reading
-      'skill_tag': 'book_completed',
+      // Finishing a book is an event, not a teachable skill. Storing null
+      // keeps it out of the Recommendation Engine's ranking, where it would
+      // otherwise sit at a permanent 100% and crowd out real skills.
+      'skill_tag': null,
       'target_text': bookTitle,
       'attempted_at': DateTime.now().toIso8601String(),
     };
@@ -374,6 +377,11 @@ class ReadingTimeStorageService {
   /// Book ids this child has finished at least once — the whole data source
   /// for the personal bookshelf. Membership only: no counts, dates, or
   /// streaks, by design.
+  ///
+  /// Scoped by activity rather than by `skill_tag`: finishing a book is an
+  /// event, not a teachable skill, so that column is now null here (see
+  /// [completeSession]). Every attempt in a Reading Time session is a book
+  /// completion, so the activity filter is exactly as selective.
   static Future<Set<String>> fetchFinishedBookIds(String? childId) async {
     if (childId == null || childId.isEmpty) return {};
 
@@ -384,7 +392,7 @@ class ReadingTimeStorageService {
       final response = await supabase
           .from('activity_attempts')
           .select('word_id, activity_sessions!inner(child_id, activity_id)')
-          .eq('skill_tag', 'book_completed')
+          .not('word_id', 'is', null)
           .eq('activity_sessions.child_id', childId)
           .eq('activity_sessions.activity_id', activityId);
 

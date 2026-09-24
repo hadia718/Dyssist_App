@@ -10,5 +10,13 @@ services:
     envVars:
       - key: GROQ_API_KEY
         sync: false                   # set manually: Render dashboard → Environment
+      # Required by the recommendation endpoints. The SERVICE ROLE key is
+      # needed because this process is the sole writer of
+      # child_recommendations, which RLS makes read-only to everyone else.
+      # Never ship the service role key to the app.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
     # writing_model.pkl must be committed to the repo.
     # It is loaded at startup by get_writing_model() from the same directory.
