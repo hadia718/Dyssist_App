@@ -12,7 +12,7 @@ SUPABASE_STORAGE_BUCKET = "words"
 
 supabase = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
 llm_client = Groq(api_key=os.environ["GROQ_API_KEY"])
-LLM_MODEL = "llama-3.3-70b-versatile"
+LLM_MODEL = "openai/gpt-oss-120b"
 
 RUNG_SPECS = {
     0: {"name": "Rung 0", "spec": "2-phoneme blends only (VC or CV syllables), no full CVC yet. Simple real words like 'at', 'in', 'up', 'on', 'am'. Exactly 2 phonemes each.", "base_difficulty": 800, "expected_phoneme_count": 2},
