@@ -39,6 +39,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
   };
 
   final List<List<Offset>> _strokes = [];
+  bool _isDrawing = false;
 
   @override
   void dispose() {
@@ -236,6 +237,9 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             _buildHeader(),
             Expanded(
               child: SingleChildScrollView(
+                physics: _isDrawing
+                    ? const NeverScrollableScrollPhysics()
+                    : const ClampingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,19 +489,22 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
         const Text('Write with your finger or a stylus:',
             style: AppTextStyles.label),
         const SizedBox(height: 8),
-        GestureDetector(
-          onPanStart: (details) {
+        Listener(
+          onPointerDown: (event) {
             setState(() {
-              _strokes.add([details.localPosition]);
+              _isDrawing = true;
+              _strokes.add([event.localPosition]);
               _resultBySource[_InputSource.draw] = null;
               _errorBySource[_InputSource.draw] = null;
             });
           },
-          onPanUpdate: (details) {
+          onPointerMove: (event) {
             setState(() {
-              _strokes.last.add(details.localPosition);
+              _strokes.last.add(event.localPosition);
             });
           },
+          onPointerUp: (_) => setState(() => _isDrawing = false),
+          onPointerCancel: (_) => setState(() => _isDrawing = false),
           child: RepaintBoundary(
             key: _canvasKey,
             child: Container(

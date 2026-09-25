@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'recommendation_api_service.dart';
 import 'skill_tags.dart';
 import 'supabase_client.dart';
+import 'activity_progress_service.dart';
+import 'adaptive_difficulty_service.dart';
 
 /// One sound inside a word, from `word_phonemes` joined to `phonemes`.
 ///
@@ -83,7 +85,10 @@ class BankWord {
   /// The word's sounds in order. Empty when `word_phonemes` has no curated
   /// breakdown for this word yet.
   final List<WordSound> sounds;
-  final int? syllableCount;
+
+  /// Elo-style difficulty rating, seeded by rung and updated after every
+  /// attempt. Null for words not yet backfilled.
+  final double? eloDifficulty;
 
   const BankWord({
     required this.wordId,
@@ -91,7 +96,7 @@ class BankWord {
     required this.skillTag,
     this.audioUrl,
     this.sounds = const [],
-    this.syllableCount,
+    this.eloDifficulty,
   });
 
   bool get hasWordAudio => audioUrl != null && audioUrl!.isNotEmpty;
@@ -111,7 +116,7 @@ class BankWord {
       skillTag: '',
       audioUrl: WordSound._url(w['audio_normal_url']),
       sounds: sounds,
-      syllableCount: (w['syllable_count'] as num?)?.toInt(),
+      eloDifficulty: (w['elo_difficulty'] as num?)?.toDouble(),
     );
   }
 
@@ -129,6 +134,7 @@ class BankWord {
       skillTag: (r['skill_tag'] as String?) ?? '',
       audioUrl: WordSound._url(w?['audio_normal_url']),
       sounds: sounds,
+      eloDifficulty: (w?['elo_difficulty'] as num?)?.toDouble(),
     );
   }
 }
@@ -332,6 +338,50 @@ class ActivityService {
     });
   }
 
+  /// Updates the child's Elo ability and the word's Elo difficulty after
+  /// one answered round. Call this alongside [logAttempt] whenever
+  /// [wordId] is set and the activity is on the new adaptive-difficulty
+  /// engine. Safe to skip for activities not migrated yet.
+  static Future<void> updateEloAfterAttempt({
+    required String childId,
+    required String activityCode,
+    required String wordId,
+    required bool wasCorrect,
+  }) async {
+    try {
+      final wordRow = await supabase
+          .from('words')
+          .select('elo_difficulty')
+          .eq('id', wordId)
+          .maybeSingle();
+      final wordDifficulty =
+          (wordRow?['elo_difficulty'] as num?)?.toDouble() ?? 1000;
+
+      final childAbility = await ActivityProgressService.getEloAbility(
+        childId: childId,
+        activityCode: activityCode,
+      );
+
+      final (newChild, newWord) = AdaptiveDifficultyService.updateElo(
+        childAbility: childAbility,
+        wordDifficulty: wordDifficulty,
+        correct: wasCorrect,
+      );
+
+      await ActivityProgressService.setEloAbility(
+        childId: childId,
+        activityCode: activityCode,
+        eloAbility: newChild,
+      );
+      await supabase
+          .from('words')
+          .update({'elo_difficulty': newWord})
+          .eq('id', wordId);
+    } catch (e) {
+      debugPrint('[ActivityService] Elo update failed: $e');
+    }
+  }
+
   /// Marks [sessionId] complete with its final tally. `duration_ms` is left
   /// untouched — the schema computes it automatically from started_at/
   /// completed_at. Returns (accuracyPercent, passed).
@@ -517,7 +567,7 @@ class ActivityService {
         .from('activity_words')
         .select(
       'word_id, skill_tag, '
-          'words(word_text, audio_normal_url, '
+          'words(word_text, audio_normal_url, elo_difficulty, '
           'word_phonemes(position, grapheme_text, '
           'phonemes(ipa_symbol, display_label, is_elongatable, '
           'audio_isolated_url, audio_held_url)))',
@@ -694,6 +744,7 @@ class ActivityService {
     required String childId,
     required int levelNumber,
     required int count,
+    double? childAbility,
   }) async {
     final bank = await fetchWordBank(
       activityId: activityId,
@@ -708,7 +759,17 @@ class ActivityService {
     var pool = bank.where((w) => !recent.contains(w.wordId)).toList();
     if (pool.length < count) pool = bank;
 
-    pool.shuffle();
+    if (childAbility == null) {
+      pool.shuffle();
+      return pool.take(count).toList();
+    }
+
+    pool.shuffle(); // breaks ties among equally-close words
+    pool.sort((a, b) {
+      final da = ((a.eloDifficulty ?? childAbility) - childAbility).abs();
+      final db = ((b.eloDifficulty ?? childAbility) - childAbility).abs();
+      return da.compareTo(db);
+    });
     return pool.take(count).toList();
   }
 

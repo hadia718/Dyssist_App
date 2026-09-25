@@ -24,6 +24,8 @@ import 'package:audioplayers/audioplayers.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/recommendation_api_service.dart';
 import '../../../services/skill_tags.dart';
+import '../../../services/adaptive_difficulty_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/sound_smash_storage_service.dart';
 import '../../../services/supabase_client.dart';
 import '../../../theme/app_theme.dart';
@@ -59,6 +61,7 @@ class SoundSmashWord {
   final String? audioNormalUrl;
   final String skillTag;
   final List<PhonemeTile> phonemes;
+  final double? eloDifficulty;
 
   const SoundSmashWord({
     required this.id,
@@ -67,6 +70,7 @@ class SoundSmashWord {
     required this.audioNormalUrl,
     required this.skillTag,
     required this.phonemes,
+    this.eloDifficulty,
   });
 }
 
@@ -192,8 +196,10 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
 
   // ── Screen / progress state ──────────────────────────────────────────
   int _screen = 0; // 0 = level select, 1 = play, 2 = results
+  int _currentRung = 1;
   bool _loadingProgress = true;
   int _unlockedLevel = 1;
+  double? _childAbility;
   String? _activityId;
 
   int _activeLevel = 1;
@@ -276,10 +282,20 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       childId: widget.childId,
       activityCode: SoundSmashStorageService.activityCode,
     );
+    final currentRung = await ActivityProgressService.getCurrentRung(
+      childId: widget.childId,
+      activityCode: SoundSmashStorageService.activityCode,
+    );
+    final ability = await ActivityProgressService.getEloAbility(
+      childId: widget.childId,
+      activityCode: SoundSmashStorageService.activityCode,
+    );
     if (!mounted) return;
     setState(() {
       _activityId = activityId;
       _unlockedLevel = unlocked;
+      _currentRung = currentRung;
+      _childAbility = ability;
       _loadingProgress = false;
     });
   }
@@ -333,18 +349,40 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       passed: passed,
     );
 
-    if (passed && _activeLevel < 3) {
-      await ActivityProgressService.unlockLevel(
+    final activityId =
+        _activityId ?? await SoundSmashStorageService.getActivityId();
+    if (activityId != null) {
+      // Recomputed from rolling session history every time, not just on a
+      // single pass — this can promote OR demote, run it regardless of
+      // whether this one session passed.
+      await AdaptiveDifficultyService.evaluateRungChange(
         childId: widget.childId,
-        activityCode: SoundSmashStorageService.activityCode,
-        level: _activeLevel + 1,
-        ageBand: SoundSmashStorageService.ageBandForLevel(_activeLevel + 1),
+        activityId: activityId,
+        levelNumber: _activeLevel,
       );
+
       final unlocked = await ActivityProgressService.getUnlockedLevel(
         childId: widget.childId,
         activityCode: SoundSmashStorageService.activityCode,
       );
-      if (mounted) setState(() => _unlockedLevel = unlocked);
+
+      final currentRung = await ActivityProgressService.getCurrentRung(
+        childId: widget.childId,
+        activityCode: SoundSmashStorageService.activityCode,
+      );
+
+      final ability = await ActivityProgressService.getEloAbility(
+        childId: widget.childId,
+        activityCode: SoundSmashStorageService.activityCode,
+      );
+
+      if (mounted) {
+        setState(() {
+          _unlockedLevel = unlocked;
+          _currentRung = currentRung;
+          _childAbility = ability;
+        });
+      }
     }
 
     // Step 3 of the end-of-session sequence: recompute what this child
@@ -381,11 +419,13 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
           .from('activity_words')
           .select(
         'skill_tag, words!inner(id, word_text, image_url, audio_normal_url, '
-            'word_phonemes(position, grapheme_text, phonemes(ipa_symbol, '
-            'audio_isolated_url, audio_held_url, is_elongatable)))',
+            'elo_difficulty, status, word_phonemes(position, grapheme_text, '
+            'phonemes(ipa_symbol, audio_isolated_url, audio_held_url, '
+            'is_elongatable)))',
       )
           .eq('activity_id', activityId)
           .eq('level_number', level)
+          .eq('words.status', 'approved')
           .order('position', referencedTable: 'words.word_phonemes');
       rows = (response as List).cast<Map<String, dynamic>>();
     } catch (e) {
@@ -420,6 +460,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
         audioNormalUrl: w['audio_normal_url']?.toString(),
         skillTag: row['skill_tag']?.toString() ?? 'cvc_full_support',
         phonemes: phonemes,
+        eloDifficulty: (w['elo_difficulty'] as num?)?.toDouble(),
       ));
     }
 
@@ -433,7 +474,16 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     if (pool.length < _roundsPerSession) {
       pool = List.from(levelWords);
     }
+
+    final ability = _childAbility;
     pool.shuffle(_rand);
+    if (ability != null) {
+      pool.sort((a, b) {
+        final da = ((a.eloDifficulty ?? ability) - ability).abs();
+        final db = ((b.eloDifficulty ?? ability) - ability).abs();
+        return da.compareTo(db);
+      });
+    }
     final selected = pool.take(_roundsPerSession).toList();
 
     // 4. Build picture-match options: correct word + 2 random others from
@@ -717,12 +767,19 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     await SoundSmashStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: round.word.id,
-      skillTag: round.word.skillTag.isNotEmpty ? round.word.skillTag : SkillTags.cvcFullSupport,
+      skillTag: round.word.skillTag,
       targetText: round.word.wordText,
       wasCorrect: isCorrect,
       usedHint: _usedHintThisRound,
       selectedAnswer: round.pictureOptions[idx].wordText,
       responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+    );
+
+    await ActivityService.updateEloAfterAttempt(
+      childId: widget.childId,
+      activityCode: SoundSmashStorageService.activityCode,
+      wordId: round.word.id,
+      wasCorrect: isCorrect,
     );
 
     await Future.delayed(const Duration(milliseconds: 1400));
@@ -793,6 +850,11 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
                 textAlign: TextAlign.center,
                 style: AppTextStyles.body.copyWith(color: _ink),
               ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => _startLevel(_currentRung),
+                child: const Text('Continue at your level'),
+              ),
               const SizedBox(height: 24),
               for (final (num, title, subtitle, emoji) in levels) ...[
                 _LevelCard(
@@ -801,10 +863,8 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
                   subtitle: subtitle,
                   emoji: emoji,
                   unlocked: num <= _unlockedLevel,
-                  playable: num == 1, // TODO(level2)/TODO(level3): flip on once built
-                  onTap: (num == 1 && num <= _unlockedLevel)
-                      ? () => _startLevel(num)
-                      : null,
+                  playable: num <= _unlockedLevel,
+                  onTap: (num <= _unlockedLevel) ? () => _startLevel(num) : null,
                 ),
                 const SizedBox(height: 16),
               ],
@@ -1853,10 +1913,10 @@ class _InstructionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isHint = phase == _RoundPhase.hintPlaying;
-    final title = isHint ? 'LISTEN CLOSELY' : 'LISTEN & FIND';
+    final title = isHint ? 'LISTEN CLOSELY' : 'SOUND SMASH';
     final subtitle = isHint
         ? 'Remember the order — each sound lights up.'
-        : 'Drag a character into the car.';
+        : 'Drop the passengers to their destination.';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),

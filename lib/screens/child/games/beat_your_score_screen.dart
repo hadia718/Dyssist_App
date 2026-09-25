@@ -996,11 +996,11 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   }
 
   String _skillTagForWord(BankWord? word) {
-    final syllables = word?.syllableCount;
-    if (syllables == null) return SkillTags.multisyllabicDecode;
-    return syllables <= 1
-        ? SkillTags.decodingSingleSyllable
-        : SkillTags.multisyllabicDecode;
+    if (word == null || word.skillTag.isEmpty) {
+      return SkillTags.multisyllabicDecode;
+    }
+
+    return word.skillTag;
   }
   // ── UI ────────────────────────────────────────────────────────
 

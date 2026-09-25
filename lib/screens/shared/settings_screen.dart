@@ -1,6 +1,7 @@
 // lib/screens/shared/settings_screen.dart
 
 import 'package:flutter/material.dart';
+import '../../services/auth_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -21,8 +22,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'admin':
         return {
           'initials': 'SA',
-          'name': 'Super Admin',
-          'email': 'admin@test.com',
+          'name': 'System Admin',
+          'email': authService.currentUser?.email ?? '',
         };
       case 'teacher':
         return {

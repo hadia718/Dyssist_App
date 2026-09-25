@@ -24,27 +24,81 @@ Future<void> main() async {
     ),
   );
 
-  // YOUR CODE: Wrapped the app in the FontProvider
+  final initialRoute = await _getInitialRoute();
+
   runApp(
     ChangeNotifierProvider(
       create: (_) => FontProvider(),
-      child: const MyApp(),
+      child: MyApp(initialRoute: initialRoute),
     ),
   );
 }
 
+Future<String> _getInitialRoute() async {
+  final supabase = Supabase.instance.client;
+  final user = supabase.auth.currentUser;
+
+  if (user == null) {
+    return AppRoutes.ftue;
+  }
+
+  try {
+    final profile = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    final role = profile?['role'] as String?;
+
+    switch (role) {
+      case 'admin':
+        return AppRoutes.adminDashboard;
+
+      case 'teacher':
+        return AppRoutes.teacherDashboard;
+
+      case 'parent':
+        final child = await supabase
+            .from('children')
+            .select('id')
+            .eq('parent_id', user.id)
+            .maybeSingle();
+
+        return child != null
+            ? AppRoutes.returningUser
+            : AppRoutes.childProfileSetup;
+
+      default:
+        return AppRoutes.ftue;
+    }
+  } catch (_) {
+    return AppRoutes.ftue;
+  }
+}
+
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final String initialRoute;
+
+  const MyApp({
+    super.key,
+    required this.initialRoute,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const DyssistApp();
+    return DyssistApp(initialRoute: initialRoute);
   }
 }
 
 // TEAMMATE'S CODE: Made DyssistApp Stateful to handle auth/link streams
 class DyssistApp extends StatefulWidget {
-  const DyssistApp({super.key});
+  final String initialRoute;
+
+  const DyssistApp({
+    super.key,
+    required this.initialRoute,
+  });
 
   @override
   State<DyssistApp> createState() => _DyssistAppState();
@@ -174,7 +228,7 @@ class _DyssistAppState extends State<DyssistApp> {
       theme: AppTheme.getLight(fontFamily: fontFamily),
       darkTheme: AppTheme.getDark(fontFamily: fontFamily),
       themeMode: ThemeMode.light,
-      initialRoute: AppRoutes.ftue,
+      initialRoute: widget.initialRoute,
       onGenerateRoute: AppRouter.generateRoute,
     );
   }

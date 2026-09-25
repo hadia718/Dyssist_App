@@ -32,12 +32,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from groq import Groq
 from dotenv import load_dotenv
+
+# Load .env BEFORE importing modules that read environment variables.
+load_dotenv()
+
 import shutil
 
 import recommendation
-
-# Load environment variables from .env
-load_dotenv()
+from routers.generation import router as generation_router
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
@@ -46,6 +48,8 @@ app = FastAPI(
     description="RAN assessment using Groq Whisper large-v3 + Handwriting analysis backend",
     version="2.0.0",
 )
+
+app.include_router(generation_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -312,6 +316,83 @@ def extract_all_writing_features(image_path: str) -> dict:
     }
 
 
+def is_likely_handwriting(binary) -> bool:
+    """
+    Lightweight input gate for the handwriting assessment.
+
+    The dyslexia model was trained on handwriting samples, not arbitrary
+    photographs. Reject images that do not contain enough text-like ink
+    components distributed across multiple horizontal writing bands.
+    """
+    if binary is None or binary.size == 0:
+        return False
+
+    height, width = binary.shape
+    if height < 150 or width < 150:
+        return False
+
+    contours, _ = cv2.findContours(
+        binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
+
+    text_components = []
+    for c in contours:
+        area = cv2.contourArea(c)
+        x, y, w, h = cv2.boundingRect(c)
+        if (
+            12 <= area <= 2500
+            and 4 <= h <= max(80, int(height * 0.25))
+            and 2 <= w <= max(100, int(width * 0.20))
+        ):
+            text_components.append((x, y, w, h, area))
+
+    if len(text_components) < 12:
+        return False
+
+    row_ink = np.sum(binary > 0, axis=1).astype(np.float32)
+    row_threshold = max(width * 0.01, float(np.max(row_ink)) * 0.08)
+    active_rows = row_ink > row_threshold
+
+    kernel_h = max(3, min(15, height // 100))
+    row_mask = active_rows.astype(np.uint8).reshape(-1, 1)
+    row_mask = cv2.morphologyEx(
+        row_mask,
+        cv2.MORPH_CLOSE,
+        np.ones((kernel_h, 1), np.uint8),
+    ).ravel()
+
+    bands = 0
+    in_band = False
+    for active in row_mask:
+        if active and not in_band:
+            bands += 1
+            in_band = True
+        elif not active:
+            in_band = False
+
+    if bands < 2:
+        return False
+
+    centers_x = np.array([x + w / 2 for x, y, w, h, a in text_components])
+    centers_y = np.array([y + h / 2 for x, y, w, h, a in text_components])
+
+    x_span = float(np.ptp(centers_x)) if len(centers_x) else 0.0
+    y_span = float(np.ptp(centers_y)) if len(centers_y) else 0.0
+
+    if x_span < width * 0.15 or y_span < height * 0.08:
+        return False
+
+    areas = np.array(
+        [a for x, y, w, h, a in text_components],
+        dtype=np.float32,
+    )
+    small_ratio = float(np.mean(areas < 900))
+    if small_ratio < 0.45:
+        return False
+
+    return True
+
+
 def check_image_quality(gray) -> str:
     """Basic image quality check."""
     if gray is None:
@@ -333,6 +414,12 @@ def analyse_writing(image_path: str) -> dict:
     """Full writing analysis pipeline."""
     gray, binary = preprocess_writing_image(image_path)
     image_quality = check_image_quality(gray)
+
+    if image_quality == "unreadable":
+        raise ValueError("Please attach a handwriting image.")
+
+    if not is_likely_handwriting(binary):
+        raise ValueError("Please attach a handwriting image.")
 
     features = extract_all_writing_features(image_path)
     feature_vector = np.array([[features[f] for f in WRITING_FEATURES]])
@@ -829,44 +916,32 @@ def analyse_ran(
 
 # ─── Writing Helper (stateless — nothing persisted server-side) ──────────────
 
-GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-# "-latest" alias: Google repoints this at a current model automatically,
-# so this doesn't go stale the way a pinned version string can (this bit
-# us twice already with pinned Groq/OpenRouter model names).
-GEMINI_TEXT_MODEL = "gemini-flash-latest"
-
-
-def _gemini_api_key() -> str:
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY environment variable is not set")
-    return api_key
-
-
-def _image_mime_type(image_path: str) -> str:
-    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
-    if ext == "jpg":
-        ext = "jpeg"
-    return f"image/{ext}"
-
-
 def transcribe_handwriting_image(image_path: str) -> str:
     """
-    Use Gemini to literally transcribe a photo/drawing of a child's
-    handwriting -- including spelling errors -- so the correction step
-    below has the child's actual writing to work with, not an
-    already-cleaned-up version. Free tier, no billing required.
+    Use a free vision-capable model via OpenRouter to literally transcribe a
+    photo of a child's handwriting — including spelling errors — so the
+    correction step below has the child's actual writing to work with, not
+    an already-cleaned-up version.
     """
-    api_key = _gemini_api_key()
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set")
 
     with open(image_path, "rb") as f:
         image_b64 = base64.b64encode(f.read()).decode("utf-8")
 
+    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
+    if ext == "jpg":
+        ext = "jpeg"
+
     payload = {
-        "contents": [
+        "model": "openrouter/free",
+        "messages": [
             {
-                "parts": [
+                "role": "user",
+                "content": [
                     {
+                        "type": "text",
                         "text": (
                             "Transcribe exactly what is handwritten in this image. "
                             "Include every spelling mistake, letter reversal, and "
@@ -874,41 +949,45 @@ def transcribe_handwriting_image(image_path: str) -> str:
                             "anything. Return ONLY the transcribed text, nothing "
                             "else, no commentary. If nothing is legible, return an "
                             "empty string."
-                        )
+                        ),
                     },
                     {
-                        "inline_data": {
-                            "mime_type": _image_mime_type(image_path),
-                            "data": image_b64,
-                        }
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/{ext};base64,{image_b64}"},
                     },
-                ]
+                ],
             }
-        ]
+        ],
+        "temperature": 0,
     }
 
     resp = httpx.post(
-        f"{GEMINI_API_BASE}/models/{GEMINI_TEXT_MODEL}:generateContent",
-        params={"key": api_key},
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
         json=payload,
         timeout=60,
     )
 
     if resp.status_code != 200:
-        raise RuntimeError(f"Gemini transcription failed ({resp.status_code}): {resp.text}")
+        raise RuntimeError(
+            f"OpenRouter transcription failed ({resp.status_code}): {resp.text}"
+        )
 
     data = resp.json()
     try:
-        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-    except (KeyError, IndexError, TypeError) as e:
-        raise RuntimeError(f"Unexpected Gemini response shape: {e}")
+        text = data["choices"][0]["message"]["content"].strip()
+    except (KeyError, IndexError) as e:
+        raise RuntimeError(f"Unexpected OpenRouter response shape: {e}")
 
     if not text:
         raise RuntimeError(
             "Could not read any text in that photo. Try a clearer, well-lit picture."
         )
 
-    # Guard against the model occasionally handing back something that
+    # Guard against the router occasionally handing back something that
     # isn't a transcription at all (e.g. a stray safety-classifier reply
     # instead of doing the requested task). Target the actual failure
     # pattern rather than length, since legitimate writing can be a
@@ -1151,6 +1230,8 @@ async def analyze_writing_endpoint(
     try:
         result = analyse_writing(tmp_path)
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:

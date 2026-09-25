@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'services/auth_service.dart';
+
 
 import 'screens/admin/admin_dashboard_screen.dart';
 
@@ -783,11 +785,17 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => AdminDashboardScreen(
-            onLogout: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              AppRoutes.masterEntry,
-                  (route) => false,
-            ),
+            onLogout: () async {
+              await authService.signOut();
+
+              if (context.mounted) {
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  AppRoutes.ftue,
+                      (route) => false,
+                );
+              }
+            },
           ),
         );
 

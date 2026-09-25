@@ -490,9 +490,9 @@ class LetterTraceStorageService {
             'phonemes!phoneme_id ( ipa_symbol, audio_isolated_url, audio_held_url, is_elongatable )',
       )
           .eq('word_id', wordId)
-          .order('position');
+          .order('position', ascending: true);
 
-      return (rows as List).map((r) {
+      final phonemes = (rows as List).map((r) {
         final p = r['phonemes'] as Map<String, dynamic>?;
         return WordPhoneme(
           position: r['position'] as int,
@@ -503,6 +503,14 @@ class LetterTraceStorageService {
           isElongatable: p?['is_elongatable'] as bool? ?? false,
         );
       }).toList();
+
+      // Don't rely on the server-side .order() alone — sort explicitly
+      // here as a guaranteed safety net. Your word_phonemes.position
+      // values are correct in the DB, but ordering can silently not
+      // apply as expected once a query has an embedded relation
+      // (phonemes!phoneme_id(...) above) mixed in.
+      phonemes.sort((a, b) => a.position.compareTo(b.position));
+      return phonemes;
     } catch (e) {
       debugPrint('Error fetching phonemes for $wordId: $e');
       return [];

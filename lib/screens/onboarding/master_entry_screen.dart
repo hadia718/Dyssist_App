@@ -29,14 +29,6 @@ class MasterEntryScreen extends StatelessWidget {
       'accentColor': Color(0xFFF59E0B),
       'accentBg': Color(0xFFFEF3C7),
     },
-    {
-      'id': 'admin',
-      'title': 'I am a School Admin',
-      'subtitle': 'Manage the platform',
-      'icon': LucideIcons.school,
-      'accentColor': Color(0xFF3B82F6),
-      'accentBg': Color(0xFFDBEAFE),
-    },
   ];
 
   // ── Full navigation flow from App.tsx ──────────────────────
