@@ -1495,6 +1495,20 @@ def delete_assignment(
         raise HTTPException(status_code=401, detail=str(e))
 
 
+@app.get("/teacher/class-skills")
+def teacher_class_skills(authorization: str | None = Header(default=None)):
+    """Every child's average accuracy per subject, for the Class Skill
+    Spread chart and Student Details."""
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.class_skills()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
 @app.get("/assignments/child/{child_id}")
 def child_assignments(child_id: str):
     """Not-yet-played assignments for Today's Challenge, oldest first.

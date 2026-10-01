@@ -67,6 +67,43 @@ class TeacherAssignment {
   String get activityLabel => '$activityName, Level $levelNumber';
 }
 
+/// One child's average accuracy per subject, from completed games.
+/// A subject the child hasn't played is null.
+class StudentSkills {
+  static const List<String> subjects = ['Phonics', 'Reading', 'Spelling', 'Writing'];
+
+  final String id;
+  final String name;
+  final int? age;
+  final Map<String, int?> skills;
+  final int? overall;
+  final int gamesPlayed;
+  final DateTime? lastActive;
+
+  const StudentSkills({
+    required this.id,
+    required this.name,
+    this.age,
+    required this.skills,
+    this.overall,
+    this.gamesPlayed = 0,
+    this.lastActive,
+  });
+
+  factory StudentSkills.fromJson(Map<String, dynamic> j) {
+    final raw = (j['skills'] as Map?) ?? const {};
+    return StudentSkills(
+      id: j['id'].toString(),
+      name: j['name']?.toString() ?? 'Student',
+      age: (j['age'] as num?)?.toInt(),
+      skills: {for (final s in subjects) s: (raw[s] as num?)?.toInt()},
+      overall: (j['overall'] as num?)?.toInt(),
+      gamesPlayed: (j['games_played'] as num?)?.toInt() ?? 0,
+      lastActive: DateTime.tryParse(j['last_active']?.toString() ?? ''),
+    );
+  }
+}
+
 class TeacherAssignmentService {
   TeacherAssignmentService._();
 
@@ -185,6 +222,26 @@ class TeacherAssignmentService {
       debugPrint('[TeacherAssignments] mine: ${_detail(r)}');
     } catch (e) {
       debugPrint('[TeacherAssignments] teacher list failed: $e');
+    }
+    return const [];
+  }
+
+  /// Every child with their per-subject scores, for the teacher's Class
+  /// Skill Spread chart and Student Details.
+  static Future<List<StudentSkills>> classSkills() async {
+    try {
+      final r = await http
+          .get(_uri('/teacher/class-skills'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return [
+          for (final j in jsonDecode(r.body) as List)
+            StudentSkills.fromJson(j as Map<String, dynamic>),
+        ];
+      }
+      debugPrint('[TeacherAssignments] class skills: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] class skills failed: $e');
     }
     return const [];
   }

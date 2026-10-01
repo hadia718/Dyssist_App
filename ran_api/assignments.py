@@ -205,3 +205,66 @@ def delete(teacher: dict[str, Any], assignment_id: str) -> None:
     )
     if r.status_code >= 400:
         raise RuntimeError(f"delete failed ({r.status_code}): {r.text}")
+
+
+# ─── Class skill spread (teacher Overview + Student Details) ─────────────────
+#
+# Each child's average accuracy per subject, from completed activity_sessions.
+# A game's subject comes from its code; games not listed (e.g. Pattern
+# Detective, Word Vines) don't feed a subject. A subject the child hasn't
+# played is None, not 0, so the chart leaves the dot out.
+
+SUBJECTS: dict[str, list[str]] = {
+    "Phonics": ["sound_smash", "sound_detective", "rhyme_match", "odd_one_out"],
+    "Reading": ["monster_names", "word_machine", "beat_your_score",
+                "fill_the_blank", "sight_word_flash", "reading_time"],
+    "Spelling": ["sound_to_spell"],
+    "Writing": ["letter_trace"],
+}
+_SUBJECT_OF = {code: s for s, codes in SUBJECTS.items() for code in codes}
+
+
+def class_skills() -> list[dict[str, Any]]:
+    sb = get_supabase()
+    children = sb.select("children", {"select": "id,name,age,grade", "order": "name.asc"})
+    sessions = sb.select(
+        "activity_sessions",
+        {
+            "select": "child_id,accuracy_percent,completed_at,activities!inner(code)",
+            "completed_at": "not.is.null",
+            "accuracy_percent": "not.is.null",
+        },
+    )
+
+    acc: dict[str, dict[str, list[float]]] = {}
+    games: dict[str, int] = {}
+    last: dict[str, str] = {}
+    for s in sessions:
+        cid = s["child_id"]
+        games[cid] = games.get(cid, 0) + 1
+        if s["completed_at"] > last.get(cid, ""):
+            last[cid] = s["completed_at"]
+        subject = _SUBJECT_OF.get((s.get("activities") or {}).get("code"))
+        if subject:
+            acc.setdefault(cid, {}).setdefault(subject, []).append(
+                float(s["accuracy_percent"]))
+
+    out = []
+    for c in children:
+        per = acc.get(c["id"], {})
+        skills = {
+            name: round(sum(v) / len(v)) if (v := per.get(name)) else None
+            for name in SUBJECTS
+        }
+        scored = [v for v in skills.values() if v is not None]
+        out.append({
+            "id": c["id"],
+            "name": c.get("name") or "Student",
+            "age": c.get("age"),
+            "grade": c.get("grade"),
+            "skills": skills,
+            "overall": round(sum(scored) / len(scored)) if scored else None,
+            "games_played": games.get(c["id"], 0),
+            "last_active": last.get(c["id"]),
+        })
+    return out

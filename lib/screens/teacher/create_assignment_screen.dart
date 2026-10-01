@@ -22,7 +22,6 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   final _noteCtrl = TextEditingController();
 
   List<Map<String, dynamic>> _children = [];
-  List<TeacherAssignment> _mine = [];
   bool _loading = true;
   bool _saving = false;
 
@@ -47,14 +46,10 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   }
 
   Future<void> _load() async {
-    final results = await Future.wait([
-      TeacherAssignmentService.allChildren(),
-      TeacherAssignmentService.mine(),
-    ]);
+    final children = await TeacherAssignmentService.allChildren();
     if (!mounted) return;
     setState(() {
-      _children = results[0] as List<Map<String, dynamic>>;
-      _mine = results[1] as List<TeacherAssignment>;
+      _children = children;
       _loading = false;
     });
   }
@@ -76,13 +71,8 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
         content: Text(
             'Assigned ${activityDisplayName(_activityCode!)} to $n ${n == 1 ? 'student' : 'students'}.'),
       ));
-      setState(() {
-        _selectedChildIds.clear();
-        _noteCtrl.clear();
-        _dueDate = null;
-        _saving = false;
-      });
-      _load();
+      // Back to the dashboard's Assignments tab, which lists it.
+      Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -92,16 +82,6 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     }
   }
 
-  Future<void> _delete(TeacherAssignment a) async {
-    try {
-      await TeacherAssignmentService.delete(a.id);
-      _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Couldn't remove it: $e")));
-    }
-  }
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -137,8 +117,6 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                               _studentsCard(),
                               const SizedBox(height: 16),
                               _extrasCard(),
-                              const SizedBox(height: 24),
-                              _mineCard(),
                             ],
                           ),
                         ),
@@ -297,42 +275,6 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _mineCard() {
-    return _card(
-      title: 'Your assignments',
-      child: _mine.isEmpty
-          ? const Text('Nothing assigned yet.',
-              style: TextStyle(color: Color(0xFF6B7280)))
-          : Column(
-              children: [
-                for (final a in _mine)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      a.isDone ? Icons.check_circle : Icons.schedule,
-                      color: a.isDone
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFFF59E0B),
-                    ),
-                    title: Text('${a.childName ?? 'Student'} · ${a.activityLabel}'),
-                    subtitle: Text([
-                      a.isDone ? 'Done' : 'Not played yet',
-                      if (a.dueDate != null)
-                        'due ${DateFormat('MMM d').format(a.dueDate!)}',
-                      if (a.note != null) '"${a.note}"',
-                    ].join(' · ')),
-                    trailing: IconButton(
-                      tooltip: 'Remove',
-                      icon: const Icon(Icons.delete_outline,
-                          color: Color(0xFF9CA3AF)),
-                      onPressed: () => _delete(a),
-                    ),
-                  ),
-              ],
-            ),
     );
   }
 

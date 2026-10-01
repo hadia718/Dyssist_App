@@ -728,7 +728,10 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   Widget _buildAssignmentsCard() {
     final items = _todaysChallenges();
     final done = items.where((c) => c.isDone).length;
-    final next = items.where((c) => !c.isDone).firstOrNull;
+    final nextChallenge =
+        items.where((c) => !c.isAssignment && !c.isDone).firstOrNull;
+    final nextAssignment =
+        items.where((c) => c.isAssignment && !c.isDone).firstOrNull;
 
     return Container(
       decoration: BoxDecoration(
@@ -825,30 +828,32 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     ],
                     const SizedBox(height: 16),
 
-                    // Start button: the next game not done yet.
-                    GestureDetector(
-                      onTap: () => next == null
-                          ? _handleTabChange('learn')
-                          : _startChallenge(next),
-                      child: Container(
-                        width: double.infinity,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          next == null ? 'PICK A GAME' : 'START CHALLENGE',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                    // Start Challenge: the next recommended game.
+                    // Start Assignment: the next game a teacher set.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _startButton(
+                            label: nextChallenge == null
+                                ? 'PICK A GAME'
+                                : 'START CHALLENGE',
+                            colors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                            onTap: () => nextChallenge == null
+                                ? _handleTabChange('learn')
+                                : _startChallenge(nextChallenge),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _startButton(
+                            label: 'START ASSIGNMENT',
+                            colors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                            onTap: () => nextAssignment == null
+                                ? _showNoAssignment()
+                                : _startChallenge(nextAssignment),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -856,6 +861,57 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// A Today's Challenge start button.
+  Widget _startButton({
+    required String label,
+    required List<Color> colors,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showNoAssignment() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('No assignments due \u{1F389}'),
+        content: const Text(
+          "Your teacher hasn't set anything for you right now. "
+          'Try Start Challenge instead!',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
       ),
     );
   }
@@ -954,13 +1010,17 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       if (out.length < _challengeCount && seen.add(c.activityCode)) out.add(c);
     }
 
-    for (final a in _teacherAssignments) {
+    // Leave at least one slot for a recommended game, so the Start Challenge
+    // button always has something to start. Further assignments show up as
+    // earlier ones are played.
+    for (final a in _teacherAssignments.take(_challengeCount - 1)) {
       add(_Challenge(
         activityCode: a.activityCode,
         label: a.activityLabel,
         subtitle: a.note == null
             ? 'From your teacher'
             : 'From your teacher: “${a.note}”',
+        isAssignment: true,
       ));
     }
     final rec = _recommendation;
@@ -1534,10 +1594,14 @@ class _Challenge {
   final String subtitle;
   final bool isDone;
 
+  /// Set by a teacher, as opposed to picked by the Recommendation Engine.
+  final bool isAssignment;
+
   const _Challenge({
     required this.activityCode,
     required this.label,
     required this.subtitle,
     this.isDone = false,
+    this.isAssignment = false,
   });
 }
