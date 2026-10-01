@@ -268,3 +268,60 @@ def class_skills() -> list[dict[str, Any]]:
             "last_active": last.get(c["id"]),
         })
     return out
+
+
+# ─── Class analytics (teacher Analytics tab) ─────────────────────────────────
+
+def class_analytics() -> dict[str, Any]:
+    """Headline numbers and a 4-week trend for the whole class.
+
+    - class_average: mean of each child's overall score (as in class_skills)
+    - completion_rate: finished games / started games, all time
+    - active_this_week: children who finished a game in the last 7 days
+    - minutes_this_week: time spent in games finished in the last 7 days
+    - weekly: average accuracy per subject for each of the last 4 weeks,
+      oldest first; None where nothing was played
+    """
+    from datetime import timedelta
+
+    sb = get_supabase()
+    students = class_skills()
+    sessions = sb.select(
+        "activity_sessions",
+        {"select": "child_id,accuracy_percent,completed_at,duration_ms,activities!inner(code)"},
+    )
+
+    now = datetime.now(timezone.utc)
+    week_ago = now - timedelta(days=7)
+    started = len(sessions)
+    finished = [s for s in sessions if s.get("completed_at")]
+
+    active: set[str] = set()
+    ms_this_week = 0
+    weeks: list[dict[str, list[float]]] = [{} for _ in range(4)]
+    for s in finished:
+        done_at = _parse(s["completed_at"])
+        if done_at >= week_ago:
+            active.add(s["child_id"])
+            ms_this_week += int(s.get("duration_ms") or 0)
+        age_weeks = (now - done_at).days // 7
+        subject = _SUBJECT_OF.get((s.get("activities") or {}).get("code"))
+        if subject and age_weeks < 4 and s.get("accuracy_percent") is not None:
+            weeks[3 - age_weeks].setdefault(subject, []).append(float(s["accuracy_percent"]))
+
+    overall = [c["overall"] for c in students if c["overall"] is not None]
+    return {
+        "total_students": len(students),
+        "class_average": round(sum(overall) / len(overall)) if overall else None,
+        "scored_students": len(overall),
+        "games_started": started,
+        "games_finished": len(finished),
+        "completion_rate": round(len(finished) * 100 / started) if started else None,
+        "active_this_week": len(active),
+        "minutes_this_week": round(ms_this_week / 60000),
+        "weekly": [
+            {name: round(sum(v) / len(v)) if v else None
+             for name in SUBJECTS for v in [w.get(name)]}
+            for w in weeks
+        ],
+    }

@@ -104,6 +104,52 @@ class StudentSkills {
   }
 }
 
+/// Class-wide numbers for the teacher's Analytics tab. Nulls mean
+/// "nothing played yet", not zero.
+class ClassAnalytics {
+  final int totalStudents;
+  final int? classAverage;
+  final int scoredStudents;
+  final int gamesStarted;
+  final int gamesFinished;
+  final int? completionRate;
+  final int activeThisWeek;
+  final int minutesThisWeek;
+
+  /// Last 4 weeks, oldest first: subject -> average accuracy or null.
+  final List<Map<String, int?>> weekly;
+
+  const ClassAnalytics({
+    required this.totalStudents,
+    this.classAverage,
+    this.scoredStudents = 0,
+    this.gamesStarted = 0,
+    this.gamesFinished = 0,
+    this.completionRate,
+    this.activeThisWeek = 0,
+    this.minutesThisWeek = 0,
+    this.weekly = const [],
+  });
+
+  factory ClassAnalytics.fromJson(Map<String, dynamic> j) {
+    int? n(Object? v) => (v as num?)?.toInt();
+    return ClassAnalytics(
+      totalStudents: n(j['total_students']) ?? 0,
+      classAverage: n(j['class_average']),
+      scoredStudents: n(j['scored_students']) ?? 0,
+      gamesStarted: n(j['games_started']) ?? 0,
+      gamesFinished: n(j['games_finished']) ?? 0,
+      completionRate: n(j['completion_rate']),
+      activeThisWeek: n(j['active_this_week']) ?? 0,
+      minutesThisWeek: n(j['minutes_this_week']) ?? 0,
+      weekly: [
+        for (final w in (j['weekly'] as List? ?? const []))
+          {for (final s in StudentSkills.subjects) s: n((w as Map)[s])},
+      ],
+    );
+  }
+}
+
 class TeacherAssignmentService {
   TeacherAssignmentService._();
 
@@ -244,6 +290,22 @@ class TeacherAssignmentService {
       debugPrint('[TeacherAssignments] class skills failed: $e');
     }
     return const [];
+  }
+
+  /// Class-wide numbers for the Analytics tab; null on any failure.
+  static Future<ClassAnalytics?> classAnalytics() async {
+    try {
+      final r = await http
+          .get(_uri('/teacher/class-analytics'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return ClassAnalytics.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+      }
+      debugPrint('[TeacherAssignments] class analytics: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] class analytics failed: $e');
+    }
+    return null;
   }
 
   static Future<void> delete(String id) async {

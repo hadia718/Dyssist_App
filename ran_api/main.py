@@ -1509,6 +1509,19 @@ def teacher_class_skills(authorization: str | None = Header(default=None)):
         raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
 
 
+@app.get("/teacher/class-analytics")
+def teacher_class_analytics(authorization: str | None = Header(default=None)):
+    """Headline numbers and 4-week subject trend for the Analytics tab."""
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.class_analytics()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
 @app.get("/assignments/child/{child_id}")
 def child_assignments(child_id: str):
     """Not-yet-played assignments for Today's Challenge, oldest first.

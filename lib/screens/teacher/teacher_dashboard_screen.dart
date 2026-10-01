@@ -176,6 +176,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   List<StudentSkills> _classSkills = [];
   bool _classSkillsLoading = true;
 
+  ClassAnalytics? _analytics;
+  bool _analyticsLoading = true;
+
   List<_Notification> _notifications = [];
   bool _notifLoading = true;
 
@@ -204,6 +207,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     _loadNotifications();
     _loadAssignments();
     _loadClassSkills();
+    _loadAnalytics();
+  }
+
+  Future<void> _loadAnalytics() async {
+    final a = await TeacherAssignmentService.classAnalytics();
+    if (!mounted) return;
+    setState(() {
+      _analytics = a;
+      _analyticsLoading = false;
+    });
   }
 
   Future<void> _loadClassSkills() async {
@@ -1215,18 +1228,26 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   // ─── ANALYTICS ───────────────────────────────────────────────────────────────
 
   Widget _buildAnalytics() {
+    final a = _analytics;
+    String pct(int? v) => v == null ? '–' : '$v%';
+    final mins = a?.minutesThisWeek ?? 0;
     final stats = [
-      {'label': 'Class Average', 'value': '76%', 'trend': '+5%', 'bg': const Color(0xFFD1FAE5), 'border': const Color(0xFFBBF7D0), 'emoji': '📈'},
-      {'label': 'Completion Rate', 'value': '82%', 'trend': '+3%', 'bg': const Color(0xFFE0E7FF), 'border': const Color(0xFFC7D2FE), 'emoji': '✅'},
-      {'label': 'Active Students', 'value': '4/5', 'trend': '80%', 'bg': const Color(0xFFFEF3C7), 'border': const Color(0xFFFDE68A), 'emoji': '🔥'},
-      {'label': 'Time Invested', 'value': '48h', 'trend': 'This week', 'bg': const Color(0xFFFCE7F3), 'border': const Color(0xFFFBCFE8), 'emoji': '⏰'},
+      {'label': 'Class Average', 'value': pct(a?.classAverage),
+       'trend': a == null ? '' : 'across ${a.scoredStudents} of ${a.totalStudents} students',
+       'bg': const Color(0xFFD1FAE5), 'border': const Color(0xFFBBF7D0), 'emoji': '📈'},
+      {'label': 'Completion Rate', 'value': pct(a?.completionRate),
+       'trend': a == null ? '' : '${a.gamesFinished} of ${a.gamesStarted} games finished',
+       'bg': const Color(0xFFE0E7FF), 'border': const Color(0xFFC7D2FE), 'emoji': '✅'},
+      {'label': 'Active Students', 'value': a == null ? '–' : '${a.activeThisWeek}/${a.totalStudents}',
+       'trend': 'This week', 'bg': const Color(0xFFFEF3C7), 'border': const Color(0xFFFDE68A), 'emoji': '🔥'},
+      {'label': 'Time Invested', 'value': a == null ? '–' : mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m',
+       'trend': 'This week', 'bg': const Color(0xFFFCE7F3), 'border': const Color(0xFFFBCFE8), 'emoji': '⏰'},
     ];
 
+    // Last 4 weeks, oldest first; a subject with no games that week has no bar.
     final weeklyData = [
-      {'week': 'Wk1', 'Phonics': 72, 'Reading': 68, 'Spelling': 65, 'Writing': 63},
-      {'week': 'Wk2', 'Phonics': 75, 'Reading': 70, 'Spelling': 66, 'Writing': 65},
-      {'week': 'Wk3', 'Phonics': 76, 'Reading': 72, 'Spelling': 68, 'Writing': 66},
-      {'week': 'Wk4', 'Phonics': 78, 'Reading': 73, 'Spelling': 69, 'Writing': 68},
+      for (var i = 0; i < (a?.weekly.length ?? 0); i++)
+        {'week': i == a!.weekly.length - 1 ? 'This wk' : 'Wk${i + 1}', ...a.weekly[i]},
     ];
 
     return Column(
@@ -1235,6 +1256,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         const Text('📊 Class Analytics', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
         const Text('Performance insights and trends', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
         const SizedBox(height: 16),
+        if (_analyticsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else ...[
         // 2x2 grid
         GridView.count(
           crossAxisCount: 2,
@@ -1257,11 +1284,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 const SizedBox(height: 4),
                 Text(s['label'] as String, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
                 Text(s['value'] as String, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
-                Row(children: [
-                  const Icon(Icons.trending_up, size: 12, color: Color(0xFF10B981)),
-                  const SizedBox(width: 2),
-                  Text(s['trend'] as String, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
-                ]),
+                Text(s['trend'] as String,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6B7280))),
               ],
             ),
           )).toList(),
@@ -1300,15 +1325,19 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: subjects.map((s) {
-                              final val = (week[s['key'] as String] as int) / 100;
+                              final score = week[s['key'] as String] as int?;
+                              final val = (score ?? 0) / 100;
                               return Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                                child: Container(
-                                  width: 10,
-                                  height: 160 * val,
-                                  decoration: BoxDecoration(
-                                    color: s['color'] as Color,
-                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                child: Tooltip(
+                                  message: score == null ? '${s['key']}: not played' : '${s['key']}: $score%',
+                                  child: Container(
+                                    width: 10,
+                                    height: 160 * val,
+                                    decoration: BoxDecoration(
+                                      color: s['color'] as Color,
+                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                    ),
                                   ),
                                 ),
                               );
@@ -1336,6 +1365,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             ],
           ),
         ),
+        ],
         const SizedBox(height: 16),
         // Quick-access roster
         Container(
@@ -1349,14 +1379,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('👥 Quick-Access Roster', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-              Text('${_filteredStudents.length} students', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              Text('${_classSkills.length} students', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
               const SizedBox(height: 12),
-              ..._filteredStudents.map((s) => GestureDetector(
-                onTap: () => setState(() {
-                  _selectedStudent = s;
-                  _previousView = 'analytics';
-                  _activeView = 'student-profile';
-                }),
+              ..._classSkills.map((s) => GestureDetector(
+                onTap: () => _showStudentSkills(s),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                   decoration: BoxDecoration(border: Border(bottom: BorderSide(color: const Color(0xFFF3F4F6)))),
@@ -1365,11 +1391,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       Container(
                         width: 40, height: 40,
                         decoration: const BoxDecoration(color: Color(0xFFE0E7FF), shape: BoxShape.circle),
-                        child: Center(child: Text(s.avatar, style: const TextStyle(fontSize: 20))),
+                        child: Center(
+                          child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(s.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333)))),
-                      Text('Grade ${s.grade}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                      Text(s.overall == null ? 'No games yet' : '${s.overall}%',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
                       const SizedBox(width: 8),
                       const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF), size: 20),
                     ],
