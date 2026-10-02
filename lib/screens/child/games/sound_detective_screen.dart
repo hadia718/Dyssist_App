@@ -23,7 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../../services/activity_progress_service.dart';
-import '../../../services/recommendation_api_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/sound_detective_storage_service.dart';
 import '../../../theme/app_theme.dart';
@@ -498,22 +498,24 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
 
 String _mapSdSkillTag(String tag) {
   switch (tag) {
-    case 'isolation':
-      return SkillTags.phonemeIsolation;
     case 'counting':
+      return SkillTags.paSoundCounting;
+    case 'isolation':
+      return SkillTags.paSoundIsolation;
     case 'scanning':
     case 'scan':
-      return SkillTags.phonemeSegmentation;
+      return SkillTags.paSegmentation;
     case 'deletion':
     case 'final_deletion':
     case 'blend_initial_deletion':
     case 'bridge_deletion_initial':
     case 'bridge_deletion_final':
     case 'internal_deletion':
+      return SkillTags.paSoundDeletion;
     case 'substitution':
-      return SkillTags.phonemeBlending;
+      return SkillTags.paSoundSubstitution;
     default:
-      return tag.isNotEmpty ? tag : SkillTags.phonemeIsolation;
+      return SkillTags.paSoundIsolation;
   }
 }
 
@@ -611,12 +613,15 @@ String _mapSdSkillTag(String tag) {
       passed: allPassed,
     );
 
-    if (allPassed && _activeLevel < 3) {
-      await ActivityProgressService.unlockLevel(
+    final activityId = await ActivityProgressService.getActivityId(
+      SoundDetectiveStorageService.activityCode,
+    );
+    if (activityId != null) {
+      await ActivityService.finishSession(
         childId: widget.childId,
-        activityCode: SoundDetectiveStorageService.activityCode,
-        level: _activeLevel + 1,
-        ageBand: SoundDetectiveStorageService.ageBandForLevel(_activeLevel + 1),
+        activityId: activityId,
+        levelNumber: _activeLevel,
+        passed: allPassed,
       );
       final unlocked = await ActivityProgressService.getUnlockedLevel(
         childId: widget.childId,
@@ -624,12 +629,6 @@ String _mapSdSkillTag(String tag) {
       );
       if (mounted) setState(() => _unlockedLevel = unlocked);
     }
-
-    // Step 3 of the end-of-session sequence: recompute what this child
-    // should practise next, after the unlock above so the engine never runs
-    // against a stale unlocked level. Fire-and-forget by design — the game
-    // must finish normally even if the backend is asleep.
-    unawaited(RecommendationApiService.refresh(widget.childId));
 
     if (!mounted) return;
     setState(() => _screen = 2);

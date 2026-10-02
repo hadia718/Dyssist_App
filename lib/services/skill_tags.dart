@@ -141,6 +141,7 @@ class SkillTags {
   static const String paSoundSubstitution = 'pa_sound_substitution';
   static const String paBlending = 'pa_blending';
   static const String paRhyme = 'pa_rhyme';
+  static const String paSegmentation = 'pa_segmentation';
 
   // ── Reading / decoding ──────────────────────────────────────────────
   static const String decodingCvc = 'decoding_cvc';
@@ -154,7 +155,8 @@ class SkillTags {
   static const String decodingDigraphNg = 'decoding_digraph_ng';
   static const String decodingLongVowel = 'decoding_long_vowel';
   static const String decodingSyllables = 'decoding_syllables';
-  static const String decodingPassageFluency = 'decoding_passage_fluency';
+  static const String readingFluency = 'reading_fluency';
+  static const String orthographicWordMatching = 'orthographic_word_matching';
 
   // ── Spelling / encoding ─────────────────────────────────────────────
   static const String spellingSoundToLetter = 'spelling_sound_to_letter';
@@ -213,6 +215,7 @@ class SkillTags {
     paBlending:
         SkillTag(paBlending, 'blending sounds into a word', domainPhonological),
     paRhyme: SkillTag(paRhyme, 'rhyming words', domainPhonological),
+    paSegmentation: SkillTag(paSegmentation, 'segmenting a word into sounds', domainPhonological),
 
     decodingCvc:
         SkillTag(decodingCvc, 'three-sound words like "cat"', domainDecoding),
@@ -236,8 +239,10 @@ class SkillTags {
         SkillTag(decodingLongVowel, 'long vowel sounds', domainDecoding),
     decodingSyllables: SkillTag(
         decodingSyllables, 'breaking words into syllables', domainDecoding),
-    decodingPassageFluency: SkillTag(decodingPassageFluency,
-        'reading a whole passage smoothly', domainDecoding),
+    readingFluency: SkillTag(readingFluency,
+        'reading fluently, accurately and smoothly', 'fluency'),
+    orthographicWordMatching: SkillTag(orthographicWordMatching,
+        'matching the same written word across different forms', 'orthographic_processing'),
 
     spellingSoundToLetter: SkillTag(spellingSoundToLetter,
         'writing the letters for a sound', domainSpelling),
@@ -341,6 +346,10 @@ class SkillTags {
     'word_level': decodingChunk,
 
     'rhyme_general': paRhyme,
+    'phoneme_segmentation': paSegmentation,
+    'decoding_passage_fluency': readingFluency,
+    'ran_pattern_detection': orthographicWordMatching,
+    'pattern_word_matching': orthographicWordMatching,
     'cvc_full_support': decodingCvc,
     'cloze_comprehension': comprehensionCloze,
 
@@ -355,9 +364,9 @@ class SkillTags {
     'sentence_writing': handwritingSentenceWriting,
 
     // Star Catcher confusion types (also seen as 'sight_word:<type>').
-    'reversal': sightWordReversal,
-    'letter_swap': sightWordLetterSwap,
-    'similar_shape': sightWordSimilarShape,
+    'reversal': sightWordRecall,
+    'letter_swap': sightWordRecall,
+    'similar_shape': sightWordRecall,
   };
 
   /// Digraph chunks worth measuring individually — the rest fold into the

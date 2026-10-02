@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
@@ -317,100 +318,146 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
     try {
       final actWordsResponse = await supabase
           .from('activity_words')
-          .select('id, word_id, skill_tag, words(id, word_text, content_type, audio_normal_url)')
+          .select('id, word_id, words(id, word_text, content_type, audio_normal_url)')
           .eq('activity_id', _activityUUID!)
           .eq('level_number', level);
 
-      if (actWordsResponse == null || (actWordsResponse as List).isEmpty) {
-        return [];
-      }
+      if ((actWordsResponse as List).isEmpty) return [];
 
-      Map<String, Map<String, dynamic>> tagToWordMap = {};
-      Map<String, List<Map<String, dynamic>>> distractorsMap = {};
-      Map<String, String> fullSentenceMap = {};
-
-      for (var item in (actWordsResponse as List)) {
+      final rows = <Map<String, dynamic>>[];
+      for (final raw in actWordsResponse) {
+        final item = Map<String, dynamic>.from(raw as Map);
         final wordData = item['words'];
         if (wordData == null) continue;
-
-        final String skillTag = item['skill_tag']?.toString() ?? '';
-        final String wordText = wordData['word_text']?.toString() ?? '';
-        final String wordId = wordData['id'].toString();
-        final String? audioUrl = wordData['audio_normal_url']?.toString();
-
-        if (skillTag.endsWith('_full')) {
-          final sKey = skillTag.replaceAll('_full', '');
-          fullSentenceMap[sKey] = wordText;
-        } else if (skillTag.contains('_distractor')) {
-          final baseSlotTag = skillTag.replaceAll('_distractor', '');
-          distractorsMap.putIfAbsent(baseSlotTag, () => []).add({
-            'id': wordId,
-            'text': wordText,
-            'audio': audioUrl,
-          });
-        } else {
-          tagToWordMap[skillTag] = {
-            'id': wordId,
-            'text': wordText,
-            'audio': audioUrl,
-          };
-        }
+        rows.add({
+          'id': wordData['id'].toString(),
+          'text': wordData['word_text']?.toString().trim() ?? '',
+          'audio': wordData['audio_normal_url']?.toString(),
+        });
       }
 
-      List<SentenceTemplateData> sentences = [];
-      final sentencePrefixes = ['sentence_01', 'sentence_02'];
+      // Sentence rows are stored in the same activity pool as the single-word
+      // options. We can derive the five targets directly from each sentence,
+      // so fragile sentence/slot tags are no longer required in skill_tag.
+      final sentenceRows = rows
+          .where((r) => (r['text'] as String).split(RegExp(r'\s+')).length > 5)
+          .toList();
+      final wordRows = rows
+          .where((r) => (r['text'] as String).split(RegExp(r'\s+')).length == 1)
+          .toList();
 
-      for (int sIdx = 0; sIdx < sentencePrefixes.length; sIdx++) {
-        final prefix = sentencePrefixes[sIdx];
-        final fullSentence = fullSentenceMap[prefix] ?? 'Completed Sentence!';
-        List<OddOneOutRound> roundsForSentence = [];
+      if (sentenceRows.length < 2) return [];
 
-        for (int slot = 1; slot <= 5; slot++) {
-          final slotTag = '${prefix}_slot_0$slot';
-          final targetData = tagToWordMap[slotTag];
+      String normalizeToken(String value) => value
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z]'), '');
 
-          if (targetData == null) continue;
+      final lookup = <String, Map<String, dynamic>>{};
+      for (final row in wordRows) {
+        lookup[normalizeToken(row['text'] as String)] = row;
+      }
 
-          final targetOpt = OddOneOutOption(
-            wordId: targetData['id'],
-            wordText: targetData['text'],
-            emoji: _getEmoji(targetData['text']),
-            isTarget: true,
-            audioUrl: targetData['audio'],
-          );
+      final targetsBySentence = <List<Map<String, dynamic>>>[];
+      final targetIds = <String>{};
 
-          final dList = distractorsMap[slotTag] ?? [];
-          List<OddOneOutOption> options = [targetOpt];
+      for (final sentenceRow in sentenceRows.take(2)) {
+        final tokens = (sentenceRow['text'] as String)
+            .split(RegExp(r'\s+'))
+            .map(normalizeToken)
+            .where((t) => t.isNotEmpty)
+            .toList();
 
-          for (var d in dList.take(2)) {
-            options.add(OddOneOutOption(
-              wordId: d['id'],
-              wordText: d['text'],
-              emoji: _getEmoji(d['text']),
-              isTarget: false,
-              audioUrl: d['audio'],
-            ));
+        final targets = <Map<String, dynamic>>[];
+        final seen = <String>{};
+        for (final token in tokens) {
+          final match = lookup[token];
+          if (match == null) continue;
+          final id = match['id'] as String;
+          if (seen.add(id)) {
+            targets.add(match);
+            targetIds.add(id);
           }
+        }
 
-          options.shuffle();
+        if (targets.length != 5) {
+          debugPrint(
+            'OddOneOut data warning: expected 5 target words for '
+            '"${sentenceRow['text']}", found ${targets.length}.',
+          );
+          return [];
+        }
+        targetsBySentence.add(targets);
+      }
 
-          roundsForSentence.add(OddOneOutRound(
-            slotWordId: targetOpt.wordId,
-            slotWordText: targetOpt.wordText,
-            slotEmoji: targetOpt.emoji,
-            skillTag: slotTag,
+      final distractorPool = wordRows
+          .where((row) => !targetIds.contains(row['id']))
+          .toList()
+        ..shuffle();
+
+      if (distractorPool.isEmpty) return [];
+
+      var distractorIndex = 0;
+      Map<String, dynamic> nextDistractor(String targetId) {
+        for (var tries = 0; tries < distractorPool.length; tries++) {
+          final row = distractorPool[distractorIndex % distractorPool.length];
+          distractorIndex++;
+          if (row['id'] != targetId) return row;
+        }
+        return distractorPool.first;
+      }
+
+      final sentences = <SentenceTemplateData>[];
+      for (var sIdx = 0; sIdx < targetsBySentence.length; sIdx++) {
+        final rounds = <OddOneOutRound>[];
+        final targets = targetsBySentence[sIdx];
+
+        for (var slot = 0; slot < targets.length; slot++) {
+          final target = targets[slot];
+          final targetId = target['id'] as String;
+          final targetText = target['text'] as String;
+
+          final d1 = nextDistractor(targetId);
+          final d2 = nextDistractor(targetId);
+
+          final options = <OddOneOutOption>[
+            OddOneOutOption(
+              wordId: targetId,
+              wordText: targetText,
+              emoji: _getEmoji(targetText),
+              isTarget: true,
+              audioUrl: target['audio'] as String?,
+            ),
+            OddOneOutOption(
+              wordId: d1['id'] as String,
+              wordText: d1['text'] as String,
+              emoji: _getEmoji(d1['text'] as String),
+              isTarget: false,
+              audioUrl: d1['audio'] as String?,
+            ),
+            OddOneOutOption(
+              wordId: d2['id'] as String,
+              wordText: d2['text'] as String,
+              emoji: _getEmoji(d2['text'] as String),
+              isTarget: false,
+              audioUrl: d2['audio'] as String?,
+            ),
+          ]..shuffle();
+
+          rounds.add(OddOneOutRound(
+            slotWordId: targetId,
+            slotWordText: targetText,
+            slotEmoji: _getEmoji(targetText),
+            skillTag: SkillTags.comprehensionOddOneOut,
             options: options,
             sentenceIndex: sIdx,
-            slotIndex: slot - 1,
+            slotIndex: slot,
           ));
         }
 
-        if (roundsForSentence.length == 5) {
-          sentences.add(SentenceTemplateData(
-            fullText: fullSentence,
-            rounds: roundsForSentence,
-          ));
-        }
+        sentences.add(SentenceTemplateData(
+          fullText: sentenceRows[sIdx]['text'] as String,
+          rounds: rounds,
+        ));
       }
 
       return sentences;
@@ -503,16 +550,15 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
 
       if (_sessionId != null) {
         try {
-          await supabase.from('activity_attempts').insert({
-            'session_id': _sessionId,
-            'word_id': round.slotWordId,
-            'skill_tag': round.skillTag.isNotEmpty ? round.skillTag : SkillTags.phonemeIsolation,
-            'target_text': round.slotWordText,
-            'selected_answer': tappedOption.wordText,
-            'was_correct': isCorrect,
-            'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-            'attempted_at': DateTime.now().toIso8601String(),
-          });
+          await ActivityService.logAttempt(
+            sessionId: _sessionId!,
+            wordId: round.slotWordId,
+            skillTag: SkillTags.comprehensionOddOneOut,
+            targetText: round.slotWordText,
+            selectedAnswer: tappedOption.wordText,
+            wasCorrect: isCorrect,
+            responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+          );
         } catch (e) {
           debugPrint('Attempt log error: $e');
         }
@@ -689,11 +735,12 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
       }
     }
 
-    if (passed && _resolvedChildId.isNotEmpty) {
-      await ActivityProgressService.unlockLevel(
+    if (_resolvedChildId.isNotEmpty && _activityUUID != null) {
+      await ActivityService.finishSession(
         childId: _resolvedChildId,
-        activityCode: _activityCode,
-        level: _currentLevel + 1,
+        activityId: _activityUUID!,
+        levelNumber: _currentLevel,
+        passed: passed,
       );
     }
 

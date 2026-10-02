@@ -81,7 +81,7 @@ import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../../services/activity_progress_service.dart';
-import '../../../services/recommendation_api_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/letter_trace_storage_service.dart';
 import '../../../theme/app_theme.dart';
 
@@ -666,22 +666,22 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       passed: allCategoriesPassed,
     );
 
-    if (allCategoriesPassed && _activeLevel < 3) {
-      await ActivityProgressService.unlockLevel(
+    final activityId = await ActivityProgressService.getActivityId(
+      LetterTraceStorageService.activityCode,
+    );
+    if (activityId != null) {
+      await ActivityService.finishSession(
+        childId: widget.childId,
+        activityId: activityId,
+        levelNumber: _activeLevel,
+        passed: allCategoriesPassed,
+      );
+      final unlocked = await ActivityProgressService.getUnlockedLevel(
         childId: widget.childId,
         activityCode: LetterTraceStorageService.activityCode,
-        level: _activeLevel + 1,
-        ageBand: LetterTraceStorageService.ageBandForLevel(_activeLevel + 1),
       );
-      if (mounted)
-        setState(() => _unlockedLevel = max(_unlockedLevel, _activeLevel + 1));
+      if (mounted) setState(() => _unlockedLevel = unlocked);
     }
-
-    // Step 3 of the end-of-session sequence: recompute what this child
-    // should practise next, after the unlock above so the engine never runs
-    // against a stale unlocked level. Fire-and-forget by design — the game
-    // must finish normally even if the backend is asleep.
-    unawaited(RecommendationApiService.refresh(widget.childId));
 
     if (mounted) setState(() => _screen = 3);
   }
@@ -694,9 +694,12 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   TraceScaffoldMode _questScaffoldForCurrentUnit() {
     if (_units.isEmpty) return TraceScaffoldMode.full;
     final frac = _unitIdx / _units.length;
-    if (frac < 0.4) return TraceScaffoldMode.full;
-    if (frac < 0.7) return TraceScaffoldMode.dots;
-    return TraceScaffoldMode.blank;
+    if (_activeLevel == 1) {
+      if (frac < 0.3) return TraceScaffoldMode.full;
+      if (frac < 0.6) return TraceScaffoldMode.dots;
+      return TraceScaffoldMode.blank;
+    }
+    return frac < 0.5 ? TraceScaffoldMode.dots : TraceScaffoldMode.blank;
   }
 
   static const List<TraceScaffoldMode> _supportLevels = [
@@ -1383,10 +1386,24 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   // ── Beach & Ocean UI Helpers ─────────────────────────────────────────
 
   Widget _buildHighlightedWord(String word, String targetChar) {
+    // Defensive: guard against any mismatch between `word` and
+    // `targetChar` lengths so this can never throw a RangeError from a
+    // substring() call with an out-of-bounds end index — generalized to
+    // targetLower's actual length instead of assuming it's always 1
+    // character, and every substring bound is clamped to word.length.
+    if (word.isEmpty || targetChar.isEmpty) {
+      return Text(word,
+          style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: Color(0xFF3E3226)));
+    }
+
     final targetLower = targetChar.toLowerCase();
     final index = word.toLowerCase().indexOf(targetLower);
+    final matchEnd = index + targetLower.length;
 
-    if (index == -1) {
+    if (index == -1 || matchEnd > word.length) {
       return Text(word,
           style: const TextStyle(
               fontWeight: FontWeight.bold,
@@ -1395,8 +1412,8 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     }
 
     final before = word.substring(0, index);
-    final matched = word.substring(index, index + 1);
-    final after = word.substring(index + 1);
+    final matched = word.substring(index, matchEnd);
+    final after = matchEnd < word.length ? word.substring(matchEnd) : '';
 
     return RichText(
       textAlign: TextAlign.center,
@@ -1672,7 +1689,20 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
         final availableWidth = constraints.maxWidth;
         final availableHeight = constraints.maxHeight;
 
-        final canvasSide = min(availableWidth * 0.58, availableHeight * 0.90);
+        // Reserve space for the fixed-width side columns FIRST, then size
+        // the canvas from whatever's left. Previously canvasSide was
+        // computed independently of the side columns' widths, so on
+        // narrower phones the three columns combined could exceed the
+        // screen width and overflow (the "RIGHT OVERFLOWED BY n PIXELS"
+        // hazard stripe). Wrapping the side columns in Flexible below is
+        // a second safety net even if this estimate is slightly off.
+        const double sideColumnWidth = 80.0; // wooden card / flashcard col
+        const double horizontalChrome = 10 * 2 + 8 * 2; // padding + gaps
+        final reserved = sideColumnWidth * 2 + horizontalChrome;
+        final canvasSide = min(
+          max(120.0, availableWidth - reserved),
+          availableHeight * 0.85,
+        );
 
         return Stack(
           children: [
@@ -1686,15 +1716,19 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildWoodenTargetCard(cell.char),
-                    ],
+                  Flexible(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildWoodenTargetCard(cell.char),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildTraceCanvas(cell, canvasSide),
                       if (!_isPracticeMode &&
@@ -1704,20 +1738,23 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                       ],
                     ],
                   ),
-                  const Spacer(),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final card in cards)
-                        GestureDetector(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            _playCellAudio(cell);
-                          },
-                          child:
-                          _buildFlashcard(card.word, card.emoji, cell.char),
-                        ),
-                    ],
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final card in cards)
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              _playCellAudio(cell);
+                            },
+                            child: _buildFlashcard(
+                                card.word, card.emoji, cell.char),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),

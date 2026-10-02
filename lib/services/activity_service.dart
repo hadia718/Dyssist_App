@@ -5,8 +5,6 @@
 // activity_progress). New activities should import this instead of adding
 // another bespoke *_storage_service.dart / another table.
 
-import 'dart:async' show unawaited;
-
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'recommendation_api_service.dart';
@@ -325,6 +323,8 @@ class ActivityService {
     required String selectedAnswer,
     required int responseTimeMs,
     String? wordId,
+    bool usedHint = false,
+    String? contentKey,
   }) async {
     await supabase.from('activity_attempts').insert({
       'session_id': sessionId,
@@ -333,6 +333,8 @@ class ActivityService {
       'was_correct': wasCorrect,
       'selected_answer': selectedAnswer,
       'response_time_ms': responseTimeMs,
+      'used_hint': usedHint,
+      if (contentKey != null && contentKey.isNotEmpty) 'content_key': contentKey,
       'attempted_at': DateTime.now().toIso8601String(),
       if (wordId != null) 'word_id': wordId,
     });
@@ -465,35 +467,28 @@ class ActivityService {
     }
   }
 
-  /// The end-of-session sequence, in the one order it is allowed to run in.
+  /// Finalizes the shared adaptive/recommendation sequence after a game has
+  /// already completed its `activity_sessions` row.
   ///
-  ///   1. the game has already called [completeSession]
-  ///   2. Adaptive Difficulty writes `unlocked_level`
-  ///   3. the recommendation is recomputed, fire-and-forget
+  /// Visible Level 1-3 is UI/content grouping. Adaptive Difficulty owns the
+  /// five-rung internal ladder and decides promotion/demotion from rolling
+  /// session evidence. Recommendation is refreshed only after that state is
+  /// persisted, so the next suggestion sees the newest difficulty state.
   ///
-  /// Step 3 runs *after* step 2 so the recommendation is never computed
-  /// against a stale unlocked level — the engine refuses to suggest content
-  /// the child hasn't reached, and it reads that from `activity_progress`.
-  ///
-  /// The refresh is not awaited and cannot fail the call: if the backend is
-  /// asleep or unreachable, the child's game still finishes normally and the
-  /// dashboard keeps showing the previous recommendation.
-  ///
-  /// Note it fires whether or not the level was passed. A session the child
-  /// struggled with is exactly when the suggestion most needs to change.
+  /// [passed] is retained for call-site compatibility and game-specific UI;
+  /// rung movement deliberately uses rolling history rather than one pass flag.
   static Future<void> finishSession({
     required String childId,
     required String activityId,
     required int levelNumber,
     required bool passed,
   }) async {
-    await unlockNextLevelIfPassed(
+    await AdaptiveDifficultyService.evaluateRungChange(
       childId: childId,
       activityId: activityId,
-      levelNumber: levelNumber,
-      passed: passed,
+      visibleLevelNumber: levelNumber,
     );
-    unawaited(RecommendationApiService.refresh(childId));
+    await RecommendationApiService.refresh(childId);
   }
 
   /// Every activity in the catalogue with the level this child has reached,

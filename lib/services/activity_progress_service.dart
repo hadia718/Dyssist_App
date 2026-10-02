@@ -2,64 +2,87 @@ import 'package:flutter/foundation.dart';
 import 'supabase_client.dart';
 import 'rung_config.dart';
 
+class AdaptiveProgressState {
+  final int placementRung;
+  final int currentRung;
+  final int highestUnlockedRung;
+  final int visibleLevel;
+  final int highestVisibleLevel;
+  final double eloAbility;
+
+  const AdaptiveProgressState({
+    required this.placementRung,
+    required this.currentRung,
+    required this.highestUnlockedRung,
+    required this.visibleLevel,
+    required this.highestVisibleLevel,
+    required this.eloAbility,
+  });
+}
+
 class ActivityProgressService {
   static final Map<String, String> _activityIdCache = {};
 
-  /// Looks up an activity's UUID from the `activities` table by its code column.
-  /// Uses an in-memory cache to avoid repeated network calls.
   static Future<String?> getActivityId(String activityCode) async {
     if (_activityIdCache.containsKey(activityCode)) {
       return _activityIdCache[activityCode];
     }
-
     try {
       final response = await supabase
           .from('activities')
           .select('id')
           .eq('code', activityCode)
           .maybeSingle();
-
       if (response != null && response['id'] != null) {
-        final String id = response['id'] as String;
+        final id = response['id'] as String;
         _activityIdCache[activityCode] = id;
         return id;
       }
     } catch (e) {
       debugPrint('Error getting activity ID for $activityCode: $e');
     }
-
     return null;
   }
 
-  /// Queries activity_progress table for a matching row and returns unlocked_level or 1.
+  static int visibleLevelForRung({
+    required int rung,
+    required int placementRung,
+  }) {
+    if (rung <= placementRung) return 1;
+    return (rung - placementRung + 1).clamp(1, 3);
+  }
+
+  static int rungForVisibleLevel({
+    required int visibleLevel,
+    required int placementRung,
+  }) {
+    return (placementRung + visibleLevel - 1)
+        .clamp(RungConfig.minRung, RungConfig.maxRung);
+  }
+
   static Future<int> getUnlockedLevel({
     required String? childId,
     required String activityCode,
   }) async {
     if (childId == null) return 1;
-
     try {
       final activityId = await getActivityId(activityCode);
       if (activityId == null) return 1;
-
       final response = await supabase
           .from('activity_progress')
           .select('unlocked_level')
           .eq('child_id', childId)
           .eq('activity_id', activityId)
           .maybeSingle();
-
       if (response != null && response['unlocked_level'] != null) {
-        return response['unlocked_level'] as int;
+        return (response['unlocked_level'] as num).toInt().clamp(1, 3);
       }
     } catch (e) {
       debugPrint('Error fetching unlocked level for $activityCode: $e');
     }
-
     return 1;
   }
 
-  /// Upserts a row into activity_progress without downgrading unlocked_level.
   static Future<void> unlockLevel({
     required String? childId,
     required String activityCode,
@@ -67,28 +90,21 @@ class ActivityProgressService {
     String? ageBand,
   }) async {
     if (childId == null) return;
-
     try {
       final activityId = await getActivityId(activityCode);
       if (activityId == null) return;
-
       final currentLevel = await getUnlockedLevel(
         childId: childId,
         activityCode: activityCode,
       );
-
       if (level <= currentLevel) return;
-
       final data = <String, dynamic>{
         'child_id': childId,
         'activity_id': activityId,
-        'unlocked_level': level,
+        'unlocked_level': level.clamp(1, 3),
         'updated_at': DateTime.now().toIso8601String(),
       };
-      if (ageBand != null) {
-        data['age_band'] = ageBand;
-      }
-
+      if (ageBand != null) data['age_band'] = ageBand;
       await supabase
           .from('activity_progress')
           .upsert(data, onConflict: 'child_id,activity_id');
@@ -97,18 +113,15 @@ class ActivityProgressService {
     }
   }
 
-  /// Queries the activity_best_scores view for a matching best score or returns 0.
   static Future<int> getBestScore({
     required String? childId,
     required String activityCode,
     required int levelNumber,
   }) async {
     if (childId == null) return 0;
-
     try {
       final activityId = await getActivityId(activityCode);
       if (activityId == null) return 0;
-
       final response = await supabase
           .from('activity_best_scores')
           .select('best_score')
@@ -116,14 +129,12 @@ class ActivityProgressService {
           .eq('activity_id', activityId)
           .eq('level_number', levelNumber)
           .maybeSingle();
-
       if (response != null && response['best_score'] != null) {
-        return response['best_score'] as int;
+        return (response['best_score'] as num).toInt();
       }
     } catch (e) {
       debugPrint('Error fetching best score for $activityCode level $levelNumber: $e');
     }
-
     return 0;
   }
 
@@ -134,7 +145,9 @@ class ActivityProgressService {
     try {
       return await supabase
           .from('activity_progress')
-          .select('current_rung, highest_unlocked_rung, elo_ability')
+          .select(
+            'placement_rung,current_rung,highest_unlocked_rung,elo_ability,unlocked_level',
+          )
           .eq('child_id', childId)
           .eq('activity_id', activityId)
           .maybeSingle();
@@ -144,33 +157,62 @@ class ActivityProgressService {
     }
   }
 
-  /// The rung currently being served (defaults to 1, same as unlocked_level).
+  static Future<AdaptiveProgressState> getAdaptiveStateByActivityId({
+    required String childId,
+    required String activityId,
+  }) async {
+    final row = await _getProgressRow(childId: childId, activityId: activityId);
+    final current = ((row?['current_rung'] as num?)?.toInt() ?? 1)
+        .clamp(RungConfig.minRung, RungConfig.maxRung);
+    final placement = ((row?['placement_rung'] as num?)?.toInt() ?? current)
+        .clamp(RungConfig.minRung, RungConfig.maxRung);
+    final highest = ((row?['highest_unlocked_rung'] as num?)?.toInt() ?? current)
+        .clamp(RungConfig.minRung, RungConfig.maxRung);
+    final ability = (row?['elo_ability'] as num?)?.toDouble() ??
+        RungConfig.seedFor(current);
+    return AdaptiveProgressState(
+      placementRung: placement,
+      currentRung: current,
+      highestUnlockedRung: highest,
+      visibleLevel: visibleLevelForRung(rung: current, placementRung: placement),
+      highestVisibleLevel:
+          visibleLevelForRung(rung: highest, placementRung: placement),
+      eloAbility: ability,
+    );
+  }
+
+  static Future<AdaptiveProgressState?> getAdaptiveState({
+    required String? childId,
+    required String activityCode,
+  }) async {
+    if (childId == null) return null;
+    final activityId = await getActivityId(activityCode);
+    if (activityId == null) return null;
+    return getAdaptiveStateByActivityId(childId: childId, activityId: activityId);
+  }
+
   static Future<int> getCurrentRung({
     required String? childId,
     required String activityCode,
   }) async {
-    if (childId == null) return 1;
-    final activityId = await getActivityId(activityCode);
-    if (activityId == null) return 1;
-    final row = await _getProgressRow(childId: childId, activityId: activityId);
-    return (row?['current_rung'] as int?) ?? 1;
+    final state = await getAdaptiveState(childId: childId, activityCode: activityCode);
+    return state?.currentRung ?? 1;
   }
 
-  /// This child's Elo ability for [activityCode]. Seeded from the current
-  /// rung's base difficulty the first time it's read (no row/column value
-  /// yet), from then on reads the stored value.
+  static Future<int> getCurrentVisibleLevel({
+    required String? childId,
+    required String activityCode,
+  }) async {
+    final state = await getAdaptiveState(childId: childId, activityCode: activityCode);
+    return state?.visibleLevel ?? 1;
+  }
+
   static Future<double> getEloAbility({
     required String? childId,
     required String activityCode,
   }) async {
-    if (childId == null) return RungConfig.seedFor(1);
-    final activityId = await getActivityId(activityCode);
-    if (activityId == null) return RungConfig.seedFor(1);
-    final row = await _getProgressRow(childId: childId, activityId: activityId);
-    final existing = row?['elo_ability'];
-    if (existing != null) return (existing as num).toDouble();
-    final rung = (row?['current_rung'] as int?) ?? 1;
-    return RungConfig.seedFor(rung);
+    final state = await getAdaptiveState(childId: childId, activityCode: activityCode);
+    return state?.eloAbility ?? RungConfig.seedFor(1);
   }
 
   static Future<void> setEloAbility({
@@ -192,46 +234,71 @@ class ActivityProgressService {
     }
   }
 
-  /// Same as getCurrentRung, but for when you already have activityId
-  /// (skips the activityCode -> activityId lookup).
   static Future<int> getCurrentRungByActivityId({
     required String childId,
     required String activityId,
   }) async {
-    final row = await _getProgressRow(childId: childId, activityId: activityId);
-    return (row?['current_rung'] as int?) ?? 1;
+    final state = await getAdaptiveStateByActivityId(
+      childId: childId,
+      activityId: activityId,
+    );
+    return state.currentRung;
   }
 
-  /// Moves current_rung by [delta] (clamped 0-4), keeps
-  /// highest_unlocked_rung as a high-water mark so a demotion never hides
-  /// a level the child already reached, keeps legacy unlocked_level in
-  /// sync, and logs the reason.
-  static Future<void> changeRung({
+  static Future<void> noteSessionWithoutRungChange({
+    required String childId,
+    required String activityId,
+  }) async {
+    try {
+      final row = await supabase
+          .from('activity_progress')
+          .select('sessions_since_last_change')
+          .eq('child_id', childId)
+          .eq('activity_id', activityId)
+          .maybeSingle();
+      final count = ((row?['sessions_since_last_change'] as num?)?.toInt() ?? 0) + 1;
+      await supabase.from('activity_progress').upsert({
+        'child_id': childId,
+        'activity_id': activityId,
+        'sessions_since_last_change': count,
+        'updated_at': DateTime.now().toIso8601String(),
+      }, onConflict: 'child_id,activity_id');
+    } catch (e) {
+      debugPrint('Error updating adaptive session counter: $e');
+    }
+  }
+
+  static Future<AdaptiveProgressState> changeRung({
     required String childId,
     required String activityId,
     required int delta,
     required String reason,
   }) async {
+    final before = await getAdaptiveStateByActivityId(
+      childId: childId,
+      activityId: activityId,
+    );
+    final newRung = (before.currentRung + delta)
+        .clamp(RungConfig.minRung, RungConfig.maxRung);
+    final newHighest = newRung > before.highestUnlockedRung
+        ? newRung
+        : before.highestUnlockedRung;
+    final highestVisible = visibleLevelForRung(
+      rung: newHighest,
+      placementRung: before.placementRung,
+    );
+    final needsReview = delta < 0 &&
+        before.currentRung == RungConfig.minRung &&
+        newRung == RungConfig.minRung;
+
     try {
-      final row = await supabase
-          .from('activity_progress')
-          .select('current_rung, highest_unlocked_rung')
-          .eq('child_id', childId)
-          .eq('activity_id', activityId)
-          .maybeSingle();
-
-      final current = (row?['current_rung'] as int?) ?? 1;
-      final highest = (row?['highest_unlocked_rung'] as int?) ?? 1;
-      final newRung = (current + delta).clamp(0, 4);
-      final newHighest = newRung > highest ? newRung : highest;
-      final needsReview = delta < 0 && current == 0 && newRung == 0;
-
       await supabase.from('activity_progress').upsert({
         'child_id': childId,
         'activity_id': activityId,
+        'placement_rung': before.placementRung,
         'current_rung': newRung,
         'highest_unlocked_rung': newHighest,
-        'unlocked_level': newHighest,
+        'unlocked_level': highestVisible,
         'sessions_since_last_change': 0,
         'last_change_at': DateTime.now().toIso8601String(),
         'last_change_reason': reason,
@@ -241,5 +308,17 @@ class ActivityProgressService {
     } catch (e) {
       debugPrint('Error changing rung: $e');
     }
+
+    return AdaptiveProgressState(
+      placementRung: before.placementRung,
+      currentRung: newRung,
+      highestUnlockedRung: newHighest,
+      visibleLevel: visibleLevelForRung(
+        rung: newRung,
+        placementRung: before.placementRung,
+      ),
+      highestVisibleLevel: highestVisible,
+      eloAbility: before.eloAbility,
+    );
   }
 }

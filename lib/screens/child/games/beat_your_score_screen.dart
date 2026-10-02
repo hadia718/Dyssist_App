@@ -962,7 +962,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
       sessionId: _sessionId!,
       // The skill being practised is reading a passage fluently. Which
       // passage it was lives in `word_id` (and the word in `target_text`).
-      skillTag: SkillTags.decodingPassageFluency,
+      skillTag: SkillTags.readingFluency,
       targetText: target,
       wasCorrect: independent,
       selectedAnswer:

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
@@ -16,13 +17,13 @@ import '../../../services/supabase_client.dart';
 class RhymeWord {
   final String id;
   final String wordText;
-  final String skillTag;
+  final String contentKey;
   final String? audioUrl;
 
   const RhymeWord({
     required this.id,
     required this.wordText,
-    required this.skillTag,
+    required this.contentKey,
     this.audioUrl,
   });
 }
@@ -253,7 +254,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
     try {
       final actWordsResponse = await supabase
           .from('activity_words')
-          .select('id, word_id, skill_tag, words(id, word_text, audio_normal_url)')
+          .select('id, word_id, skill_tag, content_key, words(id, word_text, audio_normal_url)')
           .eq('activity_id', _activityUUID!)
           .eq('level_number', level);
 
@@ -271,12 +272,14 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
         final rhymeWord = RhymeWord(
           id: wordData['id'].toString(),
           wordText: wordData['word_text']?.toString() ?? '',
-          skillTag: (item['skill_tag']?.toString().isNotEmpty == true) ? item['skill_tag'].toString() : SkillTags.rhymeAt,
+          contentKey: (item['content_key']?.toString().isNotEmpty == true)
+              ? item['content_key'].toString()
+              : 'rhyme_unknown',
           audioUrl: wordData['audio_normal_url']?.toString(),
         );
 
         allWords.add(rhymeWord);
-        familyMap.putIfAbsent(rhymeWord.skillTag, () => []).add(rhymeWord);
+        familyMap.putIfAbsent(rhymeWord.contentKey, () => []).add(rhymeWord);
       }
 
       List<RhymeWord> candidateTargets = allWords
@@ -292,7 +295,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       final random = Random();
 
       for (var target in candidateTargets.take(_roundsPerSession)) {
-        final sameFamily = familyMap[target.skillTag]
+        final sameFamily = familyMap[target.contentKey]
             ?.where((w) => w.id != target.id)
             .toList() ??
             [];
@@ -302,7 +305,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
             : target;
 
         final otherFamilyWords = allWords
-            .where((w) => w.skillTag != target.skillTag)
+            .where((w) => w.contentKey != target.contentKey)
             .toList()
           ..shuffle();
 
@@ -310,9 +313,9 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
         Set<String> chosenDistractorFamilies = {};
 
         for (var distractor in otherFamilyWords) {
-          if (!chosenDistractorFamilies.contains(distractor.skillTag)) {
+          if (!chosenDistractorFamilies.contains(distractor.contentKey)) {
             distractors.add(distractor);
-            chosenDistractorFamilies.add(distractor.skillTag);
+            chosenDistractorFamilies.add(distractor.contentKey);
           }
           if (distractors.length == 2) break;
         }
@@ -428,16 +431,16 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
 
       if (_sessionId != null) {
         try {
-          await supabase.from('activity_attempts').insert({
-            'session_id': _sessionId,
-            'word_id': round.target.id,
-            'skill_tag': round.target.skillTag.isNotEmpty ? round.target.skillTag : SkillTags.rhymeAt,
-            'target_text': round.target.wordText,
-            'selected_answer': tappedOption.wordText,
-            'was_correct': isCorrect,
-            'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-            'attempted_at': DateTime.now().toIso8601String(),
-          });
+          await ActivityService.logAttempt(
+            sessionId: _sessionId!,
+            wordId: round.target.id,
+            skillTag: SkillTags.paRhyme,
+            targetText: round.target.wordText,
+            selectedAnswer: tappedOption.wordText,
+            wasCorrect: isCorrect,
+            responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+            contentKey: round.target.contentKey,
+          );
         } catch (e) {
           debugPrint('Attempt log error: $e');
         }
@@ -593,11 +596,12 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       }
     }
 
-    if (passed && _resolvedChildId.isNotEmpty) {
-      await ActivityProgressService.unlockLevel(
+    if (_resolvedChildId.isNotEmpty && _activityUUID != null) {
+      await ActivityService.finishSession(
         childId: _resolvedChildId,
-        activityCode: _activityCode,
-        level: _currentLevel + 1,
+        activityId: _activityUUID!,
+        levelNumber: _currentLevel,
+        passed: passed,
       );
     }
 

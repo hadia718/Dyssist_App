@@ -22,9 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 
 import '../../../services/activity_progress_service.dart';
-import '../../../services/recommendation_api_service.dart';
 import '../../../services/skill_tags.dart';
-import '../../../services/adaptive_difficulty_service.dart';
 import '../../../services/activity_service.dart';
 import '../../../services/sound_smash_storage_service.dart';
 import '../../../services/supabase_client.dart';
@@ -197,6 +195,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
   // ── Screen / progress state ──────────────────────────────────────────
   int _screen = 0; // 0 = level select, 1 = play, 2 = results
   int _currentRung = 1;
+  int _currentVisibleLevel = 1;
   bool _loadingProgress = true;
   int _unlockedLevel = 1;
   double? _childAbility;
@@ -282,10 +281,12 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       childId: widget.childId,
       activityCode: SoundSmashStorageService.activityCode,
     );
-    final currentRung = await ActivityProgressService.getCurrentRung(
+    final adaptiveState = await ActivityProgressService.getAdaptiveState(
       childId: widget.childId,
       activityCode: SoundSmashStorageService.activityCode,
     );
+    final currentRung = adaptiveState?.currentRung ?? 1;
+    final currentVisibleLevel = adaptiveState?.visibleLevel ?? 1;
     final ability = await ActivityProgressService.getEloAbility(
       childId: widget.childId,
       activityCode: SoundSmashStorageService.activityCode,
@@ -295,6 +296,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       _activityId = activityId;
       _unlockedLevel = unlocked;
       _currentRung = currentRung;
+      _currentVisibleLevel = currentVisibleLevel;
       _childAbility = ability;
       _loadingProgress = false;
     });
@@ -352,25 +354,21 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     final activityId =
         _activityId ?? await SoundSmashStorageService.getActivityId();
     if (activityId != null) {
-      // Recomputed from rolling session history every time, not just on a
-      // single pass — this can promote OR demote, run it regardless of
-      // whether this one session passed.
-      await AdaptiveDifficultyService.evaluateRungChange(
+      await ActivityService.finishSession(
         childId: widget.childId,
         activityId: activityId,
         levelNumber: _activeLevel,
+        passed: passed,
       );
 
       final unlocked = await ActivityProgressService.getUnlockedLevel(
         childId: widget.childId,
         activityCode: SoundSmashStorageService.activityCode,
       );
-
-      final currentRung = await ActivityProgressService.getCurrentRung(
+      final adaptiveState = await ActivityProgressService.getAdaptiveState(
         childId: widget.childId,
         activityCode: SoundSmashStorageService.activityCode,
       );
-
       final ability = await ActivityProgressService.getEloAbility(
         childId: widget.childId,
         activityCode: SoundSmashStorageService.activityCode,
@@ -379,17 +377,13 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       if (mounted) {
         setState(() {
           _unlockedLevel = unlocked;
-          _currentRung = currentRung;
+          _currentRung = adaptiveState?.currentRung ?? _currentRung;
+          _currentVisibleLevel =
+              adaptiveState?.visibleLevel ?? _currentVisibleLevel;
           _childAbility = ability;
         });
       }
     }
-
-    // Step 3 of the end-of-session sequence: recompute what this child
-    // should practise next, after the unlock above so the engine never runs
-    // against a stale unlocked level. Fire-and-forget by design — the game
-    // must finish normally even if the backend is asleep.
-    unawaited(RecommendationApiService.refresh(widget.childId));
 
     if (!mounted) return;
     setState(() => _screen = 2);
@@ -852,7 +846,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
               ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () => _startLevel(_currentRung),
+                onPressed: () => _startLevel(_currentVisibleLevel),
                 child: const Text('Continue at your level'),
               ),
               const SizedBox(height: 24),

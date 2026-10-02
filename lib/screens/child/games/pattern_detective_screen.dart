@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../services/activity_progress_service.dart';
-import '../../../services/recommendation_api_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
@@ -181,12 +181,12 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   static const _bgEnd = Color(0xFFFFF7ED);
 
   static const Map<String, String> _chunkToSkillTag = {
-    'th': SkillTags.digraphTh,
-    'ch': SkillTags.digraphCh,
-    'sh': SkillTags.digraphSh,
-    'oo': SkillTags.vowelTeamOo,
-    'ay': SkillTags.vowelTeamAy,
-    'ing': SkillTags.chunkIngEnding,
+    'th': SkillTags.decodingDigraphTh,
+    'ch': SkillTags.decodingDigraphCh,
+    'sh': SkillTags.decodingDigraphSh,
+    'oo': SkillTags.decodingLongVowel,
+    'ay': SkillTags.decodingLongVowel,
+    'ing': SkillTags.decodingChunk,
   };
 
   final List<PatternLevel> _levelDefinitions = const [
@@ -476,7 +476,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
     // 2. Fetch words linked to this level
     final response = await supabase
         .from('activity_words')
-        .select('skill_tag, words!inner(id, word_text)')
+        .select('skill_tag, content_key, words!inner(id, word_text)')
         .eq('activity_id', _activityUUID!)
         .eq('level_number', level);
 
@@ -486,7 +486,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       levelWords.add({
         'id': wordMap['id']?.toString() ?? '',
         'word_text': wordMap['word_text']?.toString() ?? '',
-        'skill_tag': row['skill_tag']?.toString() ?? 'word_level',
+        'content_key': row['content_key']?.toString() ?? '',
       });
     }
 
@@ -520,7 +520,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           instruction: 'Which one is the same word?',
           anchorText: word.toUpperCase(),
           anchorStyleBuilder: _standard,
-          patternTag: SkillTags.patternWordMatching,
+          patternTag: SkillTags.orthographicWordMatching,
           options: options,
         ));
       }
@@ -545,7 +545,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           instruction: 'Find the matching word — look closely!',
           anchorText: word.substring(0, 1).toUpperCase() + word.substring(1),
           anchorStyleBuilder: anchorStyles[0],
-          patternTag: SkillTags.patternWordMatching,
+          patternTag: SkillTags.orthographicWordMatching,
           options: options,
         ));
       }
@@ -554,14 +554,14 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       final chunks = ['th', 'ing', 'ch', 'sh', 'oo', 'ay'];
       for (int i = 0; i < _roundsPerSession; i++) {
         final chunk = chunks[i % chunks.length];
-        final chunkWords = levelWords.where((w) => w['skill_tag'] == 'chunk_$chunk').toList()..shuffle();
+        final chunkWords = levelWords.where((w) => w['content_key'] == 'chunk_$chunk').toList()..shuffle();
 
         if (chunkWords.isEmpty) continue;
         final targetItem = chunkWords.first;
         final targetWord = targetItem['word_text'] as String;
         final wordId = targetItem['id'] as String;
 
-        final nonChunkWords = levelWords.where((w) => w['skill_tag'] != 'chunk_$chunk').toList()..shuffle();
+        final nonChunkWords = levelWords.where((w) => w['content_key'] != 'chunk_$chunk').toList()..shuffle();
 
         List<PatternOptionItem> options = [
           PatternOptionItem(text: targetWord, styleBuilder: _standard, isCorrect: true),
@@ -580,7 +580,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           wordId: wordId,
           mode: RoundMode.multiSelect,
           instruction: 'Tap every word that has "$chunk" in it',
-          patternTag: _chunkToSkillTag[chunk] ?? SkillTags.ranPatternDetection,
+          patternTag: _chunkToSkillTag[chunk] ?? SkillTags.decodingChunk,
           options: options,
         ));
       }
@@ -708,16 +708,17 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
 
     if (_sessionId != null) {
       try {
-        await supabase.from('activity_attempts').insert({
-          'session_id': _sessionId,
-          'word_id': round.wordId,
-          'skill_tag': round.patternTag.isNotEmpty ? round.patternTag : SkillTags.ranPatternDetection,
-          'target_text': round.anchorText ?? round.instruction,
-          'selected_answer': _selectedIndices.map((i) => round.options[i].text).join(', '),
-          'was_correct': isCorrect,
-          'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempted_at': DateTime.now().toIso8601String(),
-        });
+        await ActivityService.logAttempt(
+          sessionId: _sessionId!,
+          wordId: round.wordId,
+          skillTag: round.patternTag.isNotEmpty
+              ? round.patternTag
+              : SkillTags.orthographicWordMatching,
+          targetText: round.anchorText ?? round.instruction,
+          selectedAnswer: _selectedIndices.map((i) => round.options[i].text).join(', '),
+          wasCorrect: isCorrect,
+          responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+        );
       } catch (e) {
         debugPrint('Error logging attempt: $e');
       }
@@ -760,23 +761,16 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       }
     }
 
-    if (passed &&
-        _activeLevel!.number == _unlockedLevel &&
-        _activeLevel!.number < _levelDefinitions.length) {
-      await ActivityProgressService.unlockLevel(
-        childId: _childId,
-        activityCode: _activityCode,
-        level: _activeLevel!.number + 1,
+    if (_childId != null && _childId!.isNotEmpty && _activityUUID != null) {
+      await ActivityService.finishSession(
+        childId: _childId!,
+        activityId: _activityUUID!,
+        levelNumber: _activeLevel!.number,
+        passed: passed,
       );
     }
 
     await _loadProgress();
-
-    // Step 3 of the end-of-session sequence: recompute what this child
-    // should practise next, after the unlock above so the engine never runs
-    // against a stale unlocked level. Fire-and-forget by design — the game
-    // must finish normally even if the backend is asleep.
-    unawaited(RecommendationApiService.refresh(_childId ?? ''));
 
     if (mounted) {
       setState(() => _screen = 2);

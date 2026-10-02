@@ -79,6 +79,12 @@ enum RecommendationStatus {
 /// rather than from a model's guess.
 class RecommendationMetrics {
   final int? accuracy;
+  final int? masteryScore;
+  final int? independentAccuracy;
+  final int? hintRate;
+  final int? trendDelta;
+  final double confidence;
+  final double priorityScore;
   final int attemptsCounted;
 
   /// Machine-readable window, e.g. 'last_20_attempts'.
@@ -90,6 +96,12 @@ class RecommendationMetrics {
 
   const RecommendationMetrics({
     this.accuracy,
+    this.masteryScore,
+    this.independentAccuracy,
+    this.hintRate,
+    this.trendDelta,
+    this.confidence = 0,
+    this.priorityScore = 0,
     this.attemptsCounted = 0,
     this.window = SkillBands.skillWindowLabel,
     this.lastAttemptAt,
@@ -100,6 +112,12 @@ class RecommendationMetrics {
     if (j == null) return const RecommendationMetrics();
     return RecommendationMetrics(
       accuracy: (j['accuracy'] as num?)?.toInt(),
+      masteryScore: (j['mastery_score'] as num?)?.toInt(),
+      independentAccuracy: (j['independent_accuracy'] as num?)?.toInt(),
+      hintRate: (j['hint_rate'] as num?)?.toInt(),
+      trendDelta: (j['trend_delta'] as num?)?.toInt(),
+      confidence: (j['confidence'] as num?)?.toDouble() ?? 0,
+      priorityScore: (j['priority_score'] as num?)?.toDouble() ?? 0,
       attemptsCounted: (j['attempts_counted'] as num?)?.toInt() ?? 0,
       window: j['window'] as String? ?? SkillBands.skillWindowLabel,
       lastAttemptAt: DateTime.tryParse(j['last_attempt_at']?.toString() ?? ''),
@@ -137,6 +155,12 @@ class LearningPathStop {
   /// 'needs_practice' | 'keep_practising' | 'core_skill'
   final String kind;
   final int? accuracy;
+  final int? masteryScore;
+  final int? independentAccuracy;
+  final int? hintRate;
+  final int? trendDelta;
+  final double confidence;
+  final double priorityScore;
   final int attemptsCounted;
   final String reason;
 
@@ -147,6 +171,12 @@ class LearningPathStop {
     this.skillDisplay,
     this.kind = 'core_skill',
     this.accuracy,
+    this.masteryScore,
+    this.independentAccuracy,
+    this.hintRate,
+    this.trendDelta,
+    this.confidence = 0,
+    this.priorityScore = 0,
     this.attemptsCounted = 0,
     this.reason = '',
   });
@@ -158,6 +188,12 @@ class LearningPathStop {
         skillDisplay: j['skill_display'] as String?,
         kind: j['kind'] as String? ?? 'core_skill',
         accuracy: (j['accuracy'] as num?)?.toInt(),
+        masteryScore: (j['mastery_score'] as num?)?.toInt(),
+        independentAccuracy: (j['independent_accuracy'] as num?)?.toInt(),
+        hintRate: (j['hint_rate'] as num?)?.toInt(),
+        trendDelta: (j['trend_delta'] as num?)?.toInt(),
+        confidence: (j['confidence'] as num?)?.toDouble() ?? 0,
+        priorityScore: (j['priority_score'] as num?)?.toDouble() ?? 0,
         attemptsCounted: (j['attempts_counted'] as num?)?.toInt() ?? 0,
         reason: j['reason'] as String? ?? '',
       );
@@ -268,6 +304,7 @@ class RecommendationApiService {
   static String get _baseUrl => AppConfig.apiBaseUrl;
 
   static const Duration _timeout = Duration(seconds: 30);
+  static const Duration _refreshTimeout = Duration(seconds: 8);
 
   /// The child's current recommendation.
   ///
@@ -315,13 +352,13 @@ class RecommendationApiService {
     }
   }
 
-  /// Recompute after a session completes. Fire-and-forget by design.
+  /// Recompute after a session completes. Callers may await this so a dashboard
+  /// opened immediately afterwards sees the freshly computed recommendation.
   ///
   /// Call this *after* Adaptive Difficulty has written unlocked_level, so
   /// the recommendation is never computed against a stale unlocked level.
-  /// It never throws and is never awaited on the game's critical path: if it
-  /// fails, the child's game still finishes normally and the dashboard shows
-  /// the previous recommendation.
+  /// It never throws. A failed/slow backend leaves the previous cached
+  /// recommendation available, while successful refreshes are visible immediately.
   static Future<void> refresh(String childId) async {
     if (childId.isEmpty) return;
     try {
@@ -331,7 +368,7 @@ class RecommendationApiService {
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'child_id': childId}),
           )
-          .timeout(_timeout);
+          .timeout(_refreshTimeout);
       if (response.statusCode != 200) {
         debugPrint('[Recommendation] refresh returned ${response.statusCode}');
       }

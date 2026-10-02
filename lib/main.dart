@@ -8,6 +8,7 @@ import 'app_router.dart';
 import 'theme/app_theme.dart';
 import 'providers/font_provider.dart';
 
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

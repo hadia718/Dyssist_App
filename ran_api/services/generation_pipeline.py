@@ -6,7 +6,11 @@ from datetime import datetime, timezone
 import edge_tts
 from groq import Groq
 from supabase import create_client
+from dotenv import load_dotenv
 
+
+# Load local environment variables and override any stale Windows/system values.
+load_dotenv("assets/.env", override=True)
 
 EDGE_TTS_VOICE = "en-GB-LibbyNeural"
 SUPABASE_STORAGE_BUCKET = "words"
