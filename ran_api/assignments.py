@@ -7,7 +7,7 @@ also appears in the parent's notifications. Everything the app needs lives
 in `metadata`:
 
     {child_id, child_name, activity_code, level_number, note, due_date,
-     teacher_id, teacher_name}
+     teacher_id, teacher_name, title, link, points, file_url, file_name}
 
 This process reads and writes with the service role key, so no RLS change is
 needed. Teacher endpoints verify the caller's Supabase access token and that
@@ -67,6 +67,11 @@ def create(
     level_number: int,
     note: str | None,
     due_date: str | None,
+    title: str | None = None,
+    link: str | None = None,
+    points: int | None = None,
+    file_url: str | None = None,
+    file_name: str | None = None,
 ) -> int:
     sb = get_supabase()
     if not child_ids:
@@ -78,6 +83,8 @@ def create(
     game = activity_name(activity_code)
     level = max(1, min(3, int(level_number or 1)))
     note = (note or "").strip() or None
+    title = (title or "").strip() or None
+    link = (link or "").strip() or None
     teacher_name = teacher.get("full_name") or "Your teacher"
 
     rows = []
@@ -102,11 +109,51 @@ def create(
                 "due_date": due_date,
                 "teacher_id": teacher["id"],
                 "teacher_name": teacher_name,
+                "title": title,
+                "link": link,
+                "points": points,
+                "file_url": file_url,
+                "file_name": file_name,
             },
         })
     for row in rows:
         sb.upsert("notifications", row, on_conflict="id")
     return len(rows)
+
+
+FILES_BUCKET = "assignment-files"
+MAX_FILE_BYTES = 10 * 1024 * 1024
+
+
+def upload_file(teacher: dict[str, Any], filename: str, data: bytes, content_type: str | None) -> dict[str, str]:
+    """Stores a teacher's attachment in a public Storage bucket (created on
+    first use) and returns its public URL."""
+    import re
+    import uuid
+
+    if not data:
+        raise ValueError("The file is empty.")
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError("Files can be at most 10 MB.")
+    sb = get_supabase()
+    base = sb.rest.rsplit("/rest/v1", 1)[0] + "/storage/v1"
+    auth = {"apikey": sb.headers["apikey"], "Authorization": sb.headers["Authorization"]}
+
+    # Already exists -> 400/409, which is fine.
+    httpx.post(f"{base}/bucket", headers=auth, timeout=sb.timeout,
+               json={"id": FILES_BUCKET, "name": FILES_BUCKET, "public": True})
+
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename or "file").strip("_") or "file"
+    path = f"{teacher['id']}/{uuid.uuid4().hex[:12]}_{safe}"
+    r = httpx.post(
+        f"{base}/object/{FILES_BUCKET}/{path}",
+        headers={**auth, "Content-Type": content_type or "application/octet-stream", "x-upsert": "true"},
+        content=data,
+        timeout=60,
+    )
+    if r.status_code >= 400:
+        raise RuntimeError(f"upload failed ({r.status_code}): {r.text}")
+    return {"url": f"{base}/object/public/{FILES_BUCKET}/{path}", "name": filename or safe}
 
 
 def _completed_since(child_id: str, since: str) -> list[tuple[str, str]]:
@@ -141,6 +188,11 @@ def _to_api(row: dict[str, Any], done: bool) -> dict[str, Any]:
         "due_date": m.get("due_date"),
         "created_at": row.get("created_at"),
         "is_done": done,
+        "title": m.get("title"),
+        "link": m.get("link"),
+        "points": m.get("points"),
+        "file_url": m.get("file_url"),
+        "file_name": m.get("file_name"),
     }
 
 
@@ -266,6 +318,30 @@ def class_skills() -> list[dict[str, Any]]:
             "overall": round(sum(scored) / len(scored)) if scored else None,
             "games_played": games.get(c["id"], 0),
             "last_active": last.get(c["id"]),
+        })
+    return out
+
+
+def recent_activity(child_id: str, limit: int = 5) -> list[dict[str, Any]]:
+    """A child's latest finished games, newest first, for Student Details."""
+    rows = get_supabase().select(
+        "activity_sessions",
+        {
+            "select": "accuracy_percent,completed_at,activities!inner(code)",
+            "child_id": f"eq.{child_id}",
+            "completed_at": "not.is.null",
+            "order": "completed_at.desc",
+            "limit": str(limit),
+        },
+    )
+    out = []
+    for r in rows:
+        code = (r.get("activities") or {}).get("code")
+        out.append({
+            "activity_code": code,
+            "activity_name": activity_name(code) if code else "Game",
+            "accuracy": r.get("accuracy_percent"),
+            "completed_at": r["completed_at"],
         })
     return out
 

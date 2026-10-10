@@ -1492,6 +1492,30 @@ class CreateAssignmentRequest(BaseModel):
     level_number: int = 1
     note: str | None = None
     due_date: str | None = None
+    title: str | None = None
+    link: str | None = None
+    points: int | None = None
+    file_url: str | None = None
+    file_name: str | None = None
+
+
+@app.post("/assignments/upload")
+async def upload_assignment_file(
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None),
+):
+    """A teacher's attachment for an assignment; returns its public URL."""
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        data = await file.read()
+        return assignments.upload_file(teacher, file.filename or "file", data, file.content_type)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Upload failed: {e}")
 
 
 @app.get("/assignments/children")
@@ -1526,6 +1550,11 @@ def create_assignment(
             req.level_number,
             req.note,
             req.due_date,
+            req.title,
+            req.link,
+            req.points,
+            req.file_url,
+            req.file_name,
         )
         return {"created": n}
     except assignments.AuthError as e:
@@ -1558,6 +1587,19 @@ def teacher_class_skills(authorization: str | None = Header(default=None)):
     try:
         assignments.teacher_from_token(_bearer(authorization))
         return assignments.class_skills()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/teacher/student/{child_id}/recent")
+def teacher_student_recent(child_id: str, authorization: str | None = Header(default=None)):
+    """A child's latest finished games, for the Student Details page."""
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.recent_activity(child_id)
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:

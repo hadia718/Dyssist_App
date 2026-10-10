@@ -32,6 +32,11 @@ class TeacherAssignment {
   final DateTime createdAt;
   final String? childName;
   final bool isDone;
+  final String? title;
+  final String? link;
+  final int? points;
+  final String? fileUrl;
+  final String? fileName;
 
   const TeacherAssignment({
     required this.id,
@@ -43,10 +48,17 @@ class TeacherAssignment {
     required this.createdAt,
     this.childName,
     this.isDone = false,
+    this.title,
+    this.link,
+    this.points,
+    this.fileUrl,
+    this.fileName,
   });
 
   factory TeacherAssignment.fromJson(Map<String, dynamic> j) {
     final note = (j['note'] as String?)?.trim();
+    final title = (j['title'] as String?)?.trim();
+    final link = (j['link'] as String?)?.trim();
     return TeacherAssignment(
       id: j['id'].toString(),
       childId: j['child_id']?.toString() ?? '',
@@ -58,6 +70,11 @@ class TeacherAssignment {
           DateTime.tryParse(j['created_at']?.toString() ?? '') ?? DateTime.now(),
       childName: j['child_name']?.toString(),
       isDone: j['is_done'] == true,
+      title: title == null || title.isEmpty ? null : title,
+      link: link == null || link.isEmpty ? null : link,
+      points: (j['points'] as num?)?.toInt(),
+      fileUrl: j['file_url']?.toString(),
+      fileName: j['file_name']?.toString(),
     );
   }
 
@@ -65,6 +82,29 @@ class TeacherAssignment {
 
   /// "Sound Smash, Level 2"
   String get activityLabel => '$activityName, Level $levelNumber';
+
+  /// The teacher's title if they gave one, else the game and level.
+  String get displayTitle => title ?? activityLabel;
+}
+
+/// One finished game, for a student's Recent Activity.
+class RecentActivity {
+  final String activityName;
+  final int? accuracy;
+  final DateTime completedAt;
+
+  const RecentActivity({
+    required this.activityName,
+    this.accuracy,
+    required this.completedAt,
+  });
+
+  factory RecentActivity.fromJson(Map<String, dynamic> j) => RecentActivity(
+        activityName: j['activity_name']?.toString() ?? 'Game',
+        accuracy: (j['accuracy'] as num?)?.round(),
+        completedAt:
+            DateTime.tryParse(j['completed_at']?.toString() ?? '') ?? DateTime.now(),
+      );
 }
 
 /// One child's average accuracy per subject, from completed games.
@@ -75,6 +115,7 @@ class StudentSkills {
   final String id;
   final String name;
   final int? age;
+  final int? grade;
   final Map<String, int?> skills;
   final int? overall;
   final int gamesPlayed;
@@ -84,6 +125,7 @@ class StudentSkills {
     required this.id,
     required this.name,
     this.age,
+    this.grade,
     required this.skills,
     this.overall,
     this.gamesPlayed = 0,
@@ -96,6 +138,7 @@ class StudentSkills {
       id: j['id'].toString(),
       name: j['name']?.toString() ?? 'Student',
       age: (j['age'] as num?)?.toInt(),
+      grade: int.tryParse(j['grade']?.toString() ?? ''),
       skills: {for (final s in subjects) s: (raw[s] as num?)?.toInt()},
       overall: (j['overall'] as num?)?.toInt(),
       gamesPlayed: (j['games_played'] as num?)?.toInt() ?? 0,
@@ -207,6 +250,20 @@ class TeacherAssignmentService {
     return [];
   }
 
+  /// Uploads a teacher's attachment; returns (url, name). Throws with a
+  /// readable message on failure.
+  static Future<({String url, String name})> uploadFile(
+      String filename, List<int> bytes) async {
+    final req = http.MultipartRequest('POST', _uri('/assignments/upload'))
+      ..headers['Authorization'] = _authHeaders['Authorization']!
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    final r = await http.Response.fromStream(
+        await req.send().timeout(const Duration(seconds: 90)));
+    if (r.statusCode != 200) throw Exception(_detail(r));
+    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    return (url: j['url'].toString(), name: j['name']?.toString() ?? filename);
+  }
+
   /// One assignment per child. Throws with a readable message on failure.
   static Future<void> create({
     required List<String> childIds,
@@ -214,6 +271,11 @@ class TeacherAssignmentService {
     required int levelNumber,
     String? note,
     DateTime? dueDate,
+    String? title,
+    String? link,
+    int? points,
+    String? fileUrl,
+    String? fileName,
   }) async {
     final r = await http
         .post(
@@ -225,6 +287,11 @@ class TeacherAssignmentService {
             'level_number': levelNumber,
             'note': note,
             'due_date': dueDate?.toIso8601String().substring(0, 10),
+            'title': title,
+            'link': link,
+            'points': points,
+            'file_url': fileUrl,
+            'file_name': fileName,
           }),
         )
         .timeout(_timeout);
@@ -288,6 +355,25 @@ class TeacherAssignmentService {
       debugPrint('[TeacherAssignments] class skills: ${_detail(r)}');
     } catch (e) {
       debugPrint('[TeacherAssignments] class skills failed: $e');
+    }
+    return const [];
+  }
+
+  /// A child's latest finished games, newest first. Empty on any failure.
+  static Future<List<RecentActivity>> recentActivity(String childId) async {
+    try {
+      final r = await http
+          .get(_uri('/teacher/student/$childId/recent'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return [
+          for (final j in jsonDecode(r.body) as List)
+            RecentActivity.fromJson(j as Map<String, dynamic>),
+        ];
+      }
+      debugPrint('[TeacherAssignments] recent activity: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] recent activity failed: $e');
     }
     return const [];
   }

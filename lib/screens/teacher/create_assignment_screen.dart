@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -10,16 +11,26 @@ import '../../services/teacher_assignment_service.dart';
 /// This used to be a mock form (hard-coded students, nothing saved). It now
 /// reads real children and writes teacher_assignments.
 class CreateAssignmentScreen extends StatefulWidget {
-  const CreateAssignmentScreen({super.key});
+  /// Children to pre-select, e.g. from a student's "Assign Task" button.
+  final List<String> initialChildIds;
+
+  const CreateAssignmentScreen({super.key, this.initialChildIds = const []});
 
   @override
   State<CreateAssignmentScreen> createState() => _CreateAssignmentScreenState();
 }
 
+/// Who the assignment goes to: the whole class, one grade, or a hand-picked
+/// set of children.
+enum _Audience { wholeClass, grade, individual }
+
 class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   static const _accent = Color(0xFF6366F1);
+  static const _border = Color(0xFFE2E8F0);
 
+  final _titleCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
+  final _pointsCtrl = TextEditingController(text: '100');
 
   List<Map<String, dynamic>> _children = [];
   bool _loading = true;
@@ -27,21 +38,53 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
 
   String? _activityCode;
   int _level = 1;
-  final Set<String> _selectedChildIds = {};
+  String? _link;
+  ({String url, String name})? _file;
+  bool _uploading = false;
+  _Audience _audience = _Audience.wholeClass;
+  String? _grade;
+  final Set<String> _pickedChildIds = {};
   DateTime? _dueDate;
 
+  String _idOf(Map<String, dynamic> c) => c['id'].toString();
+  String? _gradeOf(Map<String, dynamic> c) => c['grade']?.toString();
+
+  /// Distinct grades, lowest first, for the "Assign To" options.
+  List<String> get _grades {
+    final g = _children.map(_gradeOf).whereType<String>().where((g) => g.isNotEmpty).toSet().toList();
+    g.sort((a, b) => (int.tryParse(a) ?? 99).compareTo(int.tryParse(b) ?? 99));
+    return g;
+  }
+
+  Set<String> get _selectedChildIds {
+    switch (_audience) {
+      case _Audience.wholeClass:
+        return _children.map(_idOf).toSet();
+      case _Audience.grade:
+        return _children.where((c) => _gradeOf(c) == _grade).map(_idOf).toSet();
+      case _Audience.individual:
+        return _pickedChildIds;
+    }
+  }
+
   bool get _canSubmit =>
-      !_saving && _activityCode != null && _selectedChildIds.isNotEmpty;
+      !_saving && !_uploading && _activityCode != null && _selectedChildIds.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    if (widget.initialChildIds.isNotEmpty) {
+      _audience = _Audience.individual;
+      _pickedChildIds.addAll(widget.initialChildIds);
+    }
     _load();
   }
 
   @override
   void dispose() {
+    _titleCtrl.dispose();
     _noteCtrl.dispose();
+    _pointsCtrl.dispose();
     super.dispose();
   }
 
@@ -56,17 +99,23 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
 
   Future<void> _submit() async {
     if (!_canSubmit) return;
+    final ids = _selectedChildIds.toList();
     setState(() => _saving = true);
     try {
       await TeacherAssignmentService.create(
-        childIds: _selectedChildIds.toList(),
+        childIds: ids,
         activityCode: _activityCode!,
         levelNumber: _level,
         note: _noteCtrl.text,
         dueDate: _dueDate,
+        title: _titleCtrl.text,
+        link: _link,
+        points: int.tryParse(_pointsCtrl.text.trim()),
+        fileUrl: _file?.url,
+        fileName: _file?.name,
       );
       if (!mounted) return;
-      final n = _selectedChildIds.length;
+      final n = ids.length;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
             'Assigned ${activityDisplayName(_activityCode!)} to $n ${n == 1 ? 'student' : 'students'}.'),
@@ -82,7 +131,6 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     }
   }
 
-
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -93,10 +141,123 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     if (picked != null) setState(() => _dueDate = picked);
   }
 
+  Future<void> _addLink() async {
+    final ctrl = TextEditingController(text: _link ?? '');
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Link'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: _input('https://...'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Add')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (url != null) setState(() => _link = url.isEmpty ? null : url);
+  }
+
+  Future<void> _uploadFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'txt', 'png', 'jpg', 'jpeg'],
+      withData: true,
+    );
+    final picked = result?.files.firstOrNull;
+    final bytes = picked?.bytes;
+    if (picked == null || bytes == null) return;
+    setState(() => _uploading = true);
+    try {
+      final f = await TeacherAssignmentService.uploadFile(picked.name, bytes);
+      if (mounted) setState(() => _file = f);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't upload the file: $e")));
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _pickGame() async {
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          void pick(VoidCallback f) {
+            setState(f);
+            setSheet(() {});
+          }
+
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('🧩 Dyssist Game',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final code in TeacherAssignmentService.assignableActivities)
+                        ChoiceChip(
+                          label: Text(activityDisplayName(code)),
+                          selected: _activityCode == code,
+                          selectedColor: _accent.withOpacity(0.15),
+                          onSelected: (_) => pick(() => _activityCode = code),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _label('Level'),
+                  const SizedBox(height: 8),
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 1, label: Text('Level 1')),
+                      ButtonSegment(value: 2, label: Text('Level 2')),
+                      ButtonSegment(value: 3, label: Text('Level 3')),
+                    ],
+                    selected: {_level},
+                    onSelectionChanged: (s) => pick(() => _level = s.first),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _accent,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Done'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF0F4F8),
       body: SafeArea(
         child: Column(
           children: [
@@ -112,11 +273,13 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _gameCard(),
+                              _detailsCard(),
                               const SizedBox(height: 16),
-                              _studentsCard(),
+                              _materialsCard(),
                               const SizedBox(height: 16),
-                              _extrasCard(),
+                              _assignToCard(),
+                              const SizedBox(height: 16),
+                              _dueAndPointsCard(),
                             ],
                           ),
                         ),
@@ -138,32 +301,28 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
           GestureDetector(
             onTap: () => Navigator.pop(context),
             child: Container(
-              width: 36,
-              height: 36,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: const Color(0xFFF3F4F6),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
               ),
-              child: const Icon(Icons.arrow_back,
-                  size: 20, color: Color(0xFF6B7280)),
+              child: const Icon(Icons.arrow_back, size: 20, color: Color(0xFF6B7280)),
             ),
           ),
           const SizedBox(width: 12),
           const Expanded(
-            child: Text('Assign a Challenge',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF333333))),
+            child: Text('Create Assignment',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
           ),
           GestureDetector(
             onTap: _canSubmit ? _submit : null,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               decoration: BoxDecoration(
                 color: _canSubmit ? _accent : const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Text(_saving ? 'Saving…' : 'Assign',
                   style: TextStyle(
@@ -177,151 +336,335 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     );
   }
 
-  Widget _gameCard() {
+  Widget _detailsCard() {
     return _card(
-      title: '1. Pick a game',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final code in TeacherAssignmentService.assignableActivities)
-                ChoiceChip(
-                  label: Text(activityDisplayName(code)),
-                  selected: _activityCode == code,
-                  selectedColor: _accent.withOpacity(0.15),
-                  onSelected: (_) => setState(() => _activityCode = code),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _label('Level'),
-          const SizedBox(height: 8),
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 1, label: Text('Level 1')),
-              ButtonSegment(value: 2, label: Text('Level 2')),
-              ButtonSegment(value: 3, label: Text('Level 3')),
-            ],
-            selected: {_level},
-            onSelectionChanged: (s) => setState(() => _level = s.first),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _studentsCard() {
-    final allSelected = _children.isNotEmpty &&
-        _selectedChildIds.length == _children.length;
-    return _card(
-      title: '2. Choose students',
-      trailing: _children.isEmpty
-          ? null
-          : TextButton(
-              onPressed: () => setState(() {
-                if (allSelected) {
-                  _selectedChildIds.clear();
-                } else {
-                  _selectedChildIds
-                    ..clear()
-                    ..addAll(_children.map((c) => c['id'].toString()));
-                }
-              }),
-              child: Text(allSelected ? 'Clear all' : 'Select all'),
-            ),
-      child: _children.isEmpty
-          ? const Text('No students found.',
-              style: TextStyle(color: Color(0xFF6B7280)))
-          : Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in _children)
-                  FilterChip(
-                    label: Text(c['name']?.toString() ?? 'Student'),
-                    selected: _selectedChildIds.contains(c['id'].toString()),
-                    selectedColor: _accent.withOpacity(0.15),
-                    onSelected: (on) => setState(() {
-                      final id = c['id'].toString();
-                      on ? _selectedChildIds.add(id) : _selectedChildIds.remove(id);
-                    }),
-                  ),
-              ],
-            ),
-    );
-  }
-
-  Widget _extrasCard() {
-    return _card(
-      title: '3. Note and due date (optional)',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          _label('Assignment Title'),
+          const SizedBox(height: 10),
+          TextField(controller: _titleCtrl, decoration: _input('e.g., Phonics Practice Module')),
+          const SizedBox(height: 18),
+          _label('Instructions (Optional)'),
+          const SizedBox(height: 10),
           TextField(
             controller: _noteCtrl,
-            maxLines: 2,
-            decoration: _input('A short note the child will see, e.g. "Try the sh sounds!"'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _pickDate,
-            icon: const Icon(Icons.event, size: 18),
-            label: Text(_dueDate == null
-                ? 'Add a due date'
-                : 'Due ${DateFormat('MMM d, yyyy').format(_dueDate!)}'),
+            maxLines: 4,
+            decoration: _input('Add any special instructions for students...'),
           ),
         ],
       ),
     );
   }
 
-  Widget _card({required String title, Widget? trailing, required Widget child}) {
+  Widget _materialsCard() {
+    final game = _activityCode == null ? null : '${activityDisplayName(_activityCode!)} · L$_level';
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Add Materials',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _materialTile(
+                  icon: _uploading ? Icons.hourglass_top : Icons.attach_file,
+                  iconBg: const Color(0xFFE0E7FF),
+                  iconColor: _accent,
+                  title: '📄 Upload File',
+                  subtitle: _uploading ? 'Uploading…' : _file?.name ?? 'PDF, DOC, etc.',
+                  selected: _file != null,
+                  onTap: _uploading ? () {} : _uploadFile,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _materialTile(
+                  icon: Icons.link,
+                  iconBg: const Color(0xFFDBEAFE),
+                  iconColor: const Color(0xFF3B82F6),
+                  title: '🔗 Add Link',
+                  subtitle: _link ?? 'External resource',
+                  selected: _link != null,
+                  onTap: _addLink,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _materialTile(
+                  icon: Icons.sports_esports_outlined,
+                  iconBg: const Color(0xFFF3E8FF),
+                  iconColor: const Color(0xFF9333EA),
+                  title: '🧩 Dyssist Game',
+                  subtitle: game ?? 'From library',
+                  selected: game != null,
+                  onTap: _pickGame,
+                ),
+              ),
+            ],
+          ),
+          if (_file != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.description_outlined, size: 18, color: Color(0xFF6B7280)),
+                const SizedBox(width: 6),
+                Expanded(child: Text(_file!.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xFF333333)))),
+                GestureDetector(
+                  onTap: () => setState(() => _file = null),
+                  child: const Icon(Icons.close, size: 18, color: Color(0xFF9CA3AF)),
+                ),
+              ],
+            ),
+          ],
+          if (_activityCode == null) ...[
+            const SizedBox(height: 10),
+            const Text('Pick a Dyssist game to assign.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _materialTile({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEEF2FF) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: selected ? _accent : const Color(0xFFD1D5DB), width: 2),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: iconColor, size: 26),
+            ),
+            const SizedBox(height: 10),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            const SizedBox(height: 2),
+            Text(subtitle,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12,
+                    color: selected ? _accent : const Color(0xFF6B7280),
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _assignToCard() {
+    final total = _children.length;
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _label('Assign To'),
+          const SizedBox(height: 12),
+          _audienceOption(
+            emoji: '👥',
+            title: 'Whole Class',
+            subtitle: '$total ${total == 1 ? 'student' : 'students'}',
+            selected: _audience == _Audience.wholeClass,
+            onTap: () => setState(() => _audience = _Audience.wholeClass),
+          ),
+          for (final g in _grades)
+            _audienceOption(
+              emoji: '📘',
+              title: 'Grade $g',
+              subtitle: () {
+                final n = _children.where((c) => _gradeOf(c) == g).length;
+                return '$n ${n == 1 ? 'student' : 'students'}';
+              }(),
+              selected: _audience == _Audience.grade && _grade == g,
+              onTap: () => setState(() {
+                _audience = _Audience.grade;
+                _grade = g;
+              }),
+            ),
+          _audienceOption(
+            emoji: '👤',
+            title: 'Select Individual Students',
+            subtitle: _audience == _Audience.individual && _pickedChildIds.isNotEmpty
+                ? '${_pickedChildIds.length} selected'
+                : 'Choose specific',
+            selected: _audience == _Audience.individual,
+            onTap: () => setState(() => _audience = _Audience.individual),
+          ),
+          if (_audience == _Audience.individual) ...[
+            const SizedBox(height: 6),
+            if (_children.isEmpty)
+              const Text('No students found.', style: TextStyle(color: Color(0xFF6B7280)))
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in _children)
+                    FilterChip(
+                      label: Text(c['name']?.toString() ?? 'Student'),
+                      selected: _pickedChildIds.contains(_idOf(c)),
+                      selectedColor: _accent.withOpacity(0.15),
+                      onSelected: (on) => setState(() {
+                        on ? _pickedChildIds.add(_idOf(c)) : _pickedChildIds.remove(_idOf(c));
+                      }),
+                    ),
+                ],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _audienceOption({
+    required String emoji,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFE0E7FF) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: selected ? _accent : _border, width: 2),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$emoji $title',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                ],
+              ),
+            ),
+            if (selected)
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
+                child: const Icon(Icons.check, color: Colors.white, size: 16),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dueAndPointsCard() {
+    return _card(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label('📅 Due Date'),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: _pickDate,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _border, width: 2),
+                    ),
+                    child: Text(
+                      _dueDate == null ? 'Pick a date' : DateFormat('MMM d, yyyy').format(_dueDate!),
+                      style: TextStyle(
+                          fontSize: 14,
+                          color: _dueDate == null ? const Color(0xFF9CA3AF) : const Color(0xFF333333)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label('🏆 Points'),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _pointsCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: _input('100'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card({required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _border, width: 2),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(title,
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF333333))),
-              ),
-              if (trailing != null) trailing,
-            ],
-          ),
-          const SizedBox(height: 14),
-          child,
-        ],
-      ),
+      child: child,
     );
   }
 
   Widget _label(String text) => Text(text,
-      style: const TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280)));
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF4B5563)));
 
   InputDecoration _input(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF9CA3AF)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _border, width: 2),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _border, width: 2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _accent, width: 2),
         ),
       );
 }
