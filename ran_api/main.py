@@ -40,7 +40,7 @@ load_dotenv()
 import shutil
 
 import recommendation
-from .routers.generation import router as generation_router
+from routers.generation import router as generation_router
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
@@ -1477,7 +1477,7 @@ def class_explain(req: ClassExplainRequest):
 
 # ─── Teacher assignments (Today's Challenge) ─────────────────────────────────
 
-from . import assignments
+import assignments
 
 
 def _bearer(authorization: str | None) -> str | None:
