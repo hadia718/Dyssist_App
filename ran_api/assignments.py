@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from .recommendation import activity_name, get_supabase
+from recommendation import activity_name, get_supabase
 
 TYPE = "assignment"
 
