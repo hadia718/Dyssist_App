@@ -1,14 +1,14 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
-from ..services.generation_pipeline import (
+from services.generation_pipeline import (
     generate_rung_batch,
     stage_candidates,
     approve_word,
     reject_word,
     supabase,
 )
-from ..services.notifications import notify_admin_new_batch
+from services.notifications import notify_admin_new_batch
 
 router = APIRouter(prefix="/generation", tags=["generation"])
 
