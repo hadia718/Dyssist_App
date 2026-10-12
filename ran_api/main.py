@@ -39,7 +39,7 @@ load_dotenv()
 
 import shutil
 
-from . import recommendation
+import recommendation
 from .routers.generation import router as generation_router
 
 # ─── App ──────────────────────────────────────────────────────────────────────
