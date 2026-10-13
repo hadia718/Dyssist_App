@@ -44,7 +44,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   bool _showPinSheet = false;
   String _pin = '';
   String _pinError = '';
-  String? _parentPin; // null = no PIN set (skip verification)
+  bool _hasParentPin = false; // false = no PIN set (skip verification)
   bool _pinLoaded = false;
   String _selectedCategory = 'All';
 
@@ -125,21 +125,25 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   Future<void> _loadParentPin() async {
     try {
-      final user = authService.currentUser;
-      if (user == null) { setState(() => _pinLoaded = true); return; }
-      final data = await supabase
-          .from('profiles')
-          .select('pin')
-          .eq('id', user.id)
-          .maybeSingle();
+      if (authService.currentUser == null) {
+        setState(() => _pinLoaded = true);
+        return;
+      }
+      final has = await supabase.rpc('has_parent_pin') as bool;
       if (mounted) {
         setState(() {
-          _parentPin = data?['pin'] as String?; // null if not set
+          _hasParentPin = has;
           _pinLoaded = true;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _pinLoaded = true);
+      // Fail closed: if we can't tell, require the PIN sheet.
+      if (mounted) {
+        setState(() {
+          _hasParentPin = true;
+          _pinLoaded = true;
+        });
+      }
     }
   }
 
@@ -151,29 +155,40 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   }
 
 
-  void _handlePinInput(String digit) {
-    if (_pin.length < 4) {
+  Future<void> _handlePinInput(String digit) async {
+    if (_pin.length >= 4) return;
+    setState(() {
+      _pin += digit;
+      _pinError = '';
+    });
+    if (_pin.length < 4) return;
+
+    final entered = _pin;
+    String result;
+    try {
+      result = await supabase
+          .rpc('verify_parent_pin', params: {'p_pin': entered}) as String;
+    } catch (_) {
+      result = 'error';
+    }
+    if (!mounted) return;
+
+    if (result == 'ok') {
       setState(() {
-        _pin += digit;
+        _showPinSheet = false;
+        _pin = '';
         _pinError = '';
       });
-      if (_pin.length == 4) {
-        Future.delayed(const Duration(milliseconds: 100), () {
-          if (_pin == (_parentPin ?? '')) {
-            setState(() {
-              _showPinSheet = false;
-              _pin = '';
-              _pinError = '';
-            });
-            widget.onSwitchToParentDashboard?.call();
-          } else {
-            setState(() {
-              _pinError = 'Incorrect PIN. Try again.';
-              _pin = '';
-            });
-          }
-        });
-      }
+      widget.onSwitchToParentDashboard?.call();
+    } else {
+      setState(() {
+        _pinError = result == 'locked'
+            ? 'Too many tries. Please wait a few minutes.'
+            : result == 'error'
+            ? 'Something went wrong. Try again.'
+            : 'Incorrect PIN. Try again.';
+        _pin = '';
+      });
     }
   }
 
@@ -476,9 +491,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               GestureDetector(
                 onTap: () {
                   if (!_pinLoaded) return; // wait until PIN is fetched
-                  if (_parentPin == null || _parentPin!.isEmpty) {
-                    // No PIN set — go directly to parent dashboard
-                    widget.onSwitchToParentDashboard?.call();
+                  if (!_hasParentPin) {
+                    // No PIN yet: a parent must create one from the profile screen.
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            'Ask a parent to set up the Parent PIN first.'),
+                      ),
+                    );
                   } else {
                     setState(() => _showPinSheet = true);
                   }

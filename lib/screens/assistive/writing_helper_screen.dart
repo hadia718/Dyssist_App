@@ -47,6 +47,10 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
     super.initState();
     context.read<CompanionController>().updateScreenContext({
       'screen': 'writing_helper',
+      'inputSource': 'type',
+      'correctionMode': _mode,
+      'description': 'Child is on the Writing Helper, about to type, '
+          'upload a photo of, or draw some writing to get checked.',
     });
   }
   @override
@@ -62,6 +66,18 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
   void _switchSource(_InputSource source) {
     setState(() {
       _source = source;
+    });
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'writing_helper',
+      'inputSource': source.name,
+      'correctionMode': _mode,
+      'description': switch (source) {
+        _InputSource.type => 'Child switched to typing their writing.',
+        _InputSource.photo => 'Child switched to uploading a photo of '
+            'their writing.',
+        _InputSource.draw => 'Child switched to drawing their writing '
+            'by hand.',
+      },
     });
   }
 
@@ -206,6 +222,22 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
         _resultBySource[source] = result;
         _isCheckingBySource[source] = false;
       });
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'writing_helper',
+        'inputSource': source.name,
+        'correctionMode': _mode,
+        'hasChanges': result.hasChanges,
+        'description': result.hasChanges
+            ? 'Child just checked their writing and got some suggested '
+            'corrections.'
+            : 'Child just checked their writing and it came back clean, '
+            'no corrections needed.',
+      });
+      if (result.hasChanges) {
+        context.read<CompanionController>().reportWrongAnswer();
+      } else {
+        context.read<CompanionController>().reportCorrectAnswer();
+      }
     } on WritingHelperApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -314,7 +346,16 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       final selected = _mode == value;
       return Expanded(
         child: GestureDetector(
-          onTap: () => setState(() => _mode = value),
+          onTap: () {
+            setState(() => _mode = value);
+            context.read<CompanionController>().updateScreenContext({
+              'screen': 'writing_helper',
+              'inputSource': _source.name,
+              'correctionMode': value,
+              'description': 'Child switched Writing Helper to '
+                  '"$value" correction mode.',
+            });
+          },
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(

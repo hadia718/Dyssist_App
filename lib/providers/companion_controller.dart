@@ -18,17 +18,25 @@ enum CompanionAnimationState {
   celebrating,
   encouraging,
   resting,
+  // Mouth-flapping loop shown while a reply is actually being read aloud
+  // by TTS. The character widget cycles its own art frames for this —
+  // the controller just needs to turn it on/off at the right moments.
+  talking,
 }
 
 class CompanionMessage {
   final String text;
   final bool fromChild;
   final DateTime time;
+  // True for local "something went wrong" messages — shown to the child but
+  // never sent back to the AI as part of the conversation memory.
+  final bool isError;
 
   CompanionMessage({
     required this.text,
     required this.fromChild,
     DateTime? time,
+    this.isError = false,
   }) : time = time ?? DateTime.now();
 }
 
@@ -40,7 +48,39 @@ class CompanionController extends ChangeNotifier {
     CompanionApiService? api,
     TtsService? tts,
   })  : _api = api ?? companionApiService,
-        _tts = tts ?? TtsService();
+        _tts = tts ?? TtsService() {
+    // Keep Lexi's talking animation locked to the real audio: it starts
+    // exactly when the engine starts speaking and stops exactly when it
+    // finishes (or errors out), regardless of how long the text was.
+    _tts.onStart = () => _setAnimation(CompanionAnimationState.talking);
+    _tts.onComplete = () {
+      if (_animationState == CompanionAnimationState.talking) {
+        _setAnimation(CompanionAnimationState.idle);
+      }
+    };
+    _tts.onError = (_) {
+      if (_animationState == CompanionAnimationState.talking) {
+        _setAnimation(CompanionAnimationState.idle);
+      }
+    };
+
+    // Friendly, child-like voice instead of the phone's default (male) one.
+    // Fire-and-forget: speak() re-applies it before every reply anyway.
+    // ignore: unawaited_futures
+    _tts.useCompanionVoice();
+  }
+
+  /// Stops any reply that is currently being read aloud and returns the
+  /// character to idle. Used when the chat closes, the child leaves, the
+  /// "speak replies" switch is turned off, or a new message is sent.
+  void stopSpeaking() {
+    // ignore: unawaited_futures
+    _tts.stop();
+    if (_animationState == CompanionAnimationState.talking) {
+      _animationState = CompanionAnimationState.idle;
+      notifyListeners();
+    }
+  }
 
   // ── Identity ──────────────────────────────────────────────
   String? _childId;
@@ -54,6 +94,7 @@ class CompanionController extends ChangeNotifier {
   bool get speakRepliesAloud => _speakRepliesAloud;
   void setSpeakRepliesAloud(bool value) {
     _speakRepliesAloud = value;
+    if (!value) stopSpeaking();
     notifyListeners();
   }
 
@@ -67,6 +108,7 @@ class CompanionController extends ChangeNotifier {
 
   void closeChat() {
     _isChatOpen = false;
+    stopSpeaking(); // closing the chat must silence the voice
     notifyListeners();
   }
 
@@ -117,6 +159,13 @@ class CompanionController extends ChangeNotifier {
   void clearScreenContext() {
     _screenContext = {};
     _wrongStreak = 0;
+    // The overlay is hidden on the screen we're leaving to, so make sure
+    // nothing keeps talking (and the chat doesn't pop back open later).
+    if (_isChatOpen) {
+      closeChat();
+    } else {
+      stopSpeaking();
+    }
   }
 
   // ── Proactive nudging ─────────────────────────────────────
@@ -157,6 +206,30 @@ class CompanionController extends ChangeNotifier {
     );
   }
 
+  // ── Short-term memory ─────────────────────────────────────
+  // How many recent messages the bot gets to see, and how old they may be.
+  static const int _memoryMessages = 8;
+  static const Duration _memoryMaxAge = Duration(minutes: 30);
+
+  /// The last few real conversation turns (child + companion), oldest first.
+  /// Skips the built-in welcome message and local error messages.
+  List<Map<String, String>> _buildHistory() {
+    final cutoff = DateTime.now().subtract(_memoryMaxAge);
+    final turns = _messages
+        .skip(1) // the hard-coded "Hi! I'm here to help..." greeting
+        .where((m) => !m.isError && m.time.isAfter(cutoff))
+        .toList();
+    final recent = turns.length > _memoryMessages
+        ? turns.sublist(turns.length - _memoryMessages)
+        : turns;
+    return recent
+        .map((m) => {
+      'role': m.fromChild ? 'child' : 'companion',
+      'text': m.text,
+    })
+        .toList();
+  }
+
   // ── Sending a real message ────────────────────────────────
   Future<void> sendMessage(String text) async {
     if (text.trim().isEmpty) return;
@@ -169,6 +242,14 @@ class CompanionController extends ChangeNotifier {
       return;
     }
 
+    // Build the short-term memory BEFORE adding the new message, so the
+    // new message isn't sent twice (the server adds it itself). Lives only
+    // in this list, which disappears when the app is closed.
+    final history = _buildHistory();
+
+    // Don't let the previous reply keep talking over the new question.
+    stopSpeaking();
+
     if (isVisibleToChild) {
       _messages.add(CompanionMessage(text: text, fromChild: true));
     }
@@ -180,19 +261,27 @@ class CompanionController extends ChangeNotifier {
         childId: _childId!,
         message: text,
         context: _screenContext,
+        history: history,
       );
 
       _messages.add(CompanionMessage(text: reply, fromChild: false));
-      _setAnimation(CompanionAnimationState.idle);
 
-      if (_speakRepliesAloud) {
-        // Fire-and-forget: speak() doesn't block on the full utterance,
-        // and TtsService.speak() already handles its own init/errors.
+      // Only read it aloud if the chat is still open — if the child closed
+      // it while we were waiting, the reply is kept in the history silently.
+      if (_speakRepliesAloud && _isChatOpen) {
+        // Don't force idle here — the onStart handler wired in the
+        // constructor will switch to `talking` the instant the engine
+        // actually begins speaking, and onComplete brings her back to
+        // idle when she's done. Fire-and-forget: speak() doesn't block,
+        // and TtsService already handles its own init/errors.
         // ignore: unawaited_futures
         _tts.speak(reply);
+      } else {
+        _setAnimation(CompanionAnimationState.idle);
       }
     } on CompanionApiException catch (e) {
-      _messages.add(CompanionMessage(text: e.message, fromChild: false));
+      _messages.add(CompanionMessage(
+          text: e.message, fromChild: false, isError: true));
       _setAnimation(CompanionAnimationState.idle);
     } finally {
       _isWaitingForReply = false;

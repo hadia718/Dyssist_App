@@ -20,7 +20,9 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:provider/provider.dart';
 
+import '../../../providers/companion_controller.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/sound_smash_storage_service.dart';
@@ -281,6 +283,10 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       _unlockedLevel = unlocked;
       _loadingProgress = false;
     });
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_smash_level_select',
+      'description': 'Child is choosing a level, no round started yet.',
+    });
   }
 
   Future<void> _startLevel(int level) async {
@@ -320,6 +326,16 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     _setUpRound(rounds.first);
   }
 
+
+
+  void _backToLevelSelect() {
+    setState(() => _screen = 0);
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_smash_level_select',
+      'description': 'Child is choosing a level, no round started yet.',
+    });
+  }
+
   Future<void> _finishSession() async {
     final accuracy =
     _rounds.isNotEmpty ? (_correctCount / _rounds.length) * 100.0 : 0.0;
@@ -348,6 +364,15 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
 
     if (!mounted) return;
     setState(() => _screen = 2);
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_smash_results',
+      'level': _activeLevel,
+      'correctCount': _correctCount,
+      'totalRounds': _rounds.length,
+      'passed': passed,
+      'description': 'Child just finished a Sound Smash round and is '
+          'looking at their results.',
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -495,6 +520,16 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       _carBusy = false;
       _preRoundWordHintUsed = false;
       _hintIconVisible = false;
+    });
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_smash',
+      'level': _activeLevel,
+      'word': round.word.wordText,
+      'roundNumber': _roundIdx + 1,
+      'totalRounds': _rounds.length,
+      'description': 'Child is dragging scrambled sound tiles onto the car '
+          'in the right order, then matching a picture to the word.',
     });
 
     _roundStopwatch
@@ -707,6 +742,12 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       }
     });
 
+    if (isCorrect) {
+      context.read<CompanionController>().reportCorrectAnswer();
+    } else {
+      context.read<CompanionController>().reportWrongAnswer();
+    }
+
     await SoundSmashStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: round.word.id,
@@ -830,7 +871,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     if (_rounds.isEmpty) {
       return Column(
         children: [
-          _topBar('Sound Smash', onBack: () => setState(() => _screen = 0)),
+          _topBar('Sound Smash', onBack: _backToLevelSelect),
           const Expanded(
             child: Center(
               child: Padding(
@@ -853,7 +894,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       children: [
         _topBar(
           'Level $_activeLevel',
-          onBack: () => setState(() => _screen = 0),
+          onBack: _backToLevelSelect,
           trailing: Padding(
             padding: const EdgeInsets.only(right: 4),
             child: Text(
@@ -1245,7 +1286,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
 
     return Column(
       children: [
-        _topBar('Results', onBack: () => setState(() => _screen = 0)),
+        _topBar('Results', onBack: _backToLevelSelect),
         Expanded(
           child: Center(
             child: Padding(
@@ -1280,7 +1321,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
                   const SizedBox(height: 12),
                   _resultButton(
                     'Back to Map 🗺️',
-                        () => setState(() => _screen = 0),
+                    _backToLevelSelect,
                     filled: false,
                   ),
                 ],

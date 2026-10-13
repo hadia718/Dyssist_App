@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../../services/auth_service.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 class AuthScreen extends StatefulWidget {
   final String? role;       // null when opened from login flow (role resolved from DB)
@@ -91,16 +92,11 @@ class _AuthScreenState extends State<AuthScreen>
     });
 
     try {
-      if (!_isSignUp &&
+      if (kDebugMode &&
+          !_isSignUp &&
           _emailController.text.trim() == 'teacher@test.com' &&
           _passwordController.text.trim() == 'teacher123') {
         await _navigateAfterLogin('teacher');
-        return;
-      }
-      if (!_isSignUp &&
-          _emailController.text.trim() == 'admin@test.com' &&
-          _passwordController.text.trim() == 'admin123') {
-        await _navigateAfterLogin('admin');
         return;
       }
       if (_isSignUp) {

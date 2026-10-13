@@ -40,6 +40,9 @@ class SkillTags {
   static const String rhymeIp = 'rhyme_ip';
   static const String rhymeEn = 'rhyme_en';
   static const String rhymeUn = 'rhyme_un';
+  static const String vowelTeamOo = 'vowel_team_oo';
+  static const String vowelTeamAy = 'vowel_team_ay';
+  static const String chunkIngEnding = 'chunk_ing_ending';
 
   // 2. Decoding & CVC
   static const String cvcShortA = 'cvc_short_a';
@@ -76,6 +79,7 @@ class SkillTags {
 
   // 7. RAN / Pattern Detective
   static const String ranPatternDetection = 'ran_pattern_detection';
+  static const String patternWordMatching = 'pattern_word_matching';
 
   // Registry Mapping for Parent Dashboard & AI Explanations
   static final Map<String, SkillTagInfo> registry = {
@@ -117,6 +121,10 @@ class SkillTags {
     clozeTense: SkillTagInfo(tag: clozeTense, displayName: 'Verb Tense Fill-in-Blank', domain: SkillDomains.comprehension),
     sentenceSlot: SkillTagInfo(tag: sentenceSlot, displayName: 'Sentence Slot Completion', domain: SkillDomains.comprehension),
     sightWordReversal: SkillTagInfo(tag: sightWordReversal, displayName: 'Sight Word Reversals (b/d, was/saw)', domain: SkillDomains.sightWords),
+    vowelTeamOo: SkillTagInfo(tag: vowelTeamOo, displayName: '"oo" Vowel Team', domain: SkillDomains.phonics),
+    vowelTeamAy: SkillTagInfo(tag: vowelTeamAy, displayName: '"ay" Vowel Team', domain: SkillDomains.phonics),
+    chunkIngEnding: SkillTagInfo(tag: chunkIngEnding, displayName: '"ing" Ending', domain: SkillDomains.phonics),
+    patternWordMatching: SkillTagInfo(tag: patternWordMatching, displayName: 'Word Matching (RAN)', domain: SkillDomains.ran),
   };
 
   static String getDisplayName(String tag) {

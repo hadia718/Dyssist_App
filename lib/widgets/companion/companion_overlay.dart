@@ -36,6 +36,11 @@ const Set<String> _companionVisibleRoutes = {
   AppRoutes.wordMachine,
   AppRoutes.soundToSpell,
   AppRoutes.starCatcher,
+  AppRoutes.soundSmash,
+  AppRoutes.soundDetective,
+  AppRoutes.letterTrace,
+  AppRoutes.readingTime,
+  AppRoutes.readingBook,
   // Assessments get the character too, per the brief — "in a lighter,
   // quieter form." Visibility is the same here; if you want it to look
   // different (e.g. smaller, no proactive nudges) during assessments,

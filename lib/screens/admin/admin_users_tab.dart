@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../services/admin_service.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -54,28 +55,183 @@ class UserData {
   });
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
+// ─── Mapping real rows to UserData ───────────────────────────────────────────
 
-const _mockUsers = [
-  UserData(id: '1', dyssistId: 'DYS-STU-8472', name: 'Emma Rodriguez', email: 'emma.r@family.com', phone: '+1 (555) 123-4567', role: UserRole.child, status: UserStatus.active, avatar: '👧', linkedAccount: 'Sarah Wilson', linkedAccountType: 'Parent', engagementScore: 87, activityCompletion: 92, peerAverage: 78, location: 'New York, NY', joinDate: 'Jan 15, 2024', lastActive: '2 hours ago', flaggedInteractions: [], stats: UserStats(lessonsCompleted: 45, totalLessons: 50, accuracyRate: 94, streakDays: 12)),
-  UserData(id: '2', dyssistId: 'DYS-TCH-2341', name: 'Marcus Johnson', email: 'mjohnson@school.edu', phone: '+1 (555) 234-5678', role: UserRole.teacher, status: UserStatus.active, avatar: '👨‍🏫', linkedAccount: 'Riverside Elementary', linkedAccountType: 'Grade 3', engagementScore: 95, activityCompletion: 88, peerAverage: 82, location: 'Boston, MA', joinDate: 'Sep 1, 2023', lastActive: '30 min ago', flaggedInteractions: [], stats: UserStats(lessonsCompleted: 120, totalLessons: 140, accuracyRate: 91, streakDays: 45)),
-  UserData(id: '3', dyssistId: 'DYS-STU-5129', name: 'Noah Martinez', email: 'noah.m@family.com', phone: '+1 (555) 345-6789', role: UserRole.child, status: UserStatus.flagged, avatar: '👦', linkedAccount: 'Jennifer Martinez', linkedAccountType: 'Parent', engagementScore: 42, activityCompletion: 35, peerAverage: 78, location: 'Los Angeles, CA', joinDate: 'Feb 20, 2024', lastActive: '3 days ago',
-      flaggedInteractions: [
-        FlaggedInteraction(date: '2 days ago', type: 'Speech Accuracy Drop', description: 'Pronunciation accuracy declined from 85% to 52% in last session', severity: FlagSeverity.high),
-        FlaggedInteraction(date: '1 week ago', type: 'Irregular Activity Pattern', description: 'Long periods of inactivity during learning sessions', severity: FlagSeverity.medium),
-      ],
-      stats: UserStats(lessonsCompleted: 12, totalLessons: 50, accuracyRate: 58, streakDays: 2)),
-  UserData(id: '4', dyssistId: 'DYS-PAR-7733', name: 'Sarah Wilson', email: 'sarah.wilson@email.com', phone: '+1 (555) 456-7890', role: UserRole.parent, status: UserStatus.active, avatar: '👩', linkedAccount: 'Emma Rodriguez, Lucas Wilson', linkedAccountType: '2 Children', engagementScore: 78, activityCompletion: 82, peerAverage: 75, location: 'New York, NY', joinDate: 'Jan 10, 2024', lastActive: '1 hour ago', flaggedInteractions: [], stats: UserStats(lessonsCompleted: 0, totalLessons: 0, accuracyRate: 0, streakDays: 0)),
-  UserData(id: '5', dyssistId: 'DYS-SCH-1001', name: 'Riverside Elementary', email: 'admin@riverside.edu', phone: '+1 (555) 567-8901', role: UserRole.school, status: UserStatus.active, avatar: '🏫', linkedAccount: '127 Students, 12 Teachers', linkedAccountType: 'Institution', engagementScore: 91, activityCompletion: 89, peerAverage: 85, location: 'Boston, MA', joinDate: 'Aug 15, 2023', lastActive: '15 min ago', flaggedInteractions: [], stats: UserStats(lessonsCompleted: 0, totalLessons: 0, accuracyRate: 0, streakDays: 0)),
-  UserData(id: '6', dyssistId: 'DYS-TCH-4512', name: 'Olivia Chen', email: 'ochen@school.edu', phone: '+1 (555) 678-9012', role: UserRole.teacher, status: UserStatus.active, avatar: '👩‍🏫', linkedAccount: 'Lincoln Academy', linkedAccountType: 'Grade 2', engagementScore: 88, activityCompletion: 91, peerAverage: 82, location: 'San Francisco, CA', joinDate: 'Oct 5, 2023', lastActive: '1 hour ago', flaggedInteractions: [], stats: UserStats(lessonsCompleted: 98, totalLessons: 110, accuracyRate: 93, streakDays: 32)),
-  UserData(id: '7', dyssistId: 'DYS-STU-9201', name: 'Sophia Brown', email: 'sophia.b@family.com', phone: '+1 (555) 789-0123', role: UserRole.child, status: UserStatus.pending, avatar: '👧', linkedAccount: 'Michael Brown', linkedAccountType: 'Parent', engagementScore: 0, activityCompletion: 0, peerAverage: 78, location: 'Chicago, IL', joinDate: '1 day ago', lastActive: 'Never', flaggedInteractions: [], stats: UserStats(lessonsCompleted: 0, totalLessons: 0, accuracyRate: 0, streakDays: 0)),
-  UserData(id: '8', dyssistId: 'DYS-PAR-5521', name: 'Jennifer Martinez', email: 'jmartinez@email.com', phone: '+1 (555) 890-1234', role: UserRole.parent, status: UserStatus.active, avatar: '👩', linkedAccount: 'Noah Martinez', linkedAccountType: '1 Child', engagementScore: 65, activityCompletion: 70, peerAverage: 75, location: 'Los Angeles, CA', joinDate: 'Feb 18, 2024', lastActive: '2 days ago',
-      flaggedInteractions: [
-        FlaggedInteraction(date: '3 days ago', type: 'Low Monitoring Activity', description: 'Has not reviewed child progress reports in 2 weeks', severity: FlagSeverity.low),
-      ],
-      stats: UserStats(lessonsCompleted: 0, totalLessons: 0, accuracyRate: 0, streakDays: 0)),
-];
+UserRole _roleFromString(String? r) {
+  switch (r) {
+    case 'teacher': return UserRole.teacher;
+    case 'admin':   return UserRole.admin;
+    case 'school':  return UserRole.school;
+    default:        return UserRole.parent;
+  }
+}
 
+String _avatarFor(UserRole role) {
+  switch (role) {
+    case UserRole.teacher: return '👩‍🏫';
+    case UserRole.admin:   return '🛡️';
+    case UserRole.school:  return '🏫';
+    case UserRole.child:   return '🧒';
+    case UserRole.parent:  return '👩';
+  }
+}
+
+String _dyssistId(UserRole role, String id) {
+  const prefix = {
+    UserRole.child: 'STU', UserRole.parent: 'PAR', UserRole.teacher: 'TCH',
+    UserRole.admin: 'ADM', UserRole.school: 'SCH',
+  };
+  return 'DYS-${prefix[role]}-${id.substring(0, 4).toUpperCase()}';
+}
+
+String _displayName(Map<String, dynamic> p) {
+  final n = (p['full_name'] as String?)?.trim() ?? '';
+  if (n.isNotEmpty) return n;
+  final e = (p['email'] as String?) ?? '';
+  return e.contains('@') ? e.split('@').first : 'Unnamed';
+}
+
+String _fmtDate(DateTime? t) {
+  if (t == null) return '—';
+  const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  final l = t.toLocal();
+  return '${m[l.month - 1]} ${l.day}, ${l.year}';
+}
+
+String _ago(DateTime? t) {
+  if (t == null) return 'Never';
+  final d = DateTime.now().difference(t.toLocal());
+  if (d.inMinutes < 1) return 'Just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24) return '${d.inHours} hours ago';
+  if (d.inDays < 30) return '${d.inDays} days ago';
+  return _fmtDate(t);
+}
+
+DateTime? _parseTs(dynamic v) => v == null ? null : DateTime.tryParse(v.toString());
+
+List<UserData> _buildUsers(
+    List<Map<String, dynamic>> profiles,
+    List<Map<String, dynamic>> children,
+    List<Map<String, dynamic>> childStats,
+    List<Map<String, dynamic>> childFlags) {
+  const noStats = UserStats(lessonsCompleted: 0, totalLessons: 0, accuracyRate: 0, streakDays: 0);
+
+  int toInt(dynamic v) => v == null ? 0 : (v as num).round();
+
+  final statsByChild = <String, Map<String, dynamic>>{};
+  final completions = <int>[];
+  for (final s in childStats) {
+    statsByChild[s['child_id'] as String] = s;
+    final t = toInt(s['sessions_total']);
+    if (t > 0) completions.add((100 * toInt(s['sessions_completed']) / t).round());
+  }
+  final peerAvg = completions.isEmpty
+      ? 0
+      : (completions.reduce((a, b) => a + b) / completions.length).round();
+
+  const sourceLabels = {
+    'ran': 'Rapid naming (RAN)',
+    'writing': 'Writing sample',
+    'assessment': 'Screening assessment',
+  };
+  final flagsByChild = <String, List<FlaggedInteraction>>{};
+  for (final f in childFlags) {
+    final sev = toInt(f['severity']);
+    (flagsByChild[f['child_id'] as String] ??= []).add(FlaggedInteraction(
+      date: _fmtDate(_parseTs(f['flagged_at'])),
+      type: '${sourceLabels[f['source']] ?? f['source']}: ${f['risk_level']}',
+      description: (f['detail'] as String?) ?? '',
+      severity: sev >= 2 ? FlagSeverity.high : FlagSeverity.medium,
+    ));
+  }
+  final nameById = <String, String>{};
+  for (final p in profiles) {
+    nameById[p['id'] as String] = _displayName(p);
+  }
+  final kidsByParent = <String, List<String>>{};
+  for (final c in children) {
+    final pid = c['parent_id'] as String?;
+    if (pid != null) (kidsByParent[pid] ??= []).add(c['name'] as String);
+  }
+
+  final users = <UserData>[];
+
+  for (final p in profiles) {
+    final id = p['id'] as String;
+    final role = _roleFromString(p['role'] as String?);
+    String? linked;
+    String? linkedType;
+    if (role == UserRole.parent) {
+      final kids = kidsByParent[id] ?? [];
+      linked = kids.isEmpty ? null : kids.join(', ');
+      linkedType = kids.length == 1 ? '1 Child' : '${kids.length} Children';
+    } else if (role == UserRole.teacher) {
+      linked = p['school_name'] as String?;
+      linkedType = p['class_name'] as String?;
+    }
+    users.add(UserData(
+      id: id,
+      dyssistId: _dyssistId(role, id),
+      name: _displayName(p),
+      email: (p['email'] as String?) ?? '',
+      phone: '—',
+      role: role,
+      status: p['email_confirmed'] == true ? UserStatus.active : UserStatus.pending,
+      avatar: _avatarFor(role),
+      linkedAccount: linked,
+      linkedAccountType: linkedType,
+      engagementScore: 0,
+      activityCompletion: 0,
+      peerAverage: 0,
+      location: '—',
+      joinDate: _fmtDate(_parseTs(p['created_at'])),
+      lastActive: _ago(_parseTs(p['last_sign_in_at'])),
+      flaggedInteractions: const [],
+      stats: noStats,
+    ));
+  }
+
+  for (final c in children) {
+    final id = c['id'] as String;
+    final pid = c['parent_id'] as String?;
+    final st = statsByChild[id];
+    final total = toInt(st?['sessions_total']);
+    final done = toInt(st?['sessions_completed']);
+    final activeDays = toInt(st?['active_days_30d']);
+    final flags = flagsByChild[id] ?? const <FlaggedInteraction>[];
+    final isFlagged = flags.any((f) => f.severity == FlagSeverity.high);
+    users.add(UserData(
+      id: id,
+      dyssistId: _dyssistId(UserRole.child, id),
+      name: c['name'] as String,
+      email: '—',
+      phone: '—',
+      role: UserRole.child,
+      status: isFlagged ? UserStatus.flagged : UserStatus.active,
+      avatar: _avatarFor(UserRole.child),
+      linkedAccount: pid == null ? null : nameById[pid],
+      linkedAccountType: 'Parent',
+      engagementScore: (100 * activeDays / 30).round().clamp(0, 100),
+      activityCompletion: total == 0 ? 0 : (100 * done / total).round(),
+      peerAverage: peerAvg,
+      location: '—',
+      joinDate: _fmtDate(_parseTs(c['created_at'])),
+      lastActive: st == null ? 'No activity yet' : _ago(_parseTs(st['last_session_at'])),
+      flaggedInteractions: flags,
+      stats: st == null
+          ? noStats
+          : UserStats(
+        lessonsCompleted: done,
+        totalLessons: total,
+        accuracyRate: toInt(st['avg_accuracy']),
+        streakDays: toInt(st['streak_days']),
+      ),
+    ));
+  }
+
+  return users;
+}
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 Map<String, dynamic> _roleConfig(UserRole role) {
@@ -119,8 +275,47 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
   String? _actionMenuUser;
   bool _showCreateModal = false;
 
+  List<UserData> _users = [];
+  bool _loading = true;
+  String? _error;
+  String? _statsWarning;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
+
+  Future<void> _loadUsers() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      String? statsWarning;
+      final results = await Future.wait([
+        AdminService.listProfiles(),
+        AdminService.listChildren(),
+        AdminService.childStats().catchError((Object e) {
+          statsWarning = e.toString();
+          return <Map<String, dynamic>>[];
+        }),
+        AdminService.childFlags().catchError((Object e) {
+          statsWarning = e.toString();
+          return <Map<String, dynamic>>[];
+        }),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _users = _buildUsers(results[0], results[1], results[2], results[3]);
+        _statsWarning = statsWarning;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
   List<UserData> get _filteredUsers {
-    var result = _mockUsers.toList();
+    var result = _users.toList();
     switch (_activeFilter) {
       case FilterType.children: result = result.where((u) => u.role == UserRole.child).toList(); break;
       case FilterType.teachers: result = result.where((u) => u.role == UserRole.teacher).toList(); break;
@@ -180,7 +375,24 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
         children: [
           const Text('👥 User Management Console',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
+          Text(
+            _loading
+                ? 'Loading…'
+                : 'Showing ${_filteredUsers.length} of ${_users.length} '
+                '(${_users.where((u) => u.role != UserRole.child).length} accounts + '
+                '${_users.where((u) => u.role == UserRole.child).length} children)',
+            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+          ),
+          if (_statsWarning != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Some stats could not be loaded: $_statsWarning',
+                style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444)),
+              ),
+            ),
+          const SizedBox(height: 12),
 
           // Search
           Container(
@@ -262,6 +474,23 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
   }
 
   Widget _buildUserList() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Could not load users',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(_error!, textAlign: TextAlign.center),
+          ),
+          TextButton(onPressed: _loadUsers, child: const Text('Retry')),
+        ]),
+      );
+    }
     final users = _filteredUsers;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -371,8 +600,8 @@ class _UserRow extends StatelessWidget {
               ),
             ),
 
-            // Engagement bar (hidden on narrow)
-            if (MediaQuery.of(context).size.width > 400) ...[
+            // Engagement bar (children only; hidden on narrow)
+            if (user.role == UserRole.child && MediaQuery.of(context).size.width > 400) ...[
               const SizedBox(width: 12),
               SizedBox(
                 width: 100,
@@ -577,7 +806,8 @@ class _UserProfileModal extends StatelessWidget {
                           ),
                           const SizedBox(height: 16),
 
-                          // Activity bar chart
+                        // Activity bar chart (children only)
+                        if (user.role == UserRole.child) ...[
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
@@ -600,6 +830,7 @@ class _UserProfileModal extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
+                        ],
 
                           // Flagged interactions
                           Container(
@@ -615,7 +846,7 @@ class _UserProfileModal extends StatelessWidget {
                                 const Row(children: [
                                   Icon(Icons.warning_amber_outlined, size: 20, color: Color(0xFFEF4444)),
                                   SizedBox(width: 8),
-                                  Text('Flagged AI Interactions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                  Text('Screening Flags', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
                                 ]),
                                 const SizedBox(height: 12),
                                 if (user.flaggedInteractions.isEmpty)
@@ -624,8 +855,8 @@ class _UserProfileModal extends StatelessWidget {
                                     child: Column(children: [
                                       Icon(Icons.shield_outlined, size: 48, color: Color(0xFF10B981)),
                                       SizedBox(height: 8),
-                                      Text('No Issues Detected', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
-                                      Text('This user has a clean activity record', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                                      Text('No elevated screening results', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
+                                      Text('No moderate or high-risk screening on record', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
                                     ]),
                                   ))
                                 else

@@ -7,6 +7,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'supabase_client.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CompanionApiException implements Exception {
   final String message;
@@ -25,6 +26,10 @@ class CompanionApiService {
     required String childId,
     required String message,
     Map<String, dynamic>? context,
+    // Recent chat turns kept in memory by CompanionController, so the bot
+    // can follow along ("where?" -> where is the game we just discussed).
+    // Each item: {'role': 'child' | 'companion', 'text': '...'}
+    List<Map<String, String>>? history,
   }) async {
     try {
       final response = await supabase.functions.invoke(
@@ -33,6 +38,7 @@ class CompanionApiService {
           'childId': childId,
           'message': message,
           'context': context,
+          if (history != null) 'history': history,
         },
       );
 
