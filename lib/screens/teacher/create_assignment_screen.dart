@@ -42,6 +42,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   String? _link;
   ({String url, String name})? _file;
   bool _uploading = false;
+  bool _requireSubmission = false;
   _Audience _audience = _Audience.wholeClass;
   String? _grade;
   final Set<String> _pickedChildIds = {};
@@ -71,13 +72,15 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   bool get _canSubmit =>
       !_saving && !_uploading && _hasMaterial && _selectedChildIds.isNotEmpty;
 
-  /// A game, a file or a link — any one is enough to assign.
-  bool get _hasMaterial => _activityCode != null || _file != null || _link != null;
+  /// A game, a file, a link or a request to hand in work — any one is
+  /// enough to assign.
+  bool get _hasMaterial =>
+      _activityCode != null || _file != null || _link != null || _requireSubmission;
 
   /// Why Assign is disabled, shown when the teacher taps it anyway.
   String? get _missingReason {
     if (_uploading) return 'Wait for the file to finish uploading.';
-    if (!_hasMaterial) return 'Add a file, a link or a Dyssist Game.';
+    if (!_hasMaterial) return 'Add a file, a link or a Dyssist Game, or ask students to submit a file.';
     if (_selectedChildIds.isEmpty) return 'Choose who to assign it to.';
     return null;
   }
@@ -134,6 +137,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
         points: int.tryParse(_pointsCtrl.text.trim()),
         fileUrl: _file?.url,
         fileName: _file?.name,
+        requiresSubmission: _requireSubmission,
       );
       if (!mounted) return;
       final n = ids.length;
@@ -457,9 +461,26 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               ],
             ),
           ],
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: _requireSubmission ? const Color(0xFFE0E7FF) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _requireSubmission ? _accent : _border, width: 2),
+            ),
+            child: SwitchListTile(
+              value: _requireSubmission,
+              activeColor: _accent,
+              onChanged: (v) => setState(() => _requireSubmission = v),
+              title: const Text('📤 Students submit a file',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              subtitle: const Text('They upload their work and you can open it from the assignment.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+            ),
+          ),
           if (!_hasMaterial) ...[
             const SizedBox(height: 10),
-            const Text('Add a file, a link or a Dyssist game to assign.',
+            const Text('Add a file, a link or a Dyssist game, or ask students to submit a file.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
           ],
         ],
