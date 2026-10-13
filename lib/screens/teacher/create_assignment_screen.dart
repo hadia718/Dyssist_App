@@ -35,6 +35,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   List<Map<String, dynamic>> _children = [];
   bool _loading = true;
   bool _saving = false;
+  String? _loadError;
 
   String? _activityCode;
   int _level = 1;
@@ -68,7 +69,18 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   }
 
   bool get _canSubmit =>
-      !_saving && !_uploading && _activityCode != null && _selectedChildIds.isNotEmpty;
+      !_saving && !_uploading && _hasMaterial && _selectedChildIds.isNotEmpty;
+
+  /// A game, a file or a link — any one is enough to assign.
+  bool get _hasMaterial => _activityCode != null || _file != null || _link != null;
+
+  /// Why Assign is disabled, shown when the teacher taps it anyway.
+  String? get _missingReason {
+    if (_uploading) return 'Wait for the file to finish uploading.';
+    if (!_hasMaterial) return 'Add a file, a link or a Dyssist Game.';
+    if (_selectedChildIds.isEmpty) return 'Choose who to assign it to.';
+    return null;
+  }
 
   @override
   void initState() {
@@ -89,12 +101,21 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   }
 
   Future<void> _load() async {
-    final children = await TeacherAssignmentService.allChildren();
-    if (!mounted) return;
-    setState(() {
-      _children = children;
-      _loading = false;
-    });
+    try {
+      final children = await TeacherAssignmentService.allChildren();
+      if (!mounted) return;
+      setState(() {
+        _children = children;
+        _loadError = children.isEmpty ? 'The server returned no students.' : null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -104,7 +125,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     try {
       await TeacherAssignmentService.create(
         childIds: ids,
-        activityCode: _activityCode!,
+        activityCode: _activityCode,
         levelNumber: _level,
         note: _noteCtrl.text,
         dueDate: _dueDate,
@@ -118,7 +139,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
       final n = ids.length;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-            'Assigned ${activityDisplayName(_activityCode!)} to $n ${n == 1 ? 'student' : 'students'}.'),
+            'Assigned ${_assignedName()} to $n ${n == 1 ? 'student' : 'students'}.'),
       ));
       // Back to the dashboard's Assignments tab, which lists it.
       Navigator.pop(context, true);
@@ -129,6 +150,13 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
         content: Text("Couldn't save the assignment: $e"),
       ));
     }
+  }
+
+  String _assignedName() {
+    final title = _titleCtrl.text.trim();
+    if (title.isNotEmpty) return title;
+    if (_activityCode != null) return activityDisplayName(_activityCode!);
+    return _file?.name ?? 'the link';
   }
 
   Future<void> _pickDate() async {
@@ -317,7 +345,16 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
           ),
           GestureDetector(
-            onTap: _canSubmit ? _submit : null,
+            onTap: () {
+              if (_canSubmit) {
+                _submit();
+                return;
+              }
+              final reason = _missingReason;
+              if (reason != null) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+              }
+            },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               decoration: BoxDecoration(
@@ -420,9 +457,9 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               ],
             ),
           ],
-          if (_activityCode == null) ...[
+          if (!_hasMaterial) ...[
             const SizedBox(height: 10),
-            const Text('Pick a Dyssist game to assign.',
+            const Text('Add a file, a link or a Dyssist game to assign.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
           ],
         ],
@@ -483,6 +520,32 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
         children: [
           _label('Assign To'),
           const SizedBox(height: 12),
+          if (_loadError != null)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFCA5A5)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text("Couldn't load students: $_loadError",
+                        style: const TextStyle(fontSize: 13, color: Color(0xFFB91C1C))),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => _loading = true);
+                      _load();
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           _audienceOption(
             emoji: '👥',
             title: 'Whole Class',

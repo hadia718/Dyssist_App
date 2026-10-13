@@ -13,8 +13,10 @@ This process reads and writes with the service role key, so no RLS change is
 needed. Teacher endpoints verify the caller's Supabase access token and that
 their profile role is 'teacher'; the teacher id is never taken from the body.
 
-"Done" is not stored: an assignment is done once the child has a completed
-activity_session for that game after it was assigned.
+A game assignment is done once the child has a completed activity_session
+for that game after it was assigned. An assignment with only a file or link
+(no game) is done once the child taps "Mark as completed", which stores
+`completed_at` in its metadata.
 """
 
 from __future__ import annotations
@@ -63,7 +65,7 @@ def all_children() -> list[dict[str, Any]]:
 def create(
     teacher: dict[str, Any],
     child_ids: list[str],
-    activity_code: str,
+    activity_code: str | None,
     level_number: int,
     note: str | None,
     due_date: str | None,
@@ -80,7 +82,8 @@ def create(
         "children",
         {"select": "id,name,parent_id", "id": f"in.({','.join(child_ids)})"},
     )
-    game = activity_name(activity_code)
+    activity_code = (activity_code or "").strip() or None
+    game = activity_name(activity_code) if activity_code else None
     level = max(1, min(3, int(level_number or 1)))
     note = (note or "").strip() or None
     title = (title or "").strip() or None
@@ -91,7 +94,11 @@ def create(
     for c in children:
         if not c.get("parent_id"):
             continue
-        body = f"{teacher_name} set {c['name']} a challenge: {game}, Level {level}."
+        if game:
+            body = f"{teacher_name} set {c['name']} a challenge: {game}, Level {level}."
+        else:
+            task = title or file_name or "some reading"
+            body = f"{teacher_name} set {c['name']} a task: {task}."
         if note:
             body += f' "{note}"'
         rows.append({
@@ -193,6 +200,7 @@ def _to_api(row: dict[str, Any], done: bool) -> dict[str, Any]:
         "points": m.get("points"),
         "file_url": m.get("file_url"),
         "file_name": m.get("file_name"),
+        "completed_at": m.get("completed_at"),
     }
 
 
@@ -207,7 +215,8 @@ def _with_done(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for r in items:
             code = (r.get("metadata") or {}).get("activity_code")
             created = _parse(r["created_at"])
-            done = any(c == code and _parse(t) > created for c, t in played)
+            done = bool((r.get("metadata") or {}).get("completed_at")) or (
+                bool(code) and any(c == code and _parse(t) > created for c, t in played))
             out.append(_to_api(r, done))
     return out
 
@@ -224,6 +233,33 @@ def for_child(child_id: str) -> list[dict[str, Any]]:
         },
     )
     return [a for a in _with_done(rows) if not a["is_done"]]
+
+
+def mark_done(assignment_id: str, child_id: str) -> None:
+    """The child's "Mark as completed" for a file/link assignment."""
+    sb = get_supabase()
+    rows = sb.select(
+        "notifications",
+        {
+            "select": "id,metadata",
+            "id": f"eq.{assignment_id}",
+            "type": f"eq.{TYPE}",
+            "metadata->>child_id": f"eq.{child_id}",
+        },
+    )
+    if not rows:
+        raise LookupError("Assignment not found.")
+    metadata = {**(rows[0].get("metadata") or {}),
+                "completed_at": datetime.now(timezone.utc).isoformat()}
+    r = httpx.patch(
+        f"{sb.rest}/notifications",
+        params={"id": f"eq.{assignment_id}"},
+        headers=sb.headers,
+        json={"metadata": metadata},
+        timeout=sb.timeout,
+    )
+    if r.status_code >= 400:
+        raise RuntimeError(f"update failed ({r.status_code}): {r.text}")
 
 
 def for_teacher(teacher: dict[str, Any]) -> list[dict[str, Any]]:

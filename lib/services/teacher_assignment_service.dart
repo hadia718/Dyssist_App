@@ -9,9 +9,11 @@
 // child's parent, so the parent is notified too. Teacher calls send the
 // signed-in user's access token; the server checks the teacher role.
 //
-// An assignment is "done" once the child has a completed session of that
+// A game assignment is "done" once the child has a completed session of that
 // game after it was assigned — worked out on the server from
 // activity_sessions rather than stored, so it matches what was played.
+// A file/link assignment with no game is done once the child taps
+// "Mark as completed" ([TeacherAssignmentService.markDone]).
 
 import 'dart:convert';
 
@@ -78,10 +80,17 @@ class TeacherAssignment {
     );
   }
 
+  /// Only a file and/or link to work through, no game to play.
+  bool get isMaterialOnly => activityCode.isEmpty;
+
   String get activityName => activityDisplayName(activityCode);
 
-  /// "Sound Smash, Level 2"
-  String get activityLabel => '$activityName, Level $levelNumber';
+  /// "Sound Smash, Level 2", or what to open for a file/link assignment.
+  String get activityLabel {
+    if (!isMaterialOnly) return '$activityName, Level $levelNumber';
+    if (fileUrl != null) return fileName ?? 'File';
+    return 'Link';
+  }
 
   /// The teacher's title if they gave one, else the game and level.
   String get displayTitle => title ?? activityLabel;
@@ -235,19 +244,17 @@ class TeacherAssignmentService {
   }
 
   /// Every child, for the teacher's picker (agreed: all children).
+  /// Throws with a readable message on failure, so the picker can say why
+  /// it is empty.
   static Future<List<Map<String, dynamic>>> allChildren() async {
-    try {
-      final r = await http
-          .get(_uri('/assignments/children'), headers: _authHeaders)
-          .timeout(_timeout);
-      if (r.statusCode == 200) {
-        return List<Map<String, dynamic>>.from(jsonDecode(r.body) as List);
-      }
+    final r = await http
+        .get(_uri('/assignments/children'), headers: _authHeaders)
+        .timeout(_timeout);
+    if (r.statusCode != 200) {
       debugPrint('[TeacherAssignments] children: ${_detail(r)}');
-    } catch (e) {
-      debugPrint('[TeacherAssignments] children load failed: $e');
+      throw Exception(_detail(r));
     }
-    return [];
+    return List<Map<String, dynamic>>.from(jsonDecode(r.body) as List);
   }
 
   /// Uploads a teacher's attachment; returns (url, name). Throws with a
@@ -267,7 +274,7 @@ class TeacherAssignmentService {
   /// One assignment per child. Throws with a readable message on failure.
   static Future<void> create({
     required List<String> childIds,
-    required String activityCode,
+    String? activityCode,
     required int levelNumber,
     String? note,
     DateTime? dueDate,
@@ -311,13 +318,27 @@ class TeacherAssignmentService {
         return [
           for (final j in jsonDecode(r.body) as List)
             TeacherAssignment.fromJson(j as Map<String, dynamic>),
-        ].where((a) => a.activityCode.isNotEmpty).toList();
+        ]
+            .where((a) => !a.isMaterialOnly || a.fileUrl != null || a.link != null)
+            .toList();
       }
       debugPrint('[TeacherAssignments] pending: ${_detail(r)}');
     } catch (e) {
       debugPrint('[TeacherAssignments] pending load failed: $e');
     }
     return const [];
+  }
+
+  /// The child's "Mark as completed" for a file/link assignment.
+  static Future<void> markDone(String assignmentId, String childId) async {
+    final r = await http
+        .post(
+          _uri('/assignments/$assignmentId/complete'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'child_id': childId}),
+        )
+        .timeout(_timeout);
+    if (r.statusCode != 200) throw Exception(_detail(r));
   }
 
   /// The teacher's own assignments, newest first, with done/not done.

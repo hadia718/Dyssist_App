@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../../widgets/child_side_nav.dart';
@@ -952,6 +953,23 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(c.subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+                if (c.assignment case final a? when a.isMaterialOnly) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (a.fileUrl != null)
+                        _materialButton('📄 Open file', const Color(0xFFE0E7FF), const Color(0xFF4338CA),
+                            () => _openUrl(a.fileUrl!)),
+                      if (a.link != null)
+                        _materialButton('🔗 Open link', const Color(0xFFDBEAFE), const Color(0xFF1D4ED8),
+                            () => _openUrl(a.link!)),
+                      _materialButton('✓ Mark as completed', const Color(0xFF10B981), Colors.white,
+                          () => _markDone(a)),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -960,7 +978,23 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     );
   }
 
+  Widget _materialButton(String label, Color bg, Color fg, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+        child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+      ),
+    );
+  }
+
   Future<void> _startChallenge(_Challenge c) async {
+    final a = c.assignment;
+    if (a != null && a.isMaterialOnly) {
+      await _openUrl(a.fileUrl ?? a.link!);
+      return;
+    }
     final route = AppRoutes.routeForActivity(c.activityCode);
     if (route == null) {
       _handleTabChange('learn');
@@ -969,6 +1003,32 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     await Navigator.pushNamed(context, route, arguments: {'childId': _childId});
     // The finished session updates done/not done and the recommendation.
     if (mounted) _loadRecommendation();
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url.contains('://') ? url : 'https://$url');
+    final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't open that. Ask a grown-up for help.")),
+      );
+    }
+  }
+
+  Future<void> _markDone(TeacherAssignment a) async {
+    try {
+      await TeacherAssignmentService.markDone(a.id, _childId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Great job! Marked as completed 🎉')),
+      );
+      _loadRecommendation();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Couldn't save that. Try again. ($e)")),
+      );
+    }
   }
 
   /// Child-facing wording for each of the three states. None of them invent
@@ -1007,7 +1067,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     final out = <_Challenge>[];
     final seen = <String>{};
     void add(_Challenge c) {
-      if (out.length < _challengeCount && seen.add(c.activityCode)) out.add(c);
+      final key = c.assignment?.isMaterialOnly == true ? 'assignment:${c.assignment!.id}' : c.activityCode;
+      if (out.length < _challengeCount && seen.add(key)) out.add(c);
     }
 
     // Leave at least one slot for a recommended game, so the Start Challenge
@@ -1016,11 +1077,12 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     for (final a in _teacherAssignments.take(_challengeCount - 1)) {
       add(_Challenge(
         activityCode: a.activityCode,
-        label: a.activityLabel,
+        label: a.isMaterialOnly ? a.displayTitle : a.activityLabel,
         subtitle: a.note == null
             ? 'From your teacher'
             : 'From your teacher: “${a.note}”',
         isAssignment: true,
+        assignment: a,
       ));
     }
     final rec = _recommendation;
@@ -1597,11 +1659,15 @@ class _Challenge {
   /// Set by a teacher, as opposed to picked by the Recommendation Engine.
   final bool isAssignment;
 
+  /// The teacher's assignment behind this row, if any.
+  final TeacherAssignment? assignment;
+
   const _Challenge({
     required this.activityCode,
     required this.label,
     required this.subtitle,
     this.isDone = false,
     this.isAssignment = false,
+    this.assignment,
   });
 }

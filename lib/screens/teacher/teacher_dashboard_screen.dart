@@ -81,6 +81,8 @@ class _AssignmentBatch {
       a.activityCode == first.activityCode &&
       a.levelNumber == first.levelNumber &&
       a.note == first.note &&
+      a.fileUrl == first.fileUrl &&
+      a.link == first.link &&
       a.dueDate == first.dueDate &&
       first.createdAt.difference(a.createdAt).abs() < const Duration(minutes: 1);
 

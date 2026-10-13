@@ -1488,7 +1488,7 @@ def _bearer(authorization: str | None) -> str | None:
 
 class CreateAssignmentRequest(BaseModel):
     child_ids: list[str]
-    activity_code: str
+    activity_code: str | None = None
     level_number: int = 1
     note: str | None = None
     due_date: str | None = None
@@ -1543,6 +1543,8 @@ def create_assignment(
 ):
     try:
         teacher = assignments.teacher_from_token(_bearer(authorization))
+        if not (req.activity_code or req.link or req.file_url):
+            raise HTTPException(status_code=400, detail="Add a game, a file or a link.")
         n = assignments.create(
             teacher,
             req.child_ids,
@@ -1559,6 +1561,8 @@ def create_assignment(
         return {"created": n}
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(
@@ -1618,6 +1622,23 @@ def teacher_class_analytics(authorization: str | None = Header(default=None)):
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+class CompleteAssignmentRequest(BaseModel):
+    child_id: str
+
+
+@app.post("/assignments/{assignment_id}/complete")
+def complete_assignment(assignment_id: str, req: CompleteAssignmentRequest):
+    """A child marks a file/link assignment as completed."""
+    try:
+        assignments.mark_done(assignment_id, req.child_id)
+        return {"completed": True}
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Could not update: {e}")
 
 
 @app.get("/assignments/child/{child_id}")

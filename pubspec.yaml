@@ -39,6 +39,7 @@ dependencies:
   app_links: ^6.3.3
   pdf: ^3.11.1
   printing: ^5.13.1
+  url_launcher: ^6.3.0
   
   # Speech & Audio
   record: ^6.2.0
