@@ -83,8 +83,8 @@ import 'package:provider/provider.dart';
 
 import '../../../providers/companion_controller.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/letter_trace_storage_service.dart';
-import '../../../services/skill_tags.dart';
 import '../../../theme/app_theme.dart';
 
 const Color _ink = Color(0xFF3E3226);
@@ -502,8 +502,8 @@ class LetterTraceScreen extends StatefulWidget {
 
 class _LetterTraceScreenState extends State<LetterTraceScreen>
     with TickerProviderStateMixin {
-  static const double _coverageThreshold = 0.72;
-  static const double _tolerance = 0.11; // normalized (0..1) distance
+  static const double _coverageThreshold = 0.6;
+  static const double _tolerance = 0.13; // normalized (0..1) distance
 
   static const _sand1 = Color(0xFFF3E6C8);
   static const _sand2 = Color(0xFFE7D3A4);
@@ -682,15 +682,21 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       passed: allCategoriesPassed,
     );
 
-    if (allCategoriesPassed && _activeLevel < 3) {
-      await ActivityProgressService.unlockLevel(
+    final activityId = await ActivityProgressService.getActivityId(
+      LetterTraceStorageService.activityCode,
+    );
+    if (activityId != null) {
+      await ActivityService.finishSession(
+        childId: widget.childId,
+        activityId: activityId,
+        levelNumber: _activeLevel,
+        passed: allCategoriesPassed,
+      );
+      final unlocked = await ActivityProgressService.getUnlockedLevel(
         childId: widget.childId,
         activityCode: LetterTraceStorageService.activityCode,
-        level: _activeLevel + 1,
-        ageBand: LetterTraceStorageService.ageBandForLevel(_activeLevel + 1),
       );
-      if (mounted)
-        setState(() => _unlockedLevel = max(_unlockedLevel, _activeLevel + 1));
+      if (mounted) setState(() => _unlockedLevel = unlocked);
     }
 
     if (mounted) {
@@ -713,9 +719,12 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   TraceScaffoldMode _questScaffoldForCurrentUnit() {
     if (_units.isEmpty) return TraceScaffoldMode.full;
     final frac = _unitIdx / _units.length;
-    if (frac < 0.4) return TraceScaffoldMode.full;
-    if (frac < 0.7) return TraceScaffoldMode.dots;
-    return TraceScaffoldMode.blank;
+    if (_activeLevel == 1) {
+      if (frac < 0.3) return TraceScaffoldMode.full;
+      if (frac < 0.6) return TraceScaffoldMode.dots;
+      return TraceScaffoldMode.blank;
+    }
+    return frac < 0.5 ? TraceScaffoldMode.dots : TraceScaffoldMode.blank;
   }
 
   static const List<TraceScaffoldMode> _supportLevels = [
@@ -843,9 +852,14 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       // (e.g. a crossbar) ends up with the same point density as a much
       // longer one (e.g. a diagonal leg), which is what caused Dots mode
       // to look clumped on short strokes and sparse/disconnected on long
-      // ones. ~18px of on-canvas travel between points reads as an even,
-      // natural dot spacing regardless of the stroke's length.
-      const double targetSpacing = 18.0;
+      // ones. This set is deliberately DENSE (~11px spacing) because it
+      // now doubles as: (a) the Full-mode guide — a near-continuous trail
+      // of small dots, the max-support tier for younger kids — and (b)
+      // the reference used for grading in every mode. Dots mode renders a
+      // sparser SUBSET of these same points (see `_SandTracePainter`)
+      // rather than a separately-generated set, so the two visual modes
+      // always agree on where the "real" letter is.
+      const double targetSpacing = 11.0;
       final metrics = path.computeMetrics().toList();
       for (final metric in metrics) {
         if (metric.length == 0) continue;
@@ -936,8 +950,8 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     // there's no guide to follow, but nowhere near the old 2.5x — that
     // made the whole check nearly meaningless.
     final tolerance = switch (_scaffoldMode) {
-      TraceScaffoldMode.blank => _tolerance * 1.3,
-      TraceScaffoldMode.dots => _tolerance * 1.1,
+      TraceScaffoldMode.blank => _tolerance * 1.35,
+      TraceScaffoldMode.dots => _tolerance * 1.15,
       TraceScaffoldMode.full => _tolerance,
     };
 
@@ -970,37 +984,26 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     // is very often started from a different point entirely.
     final startPoint = _completedTrailStrokes.first.first;
     final startOk =
-        (startPoint - _guideSamples.first).distance < tolerance * 1.8;
+        (startPoint - _guideSamples.first).distance < tolerance * 2.2;
 
     // Blank/Test mode is the real recall check, so it should NOT be more
     // lenient than Full/Dots on coverage — only the point-distance
     // tolerance gets a small bump for natural wobble (above). Loosening
     // the pass threshold instead (the old 0.4x) is what let almost
     // anything through.
+    //
+    // requiredRecall/requiredPrecision are deliberately generous: the
+    // goal is "did they draw roughly the right SHAPE," not "did they
+    // touch literally every guide dot." A correct trace with a few gaps
+    // (skipped a dot, cut a corner slightly) should still pass — it's
+    // the combination of low recall AND low precision AND a wrong start
+    // point that flags an actually different letter or a scribble.
     final requiredRecall = _coverageThreshold;
-    final requiredPrecision = 0.6;
+    final requiredPrecision = 0.45;
 
     final passed = recall >= requiredRecall &&
         precision >= requiredPrecision &&
         startOk;
-
-String _mapLetterTraceSkillTag(String tag) {
-  switch (tag) {
-    case 'capital_formation':
-    case 'lowercase_formation':
-    case 'harder_letter':
-    case 'joining':
-    case 'tricky_pair':
-    case 'practice':
-      return SkillTags.letterFormation;
-    case 'word_bridge':
-    case 'word_writing':
-    case 'sentence_writing':
-      return SkillTags.soundBasedWriting;
-    default:
-      return tag.isNotEmpty ? tag : SkillTags.letterFormation;
-  }
-}
 
     _cellStopwatch.stop();
     final unit = _units[_unitIdx];
@@ -1010,7 +1013,7 @@ String _mapLetterTraceSkillTag(String tag) {
     await LetterTraceStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: unit.logWordId,
-      skillTag: _mapLetterTraceSkillTag(unit.skillTagForLog),
+      skillTag: unit.skillTagForLog,
       targetText: unit.displayLabel,
       wasCorrect: passed,
       usedHint: _usedHintThisCell,
@@ -1423,10 +1426,24 @@ String _mapLetterTraceSkillTag(String tag) {
   // ── Beach & Ocean UI Helpers ─────────────────────────────────────────
 
   Widget _buildHighlightedWord(String word, String targetChar) {
+    // Defensive: guard against any mismatch between `word` and
+    // `targetChar` lengths so this can never throw a RangeError from a
+    // substring() call with an out-of-bounds end index — generalized to
+    // targetLower's actual length instead of assuming it's always 1
+    // character, and every substring bound is clamped to word.length.
+    if (word.isEmpty || targetChar.isEmpty) {
+      return Text(word,
+          style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: Color(0xFF3E3226)));
+    }
+
     final targetLower = targetChar.toLowerCase();
     final index = word.toLowerCase().indexOf(targetLower);
+    final matchEnd = index + targetLower.length;
 
-    if (index == -1) {
+    if (index == -1 || matchEnd > word.length) {
       return Text(word,
           style: const TextStyle(
               fontWeight: FontWeight.bold,
@@ -1435,8 +1452,8 @@ String _mapLetterTraceSkillTag(String tag) {
     }
 
     final before = word.substring(0, index);
-    final matched = word.substring(index, index + 1);
-    final after = word.substring(index + 1);
+    final matched = word.substring(index, matchEnd);
+    final after = matchEnd < word.length ? word.substring(matchEnd) : '';
 
     return RichText(
       textAlign: TextAlign.center,
@@ -1712,7 +1729,20 @@ String _mapLetterTraceSkillTag(String tag) {
         final availableWidth = constraints.maxWidth;
         final availableHeight = constraints.maxHeight;
 
-        final canvasSide = min(availableWidth * 0.58, availableHeight * 0.90);
+        // Reserve space for the fixed-width side columns FIRST, then size
+        // the canvas from whatever's left. Previously canvasSide was
+        // computed independently of the side columns' widths, so on
+        // narrower phones the three columns combined could exceed the
+        // screen width and overflow (the "RIGHT OVERFLOWED BY n PIXELS"
+        // hazard stripe). Wrapping the side columns in Flexible below is
+        // a second safety net even if this estimate is slightly off.
+        const double sideColumnWidth = 80.0; // wooden card / flashcard col
+        const double horizontalChrome = 10 * 2 + 8 * 2; // padding + gaps
+        final reserved = sideColumnWidth * 2 + horizontalChrome;
+        final canvasSide = min(
+          max(120.0, availableWidth - reserved),
+          availableHeight * 0.85,
+        );
 
         return Stack(
           children: [
@@ -1726,15 +1756,19 @@ String _mapLetterTraceSkillTag(String tag) {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildWoodenTargetCard(cell.char),
-                    ],
+                  Flexible(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildWoodenTargetCard(cell.char),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildTraceCanvas(cell, canvasSide),
                       if (!_isPracticeMode &&
@@ -1744,20 +1778,23 @@ String _mapLetterTraceSkillTag(String tag) {
                       ],
                     ],
                   ),
-                  const Spacer(),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final card in cards)
-                        GestureDetector(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            _playCellAudio(cell);
-                          },
-                          child:
-                          _buildFlashcard(card.word, card.emoji, cell.char),
-                        ),
-                    ],
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final card in cards)
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              _playCellAudio(cell);
+                            },
+                            child: _buildFlashcard(
+                                card.word, card.emoji, cell.char),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -2369,18 +2406,28 @@ class _SandTracePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5;
 
-        // guideSamples are now already spaced at an even ~18px arc-length
-        // interval per stroke (see `_resampleStrokes`) — Dots mode draws
-        // every sample directly instead of re-sampling a fixed count
-        // across the whole concatenated array, which used to blend
-        // adjacent strokes' spacing together and cause clumping.
-        for (final p in guideSamples) {
-          final pt = _denorm(p, size);
+        // `guideSamples` is the dense ~11px-spaced set (same one used for
+        // Full mode and for grading). Dots mode deliberately shows fewer,
+        // bigger waypoint dots — a lighter support tier than Full — by
+        // taking every 3rd point (~33px spacing) instead of drawing all
+        // of them. Grading is unaffected: it always checks against the
+        // full dense `guideSamples`, not whatever subset is on screen.
+        for (var i = 0; i < guideSamples.length; i += 3) {
+          final pt = _denorm(guideSamples[i], size);
+          canvas.drawCircle(pt, 5.5, dotPaint);
+          canvas.drawCircle(pt, 5.5, whiteOutlinePaint);
+        }
+        // Always include the very last point so the final waypoint isn't
+        // dropped when the stroke count doesn't divide evenly by 3.
+        if ((guideSamples.length - 1) % 3 != 0) {
+          final pt = _denorm(guideSamples.last, size);
           canvas.drawCircle(pt, 5.5, dotPaint);
           canvas.drawCircle(pt, 5.5, whiteOutlinePaint);
         }
       } else {
-        // Full mode: clear dark dots on top of sand
+        // Full mode: the dense trail — every point, small dots, so it
+        // reads as "dots with more dots in between" — the max-support
+        // tier for younger kids.
         final guidePaint = Paint()
           ..color = const Color(0xFF2C1E11)
               .withValues(alpha: (0.55 * guideOpacity).clamp(0.2, 0.8))

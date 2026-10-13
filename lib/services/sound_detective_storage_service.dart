@@ -27,6 +27,8 @@
 
 import 'package:flutter/foundation.dart';
 import 'activity_progress_service.dart';
+import 'activity_service.dart';
+import 'skill_tags.dart';
 import 'supabase_client.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -421,16 +423,16 @@ class SoundDetectiveStorageService {
   }) async {
     if (sessionId == null) return;
     try {
-      await supabase.from('activity_attempts').insert({
-        'session_id': sessionId,
-        'word_id': wordId,
-        'skill_tag': skillTag,
-        'target_text': targetText,
-        'was_correct': wasCorrect,
-        'used_hint': usedHint,
-        if (selectedAnswer != null) 'selected_answer': selectedAnswer,
-        if (responseTimeMs != null) 'response_time_ms': responseTimeMs,
-      });
+      await ActivityService.logAttempt(
+        sessionId: sessionId,
+        wordId: wordId,
+        skillTag: skillTag,
+        targetText: targetText,
+        wasCorrect: wasCorrect,
+        selectedAnswer: selectedAnswer ?? '',
+        responseTimeMs: responseTimeMs ?? 0,
+        usedHint: usedHint,
+      );
     } catch (e) {
       debugPrint('Error logging Sound Detective attempt: $e');
     }

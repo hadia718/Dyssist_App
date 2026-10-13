@@ -3,6 +3,8 @@ Dyssist Assessment API
   - /analyze-ran   : RAN assessment (Groq Whisper large-v3) supporting colors, animals, shapes.
   - /analyze-writing: Handwriting dyslexia detection (SVM-RBF, 7 visual features)
   - /transcribe    : Simple speech-to-text for Phonics modules
+  - /writing-helper: Spelling/grammar corrections with kid-friendly explanations
+  - /recommendation: What a child should practise next, + the "Why?" explanation
 Deploy to Render.com (free tier) — set GROQ_API_KEY as environment variable.
 """
 
@@ -25,14 +27,20 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 from skimage.metrics import structural_similarity as ssim
 
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from groq import Groq
 from dotenv import load_dotenv
+
+# Load .env BEFORE importing modules that read environment variables.
+load_dotenv("assets/.env")
+load_dotenv()
+
 import shutil
 
-# Load environment variables from .env
-load_dotenv()
+import recommendation
+from routers.generation import router as generation_router
 
 # ─── App ──────────────────────────────────────────────────────────────────────
 
@@ -41,6 +49,8 @@ app = FastAPI(
     description="RAN assessment using Groq Whisper large-v3 + Handwriting analysis backend",
     version="2.0.0",
 )
+
+app.include_router(generation_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -303,8 +313,159 @@ def extract_all_writing_features(image_path: str) -> dict:
         "text_density":           extract_text_density(binary),
         "reversal_mean_symmetry": extract_reversal_mean_symmetry(binary),
         "erasure_blob_count":     extract_erasure_blob_count(gray, binary),
-        "word_gap_std":           extract_word_gap_std(binary),
+        "word_gap_std":            extract_word_gap_std(binary),
     }
+
+
+def is_likely_handwriting(binary) -> bool:
+    """
+    Lightweight input gate for the handwriting assessment.
+
+    The dyslexia model was trained on handwriting samples, not arbitrary
+    photographs. Reject images that do not contain enough text-like ink
+    components distributed across multiple horizontal writing bands.
+    """
+    if binary is None or binary.size == 0:
+        return False
+
+    height, width = binary.shape
+    if height < 150 or width < 150:
+        return False
+
+    contours, _ = cv2.findContours(
+        binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+    )
+
+    text_components = []
+    for c in contours:
+        area = cv2.contourArea(c)
+        x, y, w, h = cv2.boundingRect(c)
+        if (
+            12 <= area <= 2500
+            and 4 <= h <= max(80, int(height * 0.25))
+            and 2 <= w <= max(100, int(width * 0.20))
+        ):
+            text_components.append((x, y, w, h, area))
+
+    if len(text_components) < 12:
+        return False
+
+    row_ink = np.sum(binary > 0, axis=1).astype(np.float32)
+    row_threshold = max(width * 0.01, float(np.max(row_ink)) * 0.08)
+    active_rows = row_ink > row_threshold
+
+    kernel_h = max(3, min(15, height // 100))
+    row_mask = active_rows.astype(np.uint8).reshape(-1, 1)
+    row_mask = cv2.morphologyEx(
+        row_mask,
+        cv2.MORPH_CLOSE,
+        np.ones((kernel_h, 1), np.uint8),
+    ).ravel()
+
+    bands = 0
+    in_band = False
+    for active in row_mask:
+        if active and not in_band:
+            bands += 1
+            in_band = True
+        elif not active:
+            in_band = False
+
+    if bands < 2:
+        return False
+
+    centers_x = np.array([x + w / 2 for x, y, w, h, a in text_components])
+    centers_y = np.array([y + h / 2 for x, y, w, h, a in text_components])
+
+    x_span = float(np.ptp(centers_x)) if len(centers_x) else 0.0
+    y_span = float(np.ptp(centers_y)) if len(centers_y) else 0.0
+
+    if x_span < width * 0.15 or y_span < height * 0.08:
+        return False
+
+    areas = np.array(
+        [a for x, y, w, h, a in text_components],
+        dtype=np.float32,
+    )
+    small_ratio = float(np.mean(areas < 900))
+    if small_ratio < 0.45:
+        return False
+
+    return True
+
+
+def is_handwriting_with_vision(image_path: str) -> bool:
+    """
+    Fallback handwriting check for images that do not pass the lightweight
+    OpenCV gate.
+
+    This is intentionally used only when the OpenCV check fails, allowing
+    natural/cursive handwriting that is difficult for contour heuristics
+    to pass while still rejecting unrelated photographs.
+    """
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        return False
+
+    try:
+        with open(image_path, "rb") as f:
+            image_b64 = base64.b64encode(f.read()).decode("utf-8")
+
+        ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
+        if ext == "jpg":
+            ext = "jpeg"
+
+        payload = {
+            "model": "openrouter/free",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": (
+                                "Look only at the uploaded image. "
+                                "Does it contain actual handwritten text written "
+                                "by a person on paper? "
+                                "Ignore app UI, printed text, typed text, "
+                                "notebook lines, borders, and decorative marks. "
+                                "Return exactly YES if clearly handwritten text "
+                                "is visible, otherwise return exactly NO. "
+                                "Do not guess."
+                            ),
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/{ext};base64,{image_b64}"
+                            },
+                        },
+                    ],
+                }
+            ],
+            "temperature": 0,
+        }
+
+        resp = httpx.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=45,
+        )
+
+        if resp.status_code != 200:
+            return False
+
+        data = resp.json()
+        text = data["choices"][0]["message"]["content"].strip().upper()
+
+        return text == "YES"
+
+    except Exception:
+        return False
 
 
 def check_image_quality(gray) -> str:
@@ -328,6 +489,12 @@ def analyse_writing(image_path: str) -> dict:
     """Full writing analysis pipeline."""
     gray, binary = preprocess_writing_image(image_path)
     image_quality = check_image_quality(gray)
+
+    if image_quality == "unreadable":
+        raise ValueError("Please attach a handwriting image.")
+
+    if not is_likely_handwriting(binary) and not is_handwriting_with_vision(image_path):
+        raise ValueError("Please attach a handwriting image.")
 
     features = extract_all_writing_features(image_path)
     feature_vector = np.array([[features[f] for f in WRITING_FEATURES]])
@@ -517,8 +684,8 @@ AGE_NORMS: dict[int, tuple[float, float]] = {
     14: ( 5.8, 1.2),
 }
 
-HESITATION_MULTIPLIER  = 2.0   # pause > 2× student's own mean → hesitation
-ABSOLUTE_HESITATION_S  = 1.5   # also flag if pause > 1.5 s regardless
+HESITATION_MULTIPLIER  = 2.0
+ABSOLUTE_HESITATION_S  = 1.5
 
 
 # ─── Helper functions ─────────────────────────────────────────────────────────
@@ -609,7 +776,7 @@ def analyse_ran(
     last_item = None
     for w in all_words:
         c = map_item(w["word"], category)
-        if c is not None and c != last_item:         # None = filler, skip
+        if c is not None and c != last_item:
             spoken_items.append({
                 "item":     c,
                 "start":    w["start"],
@@ -634,7 +801,7 @@ def analyse_ran(
             if len(spoken_items) == 5:
                 break
 
-    spoken_colors = [it["item"] for it in spoken_items]   # kept for compat
+    spoken_colors = [it["item"] for it in spoken_items]
 
     # ── 3. Per-item timing ────────────────────────────────────────────────────
     audio_start = (
@@ -783,27 +950,20 @@ def analyse_ran(
     mean_artic_ms = round(statistics.mean(artic_times)) if artic_times else None
 
     return {
-        # Raw transcript
         "raw_transcription": raw_text,
-        # Category (new)
         "category":          category,
-        # Spoken sequence — new keys + legacy keys for old clients
-        "spoken_items":      spoken_colors,   # new
-        "spoken_colors":     spoken_colors,   # legacy fallback
-        "target_items":      target_items,    # new
-        "target_colors":     target_items,    # legacy fallback
-        # Timing
+        "spoken_items":      spoken_colors,
+        "spoken_colors":     spoken_colors,
+        "target_items":      target_items,
+        "target_colors":     target_items,
         "naming_time_s":     naming_time,
         "mean_pause_ms":     round(mean_pause_ms) if mean_pause_ms else None,
         "mean_artic_ms":     mean_artic_ms,
         "hesitation_threshold_ms": round(hesitation_threshold),
-        # Per-item
         "item_results":      item_results,
-        # Summary
         "accuracy_count":    accuracy_count,
         "hesitation_count":  hesitation_count,
         "error_types":       error_types,
-        # Age norms
         "student_age":       student_age,
         "norm_mean_s":       norm_mean,
         "norm_lower_s":      norm_lower,
@@ -811,7 +971,6 @@ def analyse_ran(
         "z_score":           z_score,
         "norm_status":       norm_status,
         "norm_color":        norm_color,
-        # Score
         "accuracy_pts":      accuracy_pts,
         "speed_pts":         speed_pts,
         "hesit_pts":         hesit_pts,
@@ -824,44 +983,32 @@ def analyse_ran(
 
 # ─── Writing Helper (stateless — nothing persisted server-side) ──────────────
 
-GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-# "-latest" alias: Google repoints this at a current model automatically,
-# so this doesn't go stale the way a pinned version string can (this bit
-# us twice already with pinned Groq/OpenRouter model names).
-GEMINI_TEXT_MODEL = "gemini-flash-latest"
-
-
-def _gemini_api_key() -> str:
-    api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY environment variable is not set")
-    return api_key
-
-
-def _image_mime_type(image_path: str) -> str:
-    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
-    if ext == "jpg":
-        ext = "jpeg"
-    return f"image/{ext}"
-
-
 def transcribe_handwriting_image(image_path: str) -> str:
     """
-    Use Gemini to literally transcribe a photo/drawing of a child's
-    handwriting -- including spelling errors -- so the correction step
-    below has the child's actual writing to work with, not an
-    already-cleaned-up version. Free tier, no billing required.
+    Use a free vision-capable model via OpenRouter to literally transcribe a
+    photo of a child's handwriting — including spelling errors — so the
+    correction step below has the child's actual writing to work with, not
+    an already-cleaned-up version.
     """
-    api_key = _gemini_api_key()
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY environment variable is not set")
 
     with open(image_path, "rb") as f:
         image_b64 = base64.b64encode(f.read()).decode("utf-8")
 
+    ext = Path(image_path).suffix.lower().lstrip(".") or "jpeg"
+    if ext == "jpg":
+        ext = "jpeg"
+
     payload = {
-        "contents": [
+        "model": "openrouter/free",
+        "messages": [
             {
-                "parts": [
+                "role": "user",
+                "content": [
                     {
+                        "type": "text",
                         "text": (
                             "Transcribe exactly what is handwritten in this image. "
                             "Include every spelling mistake, letter reversal, and "
@@ -869,45 +1016,44 @@ def transcribe_handwriting_image(image_path: str) -> str:
                             "anything. Return ONLY the transcribed text, nothing "
                             "else, no commentary. If nothing is legible, return an "
                             "empty string."
-                        )
+                        ),
                     },
                     {
-                        "inline_data": {
-                            "mime_type": _image_mime_type(image_path),
-                            "data": image_b64,
-                        }
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/{ext};base64,{image_b64}"},
                     },
-                ]
+                ],
             }
-        ]
+        ],
+        "temperature": 0,
     }
 
     resp = httpx.post(
-        f"{GEMINI_API_BASE}/models/{GEMINI_TEXT_MODEL}:generateContent",
-        params={"key": api_key},
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
         json=payload,
         timeout=60,
     )
 
     if resp.status_code != 200:
-        raise RuntimeError(f"Gemini transcription failed ({resp.status_code}): {resp.text}")
+        raise RuntimeError(
+            f"OpenRouter transcription failed ({resp.status_code}): {resp.text}"
+        )
 
     data = resp.json()
     try:
-        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-    except (KeyError, IndexError, TypeError) as e:
-        raise RuntimeError(f"Unexpected Gemini response shape: {e}")
+        text = data["choices"][0]["message"]["content"].strip()
+    except (KeyError, IndexError) as e:
+        raise RuntimeError(f"Unexpected OpenRouter response shape: {e}")
 
     if not text:
         raise RuntimeError(
             "Could not read any text in that photo. Try a clearer, well-lit picture."
         )
 
-    # Guard against the model occasionally handing back something that
-    # isn't a transcription at all (e.g. a stray safety-classifier reply
-    # instead of doing the requested task). Target the actual failure
-    # pattern rather than length, since legitimate writing can be a
-    # single word (a child practicing "cat", for example).
     lowered = text.lower()
     non_transcription_markers = (
         "user safety", "i cannot", "i can't", "i'm sorry", "as an ai",
@@ -996,9 +1142,6 @@ If there are no errors, return the text unchanged with an empty "changes" array.
     corrected_text = result.get("corrected_text", raw_text)
     changes = result.get("changes", [])
 
-    # Guardrail: if the model rewrote far more than it should have (a
-    # hallucinated rewrite rather than a correction pass), fall back to the
-    # child's original text untouched rather than risking a distorted result.
     similarity = difflib.SequenceMatcher(None, raw_text, corrected_text).ratio()
     if raw_text.strip() and similarity < 0.5:
         corrected_text = raw_text
@@ -1018,9 +1161,9 @@ def health():
 @app.post("/analyze-ran")
 async def analyze_ran_endpoint(
     audio:        UploadFile = File(...),
-    category:     str        = Form("colors"),   # ← NEW (default keeps old clients working)
-    target_items: str        = Form(None),        # ← NEW key
-    target_colors: str       = Form(None),        # ← legacy key still accepted
+    category:     str        = Form("colors"),
+    target_items: str        = Form(None),
+    target_colors: str       = Form(None),
     student_age:  int        = Form(9),
 ):
     """
@@ -1033,7 +1176,6 @@ async def analyze_ran_endpoint(
     - **student_age**: student's age in years
     """
 
-    # Accept either target_items (new) or target_colors (legacy)
     raw_items = target_items or target_colors
     if not raw_items:
         raise HTTPException(
@@ -1041,7 +1183,6 @@ async def analyze_ran_endpoint(
             detail="Provide target_items (or legacy target_colors) as a JSON array of 5 strings.",
         )
 
-    # Validate category
     if category not in CATEGORY_POOLS:
         raise HTTPException(
             status_code=422,
@@ -1050,7 +1191,6 @@ async def analyze_ran_endpoint(
 
     valid_pool = set(CATEGORY_POOLS[category])
 
-    # Parse and validate items
     try:
         items: list[str] = json.loads(raw_items)
         if len(items) != 5 or not all(it in valid_pool for it in items):
@@ -1063,10 +1203,11 @@ async def analyze_ran_endpoint(
         )
 
     if student_age < 5 or student_age > 18:
-        raise HTTPException(status_code=422,
-                            detail="student_age must be between 5 and 18")
+        raise HTTPException(
+            status_code=422,
+            detail="student_age must be between 5 and 18"
+        )
 
-    # Save uploaded audio
     suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_in:
         tmp_in.write(await audio.read())
@@ -1137,7 +1278,10 @@ async def analyze_writing_endpoint(
     """
     suffix = Path(image.filename or "writing.jpg").suffix or ".jpg"
     if suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
-        raise HTTPException(status_code=422, detail="Image must be jpg, jpeg, png, webp, or bmp")
+        raise HTTPException(
+            status_code=422,
+            detail="Image must be jpg, jpeg, png, webp, or bmp"
+        )
 
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(await image.read())
@@ -1146,6 +1290,8 @@ async def analyze_writing_endpoint(
     try:
         result = analyse_writing(tmp_path)
         return result
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
@@ -1173,13 +1319,21 @@ async def writing_helper_endpoint(
     - **mode**: "strict" (spelling/grammar only) | "flow" (also improves sentence flow)
     """
     if mode not in {"strict", "flow"}:
-        raise HTTPException(status_code=422, detail="mode must be 'strict' or 'flow'")
+        raise HTTPException(
+            status_code=422,
+            detail="mode must be 'strict' or 'flow'"
+        )
 
     if not text and not image:
-        raise HTTPException(status_code=422, detail="Provide either 'text' or 'image'")
+        raise HTTPException(
+            status_code=422,
+            detail="Provide either 'text' or 'image'"
+        )
+
     if text and image:
         raise HTTPException(
-            status_code=422, detail="Provide only one of 'text' or 'image', not both"
+            status_code=422,
+            detail="Provide only one of 'text' or 'image', not both"
         )
 
     tmp_path = None
@@ -1191,36 +1345,310 @@ async def writing_helper_endpoint(
                     status_code=422,
                     detail="Image must be jpg, jpeg, png, webp, or bmp",
                 )
+
             with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
                 tmp.write(await image.read())
                 tmp_path = tmp.name
+
             raw_text = transcribe_handwriting_image(tmp_path)
+
         else:
             raw_text = text.strip()
             if not raw_text:
-                raise HTTPException(status_code=422, detail="text cannot be empty")
+                raise HTTPException(
+                    status_code=422,
+                    detail="text cannot be empty"
+                )
 
         result = correct_writing(raw_text, mode)
+
         return {
             "raw_text": raw_text,
             "corrected_text": result["corrected_text"],
             "changes": result["changes"],
             "mode": mode,
         }
+
     except HTTPException:
         raise
+
     except Exception as e:
-        # Anything uncaught here would otherwise crash past FastAPI's normal
-        # response handling, which means the CORS middleware never gets to
-        # add its headers to the error response -- the browser then reports
-        # a misleading "blocked by CORS" error instead of showing what
-        # actually went wrong. Catching everything and returning a proper
-        # HTTPException keeps the response going through the normal path.
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Writing helper failed: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Writing helper failed: {e}"
+        )
+
     finally:
         if tmp_path:
             try:
                 os.unlink(tmp_path)
             except OSError:
                 pass
+
+
+# ─── Recommendation Engine ────────────────────────────────────────────────────
+
+class RefreshRequest(BaseModel):
+    child_id: str
+
+
+class ExplainRequest(BaseModel):
+    recommendation_id: str | None = None
+    child_id: str | None = None
+    question: str | None = None
+    activity_code: str | None = None
+    history: list[dict[str, str]] | None = None
+
+
+@app.get("/recommendation/{child_id}")
+def get_recommendation(child_id: str):
+    """Read the cached recommendation for a child."""
+    try:
+        return recommendation.fetch(child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Recommendation lookup failed: {e}"
+        )
+
+
+@app.post("/recommendation/refresh")
+def refresh_recommendation(req: RefreshRequest):
+    """Recompute after a session completes."""
+    try:
+        return recommendation.recompute(req.child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Recompute failed: {e}"
+        )
+
+
+@app.post("/explain")
+def explain_recommendation(req: ExplainRequest):
+    """Back the "Why?" button."""
+    if not req.recommendation_id and not req.child_id:
+        raise HTTPException(
+            status_code=422,
+            detail="Provide recommendation_id or child_id"
+        )
+
+    try:
+        return recommendation.explain(
+            recommendation_id=req.recommendation_id,
+            child_id=req.child_id,
+            question=req.question,
+            groq_client=get_groq(),
+            activity_code=req.activity_code,
+            history=req.history,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Explain failed: {e}"
+        )
+
+
+class ClassExplainRequest(BaseModel):
+    question: str | None = None
+    history: list[dict[str, str]] | None = None
+
+
+@app.post("/class-explain")
+def class_explain(req: ClassExplainRequest):
+    """Back the teacher's AI Explanation popup."""
+    try:
+        return recommendation.class_explain(
+            question=req.question,
+            history=req.history,
+            groq_client=get_groq(),
+        )
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Class explain failed: {e}"
+        )
+
+
+# ─── Teacher assignments (Today's Challenge) ─────────────────────────────────
+
+import assignments
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return None
+
+
+class CreateAssignmentRequest(BaseModel):
+    child_ids: list[str]
+    activity_code: str | None = None
+    level_number: int = 1
+    note: str | None = None
+    due_date: str | None = None
+    title: str | None = None
+    link: str | None = None
+    points: int | None = None
+    file_url: str | None = None
+    file_name: str | None = None
+
+
+@app.post("/assignments/upload")
+async def upload_assignment_file(
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None),
+):
+    """A teacher's attachment for an assignment; returns its public URL."""
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        data = await file.read()
+        return assignments.upload_file(teacher, file.filename or "file", data, file.content_type)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Upload failed: {e}")
+
+
+@app.get("/assignments/children")
+def assignment_children(authorization: str | None = Header(default=None)):
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.all_children()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+@app.get("/assignments/mine")
+def my_assignments(authorization: str | None = Header(default=None)):
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.for_teacher(teacher)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+@app.post("/assignments")
+def create_assignment(
+    req: CreateAssignmentRequest,
+    authorization: str | None = Header(default=None),
+):
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        if not (req.activity_code or req.link or req.file_url):
+            raise HTTPException(status_code=400, detail="Add a game, a file or a link.")
+        n = assignments.create(
+            teacher,
+            req.child_ids,
+            req.activity_code,
+            req.level_number,
+            req.note,
+            req.due_date,
+            req.title,
+            req.link,
+            req.points,
+            req.file_url,
+            req.file_name,
+        )
+        return {"created": n}
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not save: {e}"
+        )
+
+
+@app.delete("/assignments/{assignment_id}")
+def delete_assignment(
+    assignment_id: str,
+    authorization: str | None = Header(default=None),
+):
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        assignments.delete(teacher, assignment_id)
+        return {"deleted": True}
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+
+
+@app.get("/teacher/class-skills")
+def teacher_class_skills(authorization: str | None = Header(default=None)):
+    """Every child's average accuracy per subject, for the Class Skill
+    Spread chart and Student Details."""
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.class_skills()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/teacher/student/{child_id}/recent")
+def teacher_student_recent(child_id: str, authorization: str | None = Header(default=None)):
+    """A child's latest finished games, for the Student Details page."""
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.recent_activity(child_id)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/teacher/class-analytics")
+def teacher_class_analytics(authorization: str | None = Header(default=None)):
+    """Headline numbers and 4-week subject trend for the Analytics tab."""
+    try:
+        assignments.teacher_from_token(_bearer(authorization))
+        return assignments.class_analytics()
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+class CompleteAssignmentRequest(BaseModel):
+    child_id: str
+
+
+@app.post("/assignments/{assignment_id}/complete")
+def complete_assignment(assignment_id: str, req: CompleteAssignmentRequest):
+    """A child marks a file/link assignment as completed."""
+    try:
+        assignments.mark_done(assignment_id, req.child_id)
+        return {"completed": True}
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Could not update: {e}")
+
+
+@app.get("/assignments/child/{child_id}")
+def child_assignments(child_id: str):
+    """Not-yet-played assignments for Today's Challenge, oldest first."""
+    try:
+        return assignments.for_child(child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Lookup failed: {e}"
+        )

@@ -20,11 +20,16 @@ class AuthService {
     required String fullName,
     required String role,
   }) async {
+    final safeRole = role == 'teacher' ? 'teacher' : 'parent';
+
     return await supabase.auth.signUp(
       email: email,
       password: password,
-      data: {'full_name': fullName, 'role': role},
-      emailRedirectTo: _redirectUrl,   // ← add this line
+      data: {
+        'full_name': fullName,
+        'role': safeRole,
+      },
+      emailRedirectTo: _redirectUrl,
     );
   }
 

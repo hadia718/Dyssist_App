@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'activity_progress_service.dart';
+import 'activity_service.dart';
+import 'skill_tags.dart';
 import 'supabase_client.dart';
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -213,16 +215,16 @@ class LetterTraceStorageService {
   }) async {
     if (sessionId == null) return;
     try {
-      await supabase.from('activity_attempts').insert({
-        'session_id': sessionId,
-        'word_id': wordId,
-        'skill_tag': skillTag,
-        'target_text': targetText,
-        'was_correct': wasCorrect,
-        'used_hint': usedHint,
-        if (selectedAnswer != null) 'selected_answer': selectedAnswer,
-        if (responseTimeMs != null) 'response_time_ms': responseTimeMs,
-      });
+      await ActivityService.logAttempt(
+        sessionId: sessionId,
+        wordId: wordId,
+        skillTag: skillTag,
+        targetText: targetText,
+        wasCorrect: wasCorrect,
+        selectedAnswer: selectedAnswer ?? '',
+        responseTimeMs: responseTimeMs ?? 0,
+        usedHint: usedHint,
+      );
     } catch (e) {
       debugPrint('Error logging Letter Trace attempt: $e');
     }
@@ -489,9 +491,9 @@ class LetterTraceStorageService {
             'phonemes!phoneme_id ( ipa_symbol, audio_isolated_url, audio_held_url, is_elongatable )',
       )
           .eq('word_id', wordId)
-          .order('position');
+          .order('position', ascending: true);
 
-      return (rows as List).map((r) {
+      final phonemes = (rows as List).map((r) {
         final p = r['phonemes'] as Map<String, dynamic>?;
         return WordPhoneme(
           position: r['position'] as int,
@@ -502,6 +504,14 @@ class LetterTraceStorageService {
           isElongatable: p?['is_elongatable'] as bool? ?? false,
         );
       }).toList();
+
+      // Don't rely on the server-side .order() alone — sort explicitly
+      // here as a guaranteed safety net. Your word_phonemes.position
+      // values are correct in the DB, but ordering can silently not
+      // apply as expected once a query has an embedded relation
+      // (phonemes!phoneme_id(...) above) mixed in.
+      phonemes.sort((a, b) => a.position.compareTo(b.position));
+      return phonemes;
     } catch (e) {
       debugPrint('Error fetching phonemes for $wordId: $e');
       return [];
@@ -561,6 +571,26 @@ class LetterTraceStorageService {
     return points;
   }
 
+  /// Extracts the "bare letter" placeholder-lookup key from a `word_text`
+  /// value, regardless of naming convention. The real DB now stores
+  /// letters as 'A_upper' / 'b_lower' (not bare 'A' / 'b'), but
+  /// `devPlaceholderCapitalStrokes` below is keyed by the bare capital
+  /// letter only ('A'..'Z'). Without this, EVERY capital_formation and
+  /// lowercase_formation item silently fails to hydrate (fetchStrokes
+  /// returns empty because `devPlaceholderCapitalStrokes['A_upper']`
+  /// doesn't exist), even though the real intent was clearly a fallback
+  /// for plain 'A' — this was quietly dropping most single-letter items
+  /// from every session.
+  static String _placeholderKeyFor(String wordText) {
+    final upperMatch = RegExp(r'^([A-Za-z])_upper$').firstMatch(wordText);
+    if (upperMatch != null) return upperMatch.group(1)!.toUpperCase();
+    final lowerMatch = RegExp(r'^([A-Za-z])_lower$').firstMatch(wordText);
+    if (lowerMatch != null) return lowerMatch.group(1)!.toUpperCase();
+    // Already a bare letter (or some other convention) — use as-is,
+    // uppercased, since the placeholder map only has capital keys.
+    return wordText.toUpperCase();
+  }
+
   static Future<List<LetterStroke>> fetchStrokes(
       String wordId, String text) async {
     try {
@@ -584,7 +614,7 @@ class LetterTraceStorageService {
       debugPrint('Error fetching letterforms for $wordId: $e');
     }
 
-    return devPlaceholderCapitalStrokes[text] ?? const [];
+    return devPlaceholderCapitalStrokes[_placeholderKeyFor(text)] ?? const [];
   }
 
   static Future<LetterTraceContent?> _fetchMirrorDistractor(

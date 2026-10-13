@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'activity_progress_service.dart';
+import 'skill_tags.dart';
 import 'supabase_client.dart';
 
 class PatternGameStorageService {
@@ -52,7 +53,7 @@ class PatternGameStorageService {
     try {
       await supabase.from('activity_attempts').insert({
         'session_id': sessionId,
-        'skill_tag': skillTag,
+        'skill_tag': SkillTags.canonicalize(skillTag),
         'target_text': targetText,
         'was_correct': wasCorrect,
         if (selectedAnswer != null) 'selected_answer': selectedAnswer,

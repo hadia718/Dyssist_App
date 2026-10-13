@@ -53,8 +53,21 @@ class WritingApiService {
         return WritingResult.fromJson(json);
       }
 
+      String message = 'Server returned ${response.statusCode}';
+      if (response.statusCode == 422) {
+        try {
+          final body = jsonDecode(response.body) as Map<String, dynamic>;
+          final detail = body['detail'];
+          if (detail is String && detail.isNotEmpty) {
+            message = detail;
+          }
+        } catch (_) {
+          // Keep the generic server error if the response is not JSON.
+        }
+      }
+
       throw WritingApiException(
-        'Server returned ${response.statusCode}',
+        message,
         statusCode: response.statusCode,
         body: response.body,
       );

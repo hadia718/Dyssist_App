@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'student_work_screen.dart';
 import '../../services/dashboard_data_service.dart';
+import '../../services/recommendation_api_service.dart';
+import '../../widgets/recommendation_card.dart';
 import 'package:intl/intl.dart';
 
 // ─── Data Model ───────────────────────────────────────────────────────────────
@@ -57,6 +59,15 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
   bool _isLoading = true;
   List<_Assignment> _realAssignments = [];
 
+  /// This student's real recommendation.
+  ///
+  /// Open decision #4 of the shared contract, settled: the same endpoint,
+  /// keyed by child. A teacher and a parent looking at the same student on
+  /// the same day therefore read the identical row — which is the whole
+  /// point of caching one recommendation per child rather than computing a
+  /// teacher-flavoured one separately.
+  Recommendation? _recommendation;
+
   @override
   void initState() {
     super.initState();
@@ -67,7 +78,11 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
     setState(() => _isLoading = true);
     try {
       final data = await dashboardDataService.getChildAssignments(widget.studentId);
+      final recommendation =
+          await RecommendationApiService.fetch(widget.studentId);
+      if (!mounted) return;
       setState(() {
+        _recommendation = recommendation;
         _realAssignments = data.map((a) {
           final completed = a['completed_at'] != null;
           return _Assignment(
@@ -160,6 +175,19 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
           : Column(
               children: [
                 _buildHeader(),
+                if (_recommendation != null)
+                  Padding(
+                    // Above the assignment list on purpose: what this student
+                    // should work on next is the first thing a teacher opens
+                    // this screen to find out.
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: RecommendationCard(
+                      recommendation: _recommendation!,
+                      audience: RecommendationAudience.teacher,
+                      childId: widget.studentId,
+                      childName: _firstName,
+                    ),
+                  ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: _loadHistory,

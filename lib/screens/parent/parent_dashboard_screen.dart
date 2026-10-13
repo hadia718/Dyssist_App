@@ -302,7 +302,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   void _goNotifications() => Navigator.pushNamed(context, AppRoutes.notifications);
   void _goChildDetail() => Navigator.pushNamed(context, AppRoutes.parentDashboardDetail);
   void _goTeacherChat() => Navigator.pushNamed(context, AppRoutes.teacherDirectory);
-  void _goAssignments() => Navigator.push(context, MaterialPageRoute(builder: (_) => AssignmentsDetailView(onBack: () => Navigator.pop(context))));
+  void _goAssignments() => Navigator.push(context, MaterialPageRoute(builder: (_) => AssignmentsDetailView(
+    onBack: () => Navigator.pop(context),
+    childId: childService.currentChild?['id']?.toString(),
+    childName: childService.currentChild?['name']?.toString(),
+  )));
   void _goActivitiesReport() => Navigator.pushNamed(context, AppRoutes.activitiesReport);
   void _goSideNav() => Navigator.pushNamed(context, AppRoutes.parentSideNav);
 

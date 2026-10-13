@@ -5,6 +5,7 @@ import 'admin_users_tab.dart';
 import 'admin_ai_tab.dart';
 import '../../screens/shared/settings_screen.dart';
 import '../../services/admin_service.dart';
+import 'admin_content_review_tab.dart';
 
 // ─── Data Models ────────────────────────────────────────────────────────────
 
@@ -188,6 +189,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildContent({required bool isMobile}) {
     if (_currentView == 'user-management') return const AdminUsersTab();
     if (_currentView == 'system-health') return const AdminAIModelsTab();
+    if (_currentView == 'content-review') return const AdminContentReviewTab();
     if (_currentView == 'settings') return SettingsScreen(
       onBack: () => setState(() => _currentView = 'dashboard'),
       role: 'admin',
@@ -284,6 +286,7 @@ class _SidebarContent extends StatelessWidget {
 
   static const _menuItems = [
     {'id': 'dashboard', 'label': 'Dashboard', 'icon': Icons.dashboard_outlined},
+    {'id': 'content-review', 'label': 'Content Review', 'icon': Icons.fact_check_outlined},
     {'id': 'system-health', 'label': 'Learning Insights', 'icon': Icons.insights_outlined},
     {'id': 'user-management', 'label': 'User Management', 'icon': Icons.people_outline},
     {'id': 'settings', 'label': 'Settings', 'icon': Icons.settings_outlined},

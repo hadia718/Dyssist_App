@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
@@ -381,16 +382,17 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
 
       if (_sessionId != null) {
         try {
-          await supabase.from('activity_attempts').insert({
-            'session_id': _sessionId,
-            'word_id': round.sentenceId,
-            'skill_tag': round.skillTag.isNotEmpty ? round.skillTag : SkillTags.clozeContext,
-            'target_text': round.fullSentence,
-            'selected_answer': option.text,
-            'was_correct': wasCorrectFirstTry,
-            'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-            'attempted_at': DateTime.now().toIso8601String(),
-          });
+          await ActivityService.logAttempt(
+            sessionId: _sessionId!,
+            wordId: round.sentenceId,
+            skillTag: round.skillTag.isNotEmpty
+                ? round.skillTag
+                : SkillTags.comprehensionCloze,
+            targetText: round.fullSentence,
+            selectedAnswer: option.text,
+            wasCorrect: wasCorrectFirstTry,
+            responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+          );
         } catch (e) {
           debugPrint('Error logging attempt: $e');
         }
@@ -478,11 +480,12 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
       }
     }
 
-    if (passed && _resolvedChildId.isNotEmpty) {
-      await ActivityProgressService.unlockLevel(
+    if (_resolvedChildId.isNotEmpty && _activityUUID != null) {
+      await ActivityService.finishSession(
         childId: _resolvedChildId,
-        activityCode: _activityCode,
-        level: _currentLevel + 1,
+        activityId: _activityUUID!,
+        levelNumber: _currentLevel,
+        passed: passed,
       );
     }
 

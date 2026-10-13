@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/child_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/assignments_detail_view.dart';
 
@@ -247,6 +248,8 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
             MaterialPageRoute(
               builder: (_) => AssignmentsDetailView(
                 onBack: () => Navigator.pop(context),
+                childId: childService.currentChild?['id']?.toString(),
+                childName: childService.currentChild?['name']?.toString(),
               ),
             ),
           ),

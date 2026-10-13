@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../../services/activity_progress_service.dart';
+import '../../../services/activity_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
@@ -187,15 +188,15 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     // 2. Fetch words linked to this activity and level
     final response = await supabase
         .from('activity_words')
-        .select('skill_tag, words!inner(id, word_text, image_url)')
+        .select('skill_tag, content_key, words!inner(id, word_text, image_url)')
         .eq('activity_id', _activityUUID!)
         .eq('level_number', level);
 
     List<WordItem> allLevelWords = [];
     for (var row in (response as List)) {
       final wordMap = row['words'] as Map<String, dynamic>;
-      final skillTag = row['skill_tag']?.toString() ?? 'General';
-      allLevelWords.add(WordItem.fromMap(wordMap, defaultCategory: skillTag));
+      final contentKey = row['content_key']?.toString() ?? 'General';
+      allLevelWords.add(WordItem.fromMap(wordMap, defaultCategory: contentKey));
     }
 
     // Filter out words from the most recent session if enough remain
@@ -208,7 +209,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     }
     eligibleWords.shuffle();
 
-    // Group items by category/skill_tag
+    // Group items by category/content_key. skill_tag is reserved for learner skills.
     Map<String, List<WordItem>> itemsByCategory = {};
     for (var item in eligibleWords) {
       itemsByCategory.putIfAbsent(item.category, () => []).add(item);
@@ -357,31 +358,22 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
 
   // --- INTERACTION HANDLERS ---
 
-String _mapCategoryToSkillTag(String category) {
-  final cat = category.toLowerCase();
-  if (cat.contains('fruit')) return SkillTags.categoryFruit;
-  if (cat.contains('animal')) return SkillTags.categoryAnimal;
-  if (cat.contains('vehicle')) return SkillTags.categoryVehicle;
-  if (cat.contains('clothing') || cat.contains('clothes')) return SkillTags.categoryClothing;
-  return SkillTags.categoryFruit;
-}
-
   void _onItemDropped(WordItem item, String targetCategory) async {
     _roundStopwatch.stop();
     bool isCorrect = item.category == targetCategory;
 
     if (_sessionId != null) {
       try {
-        await supabase.from('activity_attempts').insert({
-          'session_id': _sessionId,
-          'word_id': item.id,
-          'skill_tag': _mapCategoryToSkillTag(item.category),
-          'target_text': item.category,
-          'selected_answer': targetCategory,
-          'was_correct': isCorrect,
-          'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempted_at': DateTime.now().toIso8601String(),
-        });
+        await ActivityService.logAttempt(
+          sessionId: _sessionId!,
+          wordId: item.id,
+          skillTag: SkillTags.vocabCategorySort,
+          targetText: item.category,
+          selectedAnswer: targetCategory,
+          wasCorrect: isCorrect,
+          responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+          contentKey: item.category,
+        );
       } catch (e) {
         debugPrint('Error logging attempt: $e');
       }
@@ -429,16 +421,16 @@ String _mapCategoryToSkillTag(String category) {
 
     if (_sessionId != null) {
       try {
-        await supabase.from('activity_attempts').insert({
-          'session_id': _sessionId,
-          'word_id': item.id,
-          'skill_tag': _mapCategoryToSkillTag(webTarget.category),
-          'target_text': webTarget.category,
-          'selected_answer': item.label,
-          'was_correct': isCorrect,
-          'response_time_ms': _roundStopwatch.elapsedMilliseconds,
-          'attempted_at': DateTime.now().toIso8601String(),
-        });
+        await ActivityService.logAttempt(
+          sessionId: _sessionId!,
+          wordId: item.id,
+          skillTag: SkillTags.vocabWordWeb,
+          targetText: webTarget.targetWord,
+          selectedAnswer: item.label,
+          wasCorrect: isCorrect,
+          responseTimeMs: _roundStopwatch.elapsedMilliseconds,
+          contentKey: webTarget.category,
+        );
       } catch (e) {
         debugPrint('Error logging attempt: $e');
       }
@@ -509,11 +501,12 @@ String _mapCategoryToSkillTag(String category) {
       }
     }
 
-    if (passed) {
-      await ActivityProgressService.unlockLevel(
+    if (_activityUUID != null) {
+      await ActivityService.finishSession(
         childId: widget.childId,
-        activityCode: _activityCode,
-        level: _currentLevel + 1,
+        activityId: _activityUUID!,
+        levelNumber: _currentLevel,
+        passed: passed,
       );
     }
 

@@ -497,12 +497,16 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
       return;
     }
 
-    final lastPassageId = await ActivityService.recentSkillTag(
+    // Which passage the child read last time. This used to be recovered
+    // from the attempt's `skill_tag`, which meant a passage id was sitting
+    // in the skill column — the Recommendation Engine would have ranked it
+    // as a skill. `word_id` is where a passage's identity already belongs.
+    final recentPassageIds = await ActivityService.recentWordIds(
       childId: _childId!,
       activityId: _activityId!,
       levelNumber: level,
     );
-    final passage = await _pickPassage(level, lastPassageId);
+    final passage = await _pickPassage(level, recentPassageIds);
 
     final sessionId = await ActivityService.startSession(
       childId: _childId!,
@@ -540,14 +544,15 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   /// the case where the seed hasn't been run yet or the fetch fails, so the
   /// game never dead-ends on a network or setup problem. The two are the
   /// same 24 passages, so a fallback round is indistinguishable to the child.
-  Future<Passage> _pickPassage(int level, String? excludeId) async {
+  Future<Passage> _pickPassage(int level, Set<String> excludeWordIds) async {
     final fromDb = await ActivityService.fetchPassages(
       activityId: _activityId!,
       levelNumber: level,
     );
 
     if (fromDb.isNotEmpty) {
-      var options = fromDb.where((p) => p.passageId != excludeId).toList();
+      var options =
+          fromDb.where((p) => !excludeWordIds.contains(p.wordId)).toList();
       if (options.isEmpty) options = fromDb;
       options.shuffle();
       final chosen = options.first;
@@ -577,7 +582,10 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
         'falling back to local content');
     _passageWordId = null;
     _bankPassage = null;
-    return BeatYourScoreBank.pick(level, excludeId: excludeId);
+    // The local bank has no `word_id`s to exclude by, so a fallback round
+    // may repeat the last passage. That only happens when the seed hasn't
+    // run or the fetch failed, where finishing the round matters more.
+    return BeatYourScoreBank.pick(level, excludeId: null);
   }
 
   void _showNextWord() {
@@ -626,14 +634,17 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
         passedOverride: reachedThreshold,
       );
 
-      if (reachedThreshold) {
-        await ActivityService.unlockNextLevelIfPassed(
-          childId: _childId!,
-          activityId: _activityId!,
-          levelNumber: _selectedLevel!,
-          passed: true,
-        );
-      }
+      // Unlock (when earned), then recompute what to practise next — in
+      // that order, so the recommendation never runs against a stale
+      // unlocked level. finishSession is a no-op on the unlock when the
+      // threshold wasn't reached, but still refreshes: a read that fell
+      // short is exactly when the suggestion should change.
+      await ActivityService.finishSession(
+        childId: _childId!,
+        activityId: _activityId!,
+        levelNumber: _selectedLevel!,
+        passed: reachedThreshold,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -649,13 +660,13 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
       _read2Missed = List<String>.from(_currentMissed);
 
       // A strong second attempt unlocks too, if the first read didn't already.
+      await ActivityService.finishSession(
+        childId: _childId!,
+        activityId: _activityId!,
+        levelNumber: _selectedLevel!,
+        passed: !_passed && reachedThreshold,
+      );
       if (!_passed && reachedThreshold) {
-        await ActivityService.unlockNextLevelIfPassed(
-          childId: _childId!,
-          activityId: _activityId!,
-          levelNumber: _selectedLevel!,
-          passed: true,
-        );
         await ActivityService.markSessionPassed(sessionId: _sessionId!);
       }
 
@@ -976,7 +987,9 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
-      skillTag: _skillTagForWord(word),
+      // The skill being practised is reading a passage fluently. Which
+      // passage it was lives in `word_id` (and the word in `target_text`).
+      skillTag: SkillTags.readingFluency,
       targetText: target,
       wasCorrect: independent,
       selectedAnswer:
@@ -1010,11 +1023,11 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   }
 
   String _skillTagForWord(BankWord? word) {
-    final syllables = word?.syllableCount;
-    if (syllables == null) return SkillTags.multisyllabicDecode;
-    return syllables <= 1
-        ? SkillTags.decodingSingleSyllable
-        : SkillTags.multisyllabicDecode;
+    if (word == null || word.skillTag.isEmpty) {
+      return SkillTags.multisyllabicDecode;
+    }
+
+    return word.skillTag;
   }
   // ── UI ────────────────────────────────────────────────────────
 

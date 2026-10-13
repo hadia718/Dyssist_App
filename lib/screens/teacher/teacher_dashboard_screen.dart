@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../widgets/class_ai_chat.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
-import 'submissions_tracker_screen.dart';
 import '../../widgets/teacher_messages_tab.dart';
 import '../../widgets/teacher_side_nav.dart';
 import 'assignment_details_screen.dart';
 import '../../widgets/assignments_detail_view.dart';
-import 'student_history_screen.dart';
 import 'create_assignment_screen.dart';
+import 'package:intl/intl.dart';
+import '../../services/teacher_assignment_service.dart';
 import '../../services/notification_service.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
@@ -56,28 +57,46 @@ class _Group {
   });
 }
 
-class _Assignment {
-  final int id;
-  final String title;
-  final String group;
-  final String dueDate;
-  final int completed;
-  final int total;
-  final String status;
-  final Color color;
-  final String iconType;
+/// One "New assignment" submit: the same game, level, note and due date
+/// set for several students at once. The server stores one row per student,
+/// so rows saved within a minute of each other are shown as one card.
+class _AssignmentBatch {
+  final List<TeacherAssignment> items;
 
-  const _Assignment({
-    required this.id,
-    required this.title,
-    required this.group,
-    required this.dueDate,
-    required this.completed,
-    required this.total,
-    required this.status,
-    required this.color,
-    required this.iconType,
-  });
+  _AssignmentBatch(this.items);
+
+  TeacherAssignment get first => items.first;
+  int get completed => items.where((a) => a.isDone).length;
+  int get total => items.length;
+  bool get isCompleted => completed == total;
+
+  String get students {
+    final names = items.map((a) => a.childName ?? 'Student').toList();
+    return names.length <= 3
+        ? names.join(', ')
+        : '${names.take(3).join(', ')} +${names.length - 3} more';
+  }
+
+  bool accepts(TeacherAssignment a) =>
+      a.activityCode == first.activityCode &&
+      a.levelNumber == first.levelNumber &&
+      a.note == first.note &&
+      a.fileUrl == first.fileUrl &&
+      a.link == first.link &&
+      a.dueDate == first.dueDate &&
+      first.createdAt.difference(a.createdAt).abs() < const Duration(minutes: 1);
+
+  static List<_AssignmentBatch> group(List<TeacherAssignment> all) {
+    final out = <_AssignmentBatch>[];
+    for (final a in all) {
+      if (out.isNotEmpty && out.last.accepts(a)) {
+        out.last.items.add(a);
+      } else {
+        out.add(_AssignmentBatch([a]));
+      }
+    }
+    return out;
+  }
 }
 
 class _Notification {
@@ -120,11 +139,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   bool _showCreateAssignment = false;
   String? _showAIExplanation;
   bool _showMessageModal = false;
-  _Student? _selectedStudent;
   int? _selectedClass;
   String _rosterSearchQuery = '';
-  bool _showSubmissionsTracker = false;
-  _Assignment? _selectedAssignment;
   int? _replyingToNotification;
   final _replyController = TextEditingController();
   bool _isRecording = false;
@@ -134,6 +150,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   final Set<int> _badgeAssigned = {};
   bool _showLogoutConfirm = false;
   bool _showSidebar = false;
+
+  // Student Details page (opened from the roster) and assignment details page.
+  StudentSkills? _profileStudent;
+  String _profileReturnView = 'roster';
+  List<RecentActivity> _recent = [];
+  bool _recentLoading = false;
+  _AssignmentBatch? _openBatch;
 
   final List<_Student> _students = const [
     _Student(id: 1, name: 'Alex Johnson', age: 8, grade: 3, progress: 78, status: 'active', lastActive: 'Today, 2:30 PM', email: 'alex.parent@email.com', avatar: '👦', groupId: 1),
@@ -154,11 +177,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     _Group(id: 3, name: 'Phonics Focus', studentCount: 10, avgProgress: 68, color: Color(0xFFFDE68A), emoji: '📙'),
   ];
 
-  final List<_Assignment> _assignments = const [
-    _Assignment(id: 1, title: 'Phonics Practice Module', group: 'Grade 3 - Group A', dueDate: 'Feb 28, 2026', completed: 8, total: 12, status: 'active', color: Color(0xFFA5B4FC), iconType: 'sparkles'),
-    _Assignment(id: 2, title: 'Reading Comprehension Test', group: 'Advanced Readers', dueDate: 'Mar 2, 2026', completed: 5, total: 8, status: 'active', color: Color(0xFFA7F3D0), iconType: 'target'),
-    _Assignment(id: 3, title: 'Spelling Challenge', group: 'Phonics Focus', dueDate: 'Feb 25, 2026', completed: 10, total: 10, status: 'completed', color: Color(0xFFFDE68A), iconType: 'zap'),
-  ];
+  List<_AssignmentBatch> _assignments = [];
+  bool _assignmentsLoading = true;
+
+  List<StudentSkills> _classSkills = [];
+  bool _classSkillsLoading = true;
+
+  ClassAnalytics? _analytics;
+  bool _analyticsLoading = true;
 
   List<_Notification> _notifications = [];
   bool _notifLoading = true;
@@ -186,6 +212,70 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   void initState() {
     super.initState();
     _loadNotifications();
+    _loadAssignments();
+    _loadClassSkills();
+    _loadAnalytics();
+  }
+
+  Future<void> _loadAnalytics() async {
+    final a = await TeacherAssignmentService.classAnalytics();
+    if (!mounted) return;
+    setState(() {
+      _analytics = a;
+      _analyticsLoading = false;
+    });
+  }
+
+  Future<void> _loadClassSkills() async {
+    final rows = await TeacherAssignmentService.classSkills();
+    if (!mounted) return;
+    setState(() {
+      _classSkills = rows;
+      _classSkillsLoading = false;
+    });
+  }
+
+  Future<void> _loadAssignments() async {
+    final mine = await TeacherAssignmentService.mine();
+    if (!mounted) return;
+    setState(() {
+      _assignments = _AssignmentBatch.group(mine);
+      _assignmentsLoading = false;
+      // Keep an open details page on the same batch after a reload.
+      final open = _openBatch;
+      if (open != null) {
+        final ids = open.items.map((a) => a.id).toSet();
+        _openBatch = _assignments.cast<_AssignmentBatch?>().firstWhere(
+            (b) => b!.items.any((a) => ids.contains(a.id)),
+            orElse: () => null);
+        if (_openBatch == null && _activeView == 'assignment-details') {
+          _activeView = 'assignments';
+        }
+      }
+    });
+  }
+
+  /// Opens the create screen; on a successful assign it pops back here and
+  /// the Assignments tab shows the new card.
+  Future<void> _openCreateAssignment([List<String> childIds = const []]) async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => CreateAssignmentScreen(initialChildIds: childIds)),
+    );
+    if (!mounted) return;
+    if (created == true) _handleViewChange('assignments');
+    _loadAssignments();
+  }
+
+  Future<void> _removeAssignment(TeacherAssignment a) async {
+    try {
+      await TeacherAssignmentService.delete(a.id);
+      _loadAssignments();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Couldn't remove it: $e")));
+    }
   }
 
   Future<void> _loadNotifications() async {
@@ -223,19 +313,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     super.dispose();
   }
 
-  // ─── Icon config ────────────────────────────────────────────────────────────
-
-  Map<String, dynamic> _getAssignmentIcon(String iconType) {
-    switch (iconType) {
-      case 'target':
-        return {'gradient': [const Color(0xFF10B981), const Color(0xFF34D399)], 'icon': Icons.track_changes};
-      case 'zap':
-        return {'gradient': [const Color(0xFF8B5CF6), const Color(0xFFA78BFA)], 'icon': Icons.bolt};
-      default:
-        return {'gradient': [const Color(0xFFFF6B6B), const Color(0xFFFF8E53)], 'icon': Icons.auto_awesome};
-    }
-  }
-
   // ─── BUILD ──────────────────────────────────────────────────────────────────
 
   @override
@@ -255,8 +332,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               ? TeacherMessagesTab(
             onBack: () => _handleViewChange(_previousView),
           )
-              : _showSubmissionsTracker && _selectedAssignment != null
-              ? _buildActiveView()
               : SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             child: _buildActiveView(),
@@ -281,18 +356,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   }
 
   Widget _buildActiveView() {
-    if (_showSubmissionsTracker && _selectedAssignment != null) {
-      return SubmissionsTrackerScreen(
-        assignment: SubmissionsAssignment(
-          id: _selectedAssignment!.id,
-          title: _selectedAssignment!.title,
-          group: _selectedAssignment!.group,
-          dueDate: _selectedAssignment!.dueDate,
-          totalStudents: _selectedAssignment!.total,
-        ),
-        onBack: () => setState(() => _showSubmissionsTracker = false),
-      );
-    }
     switch (_activeView) {
       case 'overview': return _buildOverview();
       case 'students': return _buildStudents();
@@ -301,6 +364,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       case 'notifications': return _buildNotifications();
       case 'roster': return _buildRoster();
       case 'student-profile': return _buildStudentProfile();
+      case 'assignment-details': return _buildAssignmentDetails();
       default: return _buildOverview();
     }
   }
@@ -348,7 +412,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       ),
                       overflow: TextOverflow.ellipsis,
                     )
-                        : Text('${_filteredStudents.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                        : Text('${_classSkills.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
                   ),
                   // Notifications button
                   Stack(
@@ -358,16 +422,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         onTap: () => _handleViewChange('notifications'),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          child: const Icon(Icons.notifications_outlined, color: Color(0xFF6B7280), size: 22),
+                          child: const Icon(Icons.notifications_outlined, color: Color(0xFF6B7280), size: 26),
                         ),
                       ),
                       if (unread > 0)
                         Positioned(
-                          top: -2,
-                          right: -2,
+                          top: -4,
+                          right: 0,
                           child: Container(
-                            width: 18,
-                            height: 18,
+                            width: 20,
+                            height: 20,
                             decoration: BoxDecoration(color: const Color(0xFFEF4444), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
                             child: Center(child: Text('$unread', style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.w700))),
                           ),
@@ -378,14 +442,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   GestureDetector(
                     onTap: () => setState(() => _showLogoutConfirm = true),
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      width: 46,
+                      height: 46,
                       decoration: BoxDecoration(
                         color: const Color(0xFFC7D2FE),
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF6366F1), width: 2),
+                        border: Border.all(color: const Color(0xFF6366F1), width: 2.5),
                       ),
-                      child: const Center(child: Text('MT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF4338CA)))),
+                      child: const Center(child: Text('MT', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF4338CA)))),
                     ),
                   ),
                 ],
@@ -464,7 +528,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         // Stats Row
         Row(
           children: [
-            _buildStatCard('Total Students', '${_filteredStudents.length}', _selectedClass != null ? _currentClass?.name ?? '' : '+2 this month', '👥', const Color(0xFFE0E7FF), const Color(0xFFC7D2FE)),
+            _buildStatCard('Total Students', '${_classSkills.length}', 'Registered', '👥', const Color(0xFFE0E7FF), const Color(0xFFC7D2FE)),
             const SizedBox(width: 8),
             _buildStatCard('Class Average', '76%', '+5% improvement', '📈', const Color(0xFFFCE7F3), const Color(0xFFFBCFE8)),
             const SizedBox(width: 8),
@@ -521,13 +585,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   }
 
   Widget _buildSkillSpreadCard() {
-    final subjects = ['Phonics', 'Reading', 'Spelling', 'Writing'];
+    // One dot per child who has played a game in that subject.
+    const subjects = StudentSkills.subjects;
     final scores = [
-      [88.0, 82, 91, 78, 45],
-      [85.0, 76, 68, 92, 58],
-      [52.0, 78, 65, 88, 48],
-      [81.0, 55, 87, 72, 68],
+      for (final subject in subjects)
+        [
+          for (final s in _classSkills)
+            if (s.skills[subject] != null) (name: s.name, score: s.skills[subject]!),
+        ],
     ];
+    final hasAny = scores.any((row) => row.isNotEmpty);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -574,6 +641,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             ],
           ),
           const SizedBox(height: 20),
+          if (_classSkillsLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (!hasAny)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Center(
+                child: Text('No games played yet. Scores appear here once students play.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+              ),
+            )
+          else ...[
           // Mastery zone label
           Align(
             alignment: Alignment.centerRight,
@@ -610,18 +691,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                               child: Container(decoration: BoxDecoration(color: const Color(0xFFD1FAE5).withOpacity(0.4), borderRadius: BorderRadius.circular(8))),
                             ),
                             // Dots
-                            ...scores[idx].map((score) {
+                            ...scores[idx].map((dot) {
+                              final score = dot.score.clamp(0, 100);
                               final isStruggling = score < 60;
                               return Positioned(
-                                left: w * score / 100 - 6,
+                                left: (w * score / 100 - 6).clamp(0.0, w - 12),
                                 top: 10,
-                                child: Container(
-                                  width: 12, height: 12,
-                                  decoration: BoxDecoration(
-                                    color: isStruggling ? const Color(0xFFFB923C) : const Color(0xFF8B5CF6),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 2),
-                                    boxShadow: [BoxShadow(color: (isStruggling ? const Color(0xFFFB923C) : const Color(0xFF8B5CF6)).withOpacity(0.4), blurRadius: 6)],
+                                child: Tooltip(
+                                  message: '${dot.name}: $score%',
+                                  child: Container(
+                                    width: 12, height: 12,
+                                    decoration: BoxDecoration(
+                                      color: isStruggling ? const Color(0xFFFB923C) : const Color(0xFF8B5CF6),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 2),
+                                      boxShadow: [BoxShadow(color: (isStruggling ? const Color(0xFFFB923C) : const Color(0xFF8B5CF6)).withOpacity(0.4), blurRadius: 6)],
+                                    ),
                                   ),
                                 ),
                               );
@@ -646,6 +731,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               _buildDotLegend(const Color(0xFFFB923C), 'Needs Attention (<60%)'),
             ],
           ),
+          ],
           const SizedBox(height: 12),
           Center(
             child: GestureDetector(
@@ -786,10 +872,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           const SizedBox(height: 12),
           _buildActionButton('👥', 'New Group', Colors.white, const Color(0xFF4338CA), const Color(0xFFC7D2FE), () => setState(() => _showCreateGroup = true)),
           const SizedBox(height: 8),
-          _buildActionButton('📝', 'New Assignment', const Color(0xFFC7D2FE), const Color(0xFF312E81), const Color(0xFFA5B4FC), () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CreateAssignmentScreen()),
-          )),
+          _buildActionButton('📝', 'New Assignment', const Color(0xFFC7D2FE), const Color(0xFF312E81), const Color(0xFFA5B4FC), _openCreateAssignment),
         ],
       ),
     );
@@ -869,20 +952,29 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         const Text('👥 Students', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
         const SizedBox(height: 4),
-        Text('${_filteredStudents.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+        Text('${_classSkills.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
         const SizedBox(height: 16),
-        ..._filteredStudents.map((s) => _buildStudentListItem(s)),
+        if (_classSkillsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_classSkills.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)))),
+          )
+        else
+          ..._classSkills.map((s) => _buildStudentListItem(s)),
       ],
     );
   }
 
-  Widget _buildStudentListItem(_Student student) {
+  Widget _buildStudentListItem(StudentSkills student) {
+    final overall = student.overall;
+    final needsAttention = overall != null && overall < 60;
     return GestureDetector(
-      onTap: () => setState(() {
-        _selectedStudent = student;
-        _previousView = _activeView;
-        _activeView = 'student-profile';
-      }),
+      onTap: () => _openStudentProfile(student),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
@@ -896,7 +988,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             Container(
               width: 44, height: 44,
               decoration: BoxDecoration(color: const Color(0xFFE0E7FF), shape: BoxShape.circle),
-              child: Center(child: Text(student.avatar, style: const TextStyle(fontSize: 22))),
+              child: Center(
+                child: Text(student.name.isEmpty ? '?' : student.name[0].toUpperCase(),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -904,10 +999,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(student.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                  Text('Grade ${student.grade}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                  Text(
+                    [
+                      if (student.age != null) 'Age ${student.age}',
+                      student.gamesPlayed == 0
+                          ? 'No games played yet'
+                          : '${student.gamesPlayed} ${student.gamesPlayed == 1 ? 'game' : 'games'} played',
+                    ].join(' · '),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                  ),
                 ],
               ),
             ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: overall == null
+                    ? const Color(0xFFD1D5DB)
+                    : needsAttention ? const Color(0xFFFCA5A5) : const Color(0xFFA5B4FC),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(overall == null ? '–' : '$overall%',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+            ),
+            const SizedBox(width: 6),
             const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF)),
           ],
         ),
@@ -933,10 +1048,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               ),
             ),
             GestureDetector(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CreateAssignmentScreen()),
-              ),
+              onTap: _openCreateAssignment,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(10)),
@@ -952,15 +1064,39 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           ],
         ),
         const SizedBox(height: 16),
-        ..._assignments.map((a) => _buildAssignmentCard(a)),
+        if (_assignmentsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_assignments.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+            ),
+            child: const Text('Nothing assigned yet. Tap "New" to set a game for your students.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+          )
+        else
+          ..._assignments.map((a) => _buildAssignmentCard(a)),
       ],
     );
   }
 
-  Widget _buildAssignmentCard(_Assignment assignment) {
-    final cfg = _getAssignmentIcon(assignment.iconType);
-    final pct = (assignment.completed / assignment.total * 100).round();
-    final isCompleted = assignment.status == 'completed';
+  Widget _buildAssignmentCard(_AssignmentBatch batch) {
+    final a = batch.first;
+    const looks = [
+      (Icons.auto_awesome, [Color(0xFFFF6B6B), Color(0xFFFF8E53)]),
+      (Icons.track_changes, [Color(0xFF10B981), Color(0xFF34D399)]),
+      (Icons.bolt, [Color(0xFF8B5CF6), Color(0xFFA78BFA)]),
+    ];
+    final look = looks[_assignments.indexOf(batch) % looks.length];
+    final pct = (batch.completed / batch.total * 100).round();
+    final isCompleted = batch.isCompleted;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -979,13 +1115,24 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               Container(
                 width: 44, height: 44,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: cfg['gradient'] as List<Color>),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: LinearGradient(colors: look.$2),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(cfg['icon'] as IconData, color: Colors.white, size: 22),
+                child: Icon(look.$1, color: Colors.white, size: 22),
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(assignment.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(a.displayTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                    if (a.title != null)
+                      Text(a.activityLabel, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                    if (a.note != null)
+                      Text('"${a.note}"', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                  ],
+                ),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -998,36 +1145,49 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             ],
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
             children: [
-              const Icon(Icons.people_outline, size: 14, color: Color(0xFF9CA3AF)),
-              const SizedBox(width: 4),
-              Text(assignment.group, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-              const SizedBox(width: 16),
-              const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF9CA3AF)),
-              const SizedBox(width: 4),
-              Text('Due: ${assignment.dueDate}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.people_outline, size: 14, color: Color(0xFF9CA3AF)),
+                  const SizedBox(width: 4),
+                  Text(batch.students, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF9CA3AF)),
+                  const SizedBox(width: 4),
+                  Text(
+                    a.dueDate == null
+                        ? 'Assigned ${DateFormat('MMM d, yyyy').format(a.createdAt.toLocal())}'
+                        : 'Due: ${DateFormat('MMM d, yyyy').format(a.dueDate!)}',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                  ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: assignment.completed / assignment.total,
+              value: batch.completed / batch.total,
               backgroundColor: const Color(0xFFE5E7EB),
               valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
               minHeight: 8,
             ),
           ),
           const SizedBox(height: 4),
-          Text('$pct% Complete (${assignment.completed}/${assignment.total})',
+          Text('$pct% Complete (${batch.completed}/${batch.total})',
               style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280), fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           GestureDetector(
-            onTap: () => setState(() {
-              _selectedAssignment = assignment;
-              _showSubmissionsTracker = true;
-            }),
+            onTap: () => _openAssignment(batch),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -1050,21 +1210,239 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     );
   }
 
+  void _openAssignment(_AssignmentBatch batch) {
+    setState(() => _openBatch = batch);
+    _handleViewChange('assignment-details');
+  }
+
+  /// One assignment: who has turned it in, who hasn't, and a remove button
+  /// per student.
+  Widget _buildAssignmentDetails() {
+    final batch = _openBatch;
+    if (batch == null) return const SizedBox();
+    final a = batch.first;
+    final missing = batch.total - batch.completed;
+    final pct = (batch.completed / batch.total * 100).round();
+    final due = a.dueDate == null
+        ? 'Assigned ${DateFormat('MMM d, yyyy').format(a.createdAt.toLocal())}'
+        : 'Due ${DateFormat('MMM d, yyyy').format(a.dueDate!)}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            GestureDetector(
+              onTap: () => _handleViewChange('assignments'),
+              child: Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                ),
+                child: const Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 22),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(a.displayTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  const SizedBox(height: 2),
+                  Text(
+                    [if (a.title != null) a.activityLabel, due].join(' · '),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const Divider(height: 1, color: Color(0xFFE5E7EB)),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            _detailStatTile(Icons.check_circle, '${batch.completed}', 'Turned In',
+                const Color(0xFFD1FAE5), const Color(0xFFA7F3D0), const Color(0xFF059669), const Color(0xFF065F46)),
+            const SizedBox(width: 10),
+            _detailStatTile(Icons.error, '$missing', 'Missing',
+                const Color(0xFFFEE2E2), const Color(0xFFFCA5A5), const Color(0xFFDC2626), const Color(0xFF991B1B)),
+            const SizedBox(width: 10),
+            _detailStatTile(Icons.emoji_events, '${batch.total}', 'Assigned',
+                const Color(0xFFE0E7FF), const Color(0xFFC7D2FE), const Color(0xFF6366F1), const Color(0xFF4338CA)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        // Completion progress
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: Text('Completion Progress', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
+                  Text('$pct%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF6366F1))),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: batch.completed / batch.total,
+                  minHeight: 12,
+                  backgroundColor: const Color(0xFFE5E7EB),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (a.note != null || a.link != null || a.points != null || a.fileUrl != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (a.note != null) ...[
+                  const Text('Instructions', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  const SizedBox(height: 4),
+                  Text(a.note!, style: const TextStyle(fontSize: 14, color: Color(0xFF333333), height: 1.4)),
+                  const SizedBox(height: 10),
+                ],
+                if (a.link != null) ...[
+                  const Text('🔗 Link', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  const SizedBox(height: 4),
+                  SelectableText(a.link!, style: const TextStyle(fontSize: 14, color: Color(0xFF4338CA))),
+                  const SizedBox(height: 10),
+                ],
+                if (a.fileUrl != null) ...[
+                  Text('📄 ${a.fileName ?? 'File'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  const SizedBox(height: 4),
+                  SelectableText(a.fileUrl!, style: const TextStyle(fontSize: 13, color: Color(0xFF4338CA))),
+                  const SizedBox(height: 10),
+                ],
+                if (a.points != null)
+                  Text('🏆 ${a.points} points', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        // Student roster
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Student Roster (${batch.total})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              const SizedBox(height: 14),
+              for (final item in batch.items) _buildRosterSubmission(item),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _detailStatTile(IconData icon, String value, String label, Color bg, Color border, Color iconColor, Color text) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18), border: Border.all(color: border, width: 3)),
+        child: Column(
+          children: [
+            Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, color: iconColor, size: 22),
+            ),
+            const SizedBox(height: 8),
+            Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: text)),
+            Text(label, style: TextStyle(fontSize: 12, color: text)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRosterSubmission(TeacherAssignment a) {
+    final done = a.isDone;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+      child: Row(
+        children: [
+          Container(
+            width: 44, height: 44,
+            decoration: BoxDecoration(
+              color: done ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: done ? const Color(0xFFA7F3D0) : const Color(0xFFFCA5A5), width: 2),
+            ),
+            child: Center(child: Text(done ? '😊' : '😟', style: const TextStyle(fontSize: 20))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.childName ?? 'Student', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: done ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: done ? const Color(0xFFA7F3D0) : const Color(0xFFFCA5A5)),
+                  ),
+                  child: Text(done ? '✓ Turned In' : 'Missing',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: done ? const Color(0xFF065F46) : const Color(0xFF991B1B))),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Remove',
+            icon: const Icon(Icons.delete_outline, color: Color(0xFF9CA3AF)),
+            onPressed: () => _removeAssignment(a),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ─── ANALYTICS ───────────────────────────────────────────────────────────────
 
   Widget _buildAnalytics() {
+    final a = _analytics;
+    String pct(int? v) => v == null ? '–' : '$v%';
+    final mins = a?.minutesThisWeek ?? 0;
     final stats = [
-      {'label': 'Class Average', 'value': '76%', 'trend': '+5%', 'bg': const Color(0xFFD1FAE5), 'border': const Color(0xFFBBF7D0), 'emoji': '📈'},
-      {'label': 'Completion Rate', 'value': '82%', 'trend': '+3%', 'bg': const Color(0xFFE0E7FF), 'border': const Color(0xFFC7D2FE), 'emoji': '✅'},
-      {'label': 'Active Students', 'value': '4/5', 'trend': '80%', 'bg': const Color(0xFFFEF3C7), 'border': const Color(0xFFFDE68A), 'emoji': '🔥'},
-      {'label': 'Time Invested', 'value': '48h', 'trend': 'This week', 'bg': const Color(0xFFFCE7F3), 'border': const Color(0xFFFBCFE8), 'emoji': '⏰'},
+      {'label': 'Class Average', 'value': pct(a?.classAverage),
+       'trend': a == null ? '' : 'across ${a.scoredStudents} of ${a.totalStudents} students',
+       'bg': const Color(0xFFD1FAE5), 'border': const Color(0xFFBBF7D0), 'emoji': '📈'},
+      {'label': 'Completion Rate', 'value': pct(a?.completionRate),
+       'trend': a == null ? '' : '${a.gamesFinished} of ${a.gamesStarted} games finished',
+       'bg': const Color(0xFFE0E7FF), 'border': const Color(0xFFC7D2FE), 'emoji': '✅'},
+      {'label': 'Active Students', 'value': a == null ? '–' : '${a.activeThisWeek}/${a.totalStudents}',
+       'trend': 'This week', 'bg': const Color(0xFFFEF3C7), 'border': const Color(0xFFFDE68A), 'emoji': '🔥'},
+      {'label': 'Time Invested', 'value': a == null ? '–' : mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m',
+       'trend': 'This week', 'bg': const Color(0xFFFCE7F3), 'border': const Color(0xFFFBCFE8), 'emoji': '⏰'},
     ];
 
+    // Last 4 weeks, oldest first; a subject with no games that week has no bar.
     final weeklyData = [
-      {'week': 'Wk1', 'Phonics': 72, 'Reading': 68, 'Spelling': 65, 'Writing': 63},
-      {'week': 'Wk2', 'Phonics': 75, 'Reading': 70, 'Spelling': 66, 'Writing': 65},
-      {'week': 'Wk3', 'Phonics': 76, 'Reading': 72, 'Spelling': 68, 'Writing': 66},
-      {'week': 'Wk4', 'Phonics': 78, 'Reading': 73, 'Spelling': 69, 'Writing': 68},
+      for (var i = 0; i < (a?.weekly.length ?? 0); i++)
+        {'week': i == a!.weekly.length - 1 ? 'This wk' : 'Wk${i + 1}', ...a.weekly[i]},
     ];
 
     return Column(
@@ -1073,6 +1451,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         const Text('📊 Class Analytics', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
         const Text('Performance insights and trends', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
         const SizedBox(height: 16),
+        if (_analyticsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else ...[
         // 2x2 grid
         GridView.count(
           crossAxisCount: 2,
@@ -1095,11 +1479,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 const SizedBox(height: 4),
                 Text(s['label'] as String, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
                 Text(s['value'] as String, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
-                Row(children: [
-                  const Icon(Icons.trending_up, size: 12, color: Color(0xFF10B981)),
-                  const SizedBox(width: 2),
-                  Text(s['trend'] as String, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
-                ]),
+                Text(s['trend'] as String,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6B7280))),
               ],
             ),
           )).toList(),
@@ -1138,15 +1520,19 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: subjects.map((s) {
-                              final val = (week[s['key'] as String] as int) / 100;
+                              final score = week[s['key'] as String] as int?;
+                              final val = (score ?? 0) / 100;
                               return Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                                child: Container(
-                                  width: 10,
-                                  height: 160 * val,
-                                  decoration: BoxDecoration(
-                                    color: s['color'] as Color,
-                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                child: Tooltip(
+                                  message: score == null ? '${s['key']}: not played' : '${s['key']}: $score%',
+                                  child: Container(
+                                    width: 10,
+                                    height: 160 * val,
+                                    decoration: BoxDecoration(
+                                      color: s['color'] as Color,
+                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                    ),
                                   ),
                                 ),
                               );
@@ -1174,6 +1560,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             ],
           ),
         ),
+        ],
         const SizedBox(height: 16),
         // Quick-access roster
         Container(
@@ -1187,14 +1574,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('👥 Quick-Access Roster', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-              Text('${_filteredStudents.length} students', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              Text('${_classSkills.length} students', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
               const SizedBox(height: 12),
-              ..._filteredStudents.map((s) => GestureDetector(
-                onTap: () => setState(() {
-                  _selectedStudent = s;
-                  _previousView = 'analytics';
-                  _activeView = 'student-profile';
-                }),
+              ..._classSkills.map((s) => GestureDetector(
+                onTap: () => _openStudentProfile(s),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                   decoration: BoxDecoration(border: Border(bottom: BorderSide(color: const Color(0xFFF3F4F6)))),
@@ -1203,11 +1586,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       Container(
                         width: 40, height: 40,
                         decoration: const BoxDecoration(color: Color(0xFFE0E7FF), shape: BoxShape.circle),
-                        child: Center(child: Text(s.avatar, style: const TextStyle(fontSize: 20))),
+                        child: Center(
+                          child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(s.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333)))),
-                      Text('Grade ${s.grade}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                      Text(s.overall == null ? 'No games yet' : '${s.overall}%',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
                       const SizedBox(width: 8),
                       const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF), size: 20),
                     ],
@@ -1451,14 +1838,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   // ─── ROSTER ──────────────────────────────────────────────────────────────────
 
   Widget _buildRoster() {
-    final sorted = [..._filteredStudents]..sort((a, b) {
-      if (a.progress < 60 && b.progress >= 60) return -1;
-      if (a.progress >= 60 && b.progress < 60) return 1;
-      return b.progress - a.progress;
+    // Students who need attention first, then highest score; no games last.
+    final sorted = [..._classSkills]..sort((a, b) {
+      final x = a.overall, y = b.overall;
+      if (x == null || y == null) return x == null ? (y == null ? a.name.compareTo(b.name) : 1) : -1;
+      if (x < 60 && y >= 60) return -1;
+      if (x >= 60 && y < 60) return 1;
+      return y - x;
     });
-    final filtered = _rosterSearchQuery.isEmpty
-        ? sorted
-        : sorted.where((s) => s.name.toLowerCase().contains(_rosterSearchQuery.toLowerCase())).toList();
+    final q = _rosterSearchQuery.toLowerCase();
+    final filtered = q.isEmpty ? sorted : sorted.where((s) => s.name.toLowerCase().contains(q)).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1474,7 +1863,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Student Details', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                Text('${_filteredStudents.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                Text('${_classSkills.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
               ],
             ),
           ],
@@ -1482,19 +1871,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         const SizedBox(height: 16),
         // Search
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+          padding: const EdgeInsets.only(left: 16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
           child: Row(
             children: [
-              const Icon(Icons.search, color: Color(0xFF9CA3AF), size: 20),
-              const SizedBox(width: 10),
+              const Icon(Icons.search, color: Color(0xFF9CA3AF), size: 22),
+              const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   onChanged: (v) => setState(() => _rosterSearchQuery = v),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Search students...',
-                    border: InputBorder.none,
-                    hintStyle: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
+                    hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2)),
                   ),
                 ),
               ),
@@ -1502,100 +1893,179 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           ),
         ),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Column(
-              children: filtered.asMap().entries.map((entry) {
-                final i = entry.key;
-                final s = entry.value;
-                final needsAttention = s.progress < 60;
-                final statusIcon = s.progress >= 85 ? '🔥' : needsAttention ? '⚠️' : '👍';
+        if (_classSkillsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)))),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Column(
+                children: filtered.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final s = entry.value;
+                  final overall = s.overall;
+                  final needsAttention = overall != null && overall < 60;
+                  final statusIcon = overall == null ? '💤' : overall >= 85 ? '🔥' : needsAttention ? '⚠️' : '👍';
 
-                return GestureDetector(
-                  onTap: () => setState(() {
-                    _selectedStudent = s;
-                    _previousView = 'roster';
-                    _activeView = 'student-profile';
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: needsAttention ? const Color(0xFFFFF7ED) : Colors.white,
-                      border: i < filtered.length - 1 ? const Border(bottom: BorderSide(color: Color(0xFFF3F4F6))) : null,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44, height: 44,
-                          decoration: BoxDecoration(
-                            color: needsAttention ? const Color(0xFFFED7AA) : const Color(0xFFE0E7FF),
-                            shape: BoxShape.circle,
+                  return GestureDetector(
+                    onTap: () => _openStudentProfile(s),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: needsAttention ? const Color(0xFFFFF7ED) : Colors.white,
+                        border: i < filtered.length - 1 ? const Border(bottom: BorderSide(color: Color(0xFFF3F4F6))) : null,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44, height: 44,
+                            decoration: BoxDecoration(
+                              color: needsAttention ? const Color(0xFFFED7AA) : const Color(0xFFE0E7FF),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                            ),
                           ),
-                          child: Center(child: Text(s.avatar, style: const TextStyle(fontSize: 22))),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333)))),
-                        Text(statusIcon, style: const TextStyle(fontSize: 18)),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: needsAttention ? const Color(0xFFFCA5A5) : const Color(0xFFA5B4FC),
-                            borderRadius: BorderRadius.circular(20),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                Text(
+                                  s.gamesPlayed == 0 || s.lastActive == null
+                                      ? 'No games played yet'
+                                      : '${s.gamesPlayed} ${s.gamesPlayed == 1 ? 'game' : 'games'} · last played ${DateFormat('MMM d').format(s.lastActive!.toLocal())}',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: Text('${s.progress}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF), size: 20),
-                      ],
+                          Text(statusIcon, style: const TextStyle(fontSize: 18)),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: overall == null
+                                  ? const Color(0xFFD1D5DB)
+                                  : needsAttention ? const Color(0xFFFCA5A5) : const Color(0xFFA5B4FC),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(overall == null ? '–' : '$overall%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF), size: 20),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
-        ),
       ],
     );
+  }
+
+  /// Opens the Student Details page for one child and loads their latest games.
+  Future<void> _openStudentProfile(StudentSkills s) async {
+    setState(() {
+      _profileReturnView = _activeView == 'student-profile' ? _profileReturnView : _activeView;
+      _profileStudent = s;
+      _recent = [];
+      _recentLoading = true;
+    });
+    _handleViewChange('student-profile');
+    final rows = await TeacherAssignmentService.recentActivity(s.id);
+    if (!mounted || _profileStudent?.id != s.id) return;
+    setState(() {
+      _recent = rows;
+      _recentLoading = false;
+    });
+  }
+
+  /// Average of every child's score in [subject]; null if nobody played it.
+  int? _classAverage(String subject) {
+    final v = [for (final c in _classSkills) if (c.skills[subject] != null) c.skills[subject]!];
+    return v.isEmpty ? null : (v.reduce((a, b) => a + b) / v.length).round();
+  }
+
+  String _ago(DateTime t) {
+    final d = DateTime.now().difference(t.toLocal());
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
+    if (d.inHours < 24) return '${d.inHours}h ago';
+    if (d.inDays == 1) return '1 day ago';
+    if (d.inDays < 7) return '${d.inDays} days ago';
+    return DateFormat('MMM d').format(t.toLocal());
   }
 
   // ─── STUDENT PROFILE ─────────────────────────────────────────────────────────
 
   Widget _buildStudentProfile() {
-    final s = _selectedStudent;
+    final s = _profileStudent;
     if (s == null) return const SizedBox();
 
-    final performanceData = [
-      {'subject': 'Phonics', 'student': 82.0, 'class': 78.0},
-      {'subject': 'Reading', 'student': 76.0, 'class': 73.0},
-      {'subject': 'Spelling', 'student': 74.0, 'class': 69.0},
-      {'subject': 'Writing', 'student': 79.0, 'class': 68.0},
+    final mine = [
+      for (final b in _assignments)
+        for (final a in b.items)
+          if (a.childId == s.id) a,
     ];
+    final done = mine.where((a) => a.isDone).length;
+    final pending = mine.where((a) => !a.isDone).toList();
+    final ratio = mine.isEmpty ? 0.0 : done / mine.length;
+
+    final played = [
+      for (final subject in StudentSkills.subjects)
+        if (s.skills[subject] != null) (subject: subject, score: s.skills[subject]!),
+    ]..sort((a, b) => b.score - a.score);
+
+    final cardDecoration = BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GestureDetector(
-          onTap: () => _handleViewChange('roster'),
+          onTap: () => _handleViewChange(_profileReturnView),
           child: const Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 26),
         ),
         const SizedBox(height: 16),
         // Profile header card
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          padding: const EdgeInsets.all(18),
+          decoration: cardDecoration,
           child: Column(
             children: [
               Container(
                 width: 80, height: 80,
                 decoration: const BoxDecoration(color: Color(0xFFE0E7FF), shape: BoxShape.circle),
-                child: Center(child: Text(s.avatar, style: const TextStyle(fontSize: 40))),
+                child: Center(
+                  child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
+                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                ),
               ),
               const SizedBox(height: 10),
-              Text(s.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-              Text('Grade ${s.grade} • ${s.age} years old', style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+              Text(s.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              if (s.grade != null || s.age != null)
+                Text(
+                  [if (s.grade != null) 'Grade ${s.grade}', if (s.age != null) '${s.age} years old'].join(' • '),
+                  style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                ),
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -1603,12 +2073,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     child: GestureDetector(
                       onTap: () => setState(() => _showMessageModal = true),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(24)),
                         child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(Icons.chat_bubble_outline, color: Colors.white, size: 16),
                           SizedBox(width: 6),
-                          Text('Message Parent', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                          Text('Message Parent', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
                         ]),
                       ),
                     ),
@@ -1616,17 +2086,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const CreateAssignmentScreen()),
-                      ),
+                      onTap: () => _openCreateAssignment([s.id]),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(24)),
                         child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(Icons.add, color: Colors.white, size: 16),
                           SizedBox(width: 6),
-                          Text('Assign Task', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                          Text('Assign Task', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
                         ]),
                       ),
                     ),
@@ -1640,56 +2107,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
         // Performance vs Class Average
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          padding: const EdgeInsets.all(18),
+          decoration: cardDecoration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Performance vs. Class Average', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+              const Text('Performance vs. Class Average', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
               const Text('Individual scores vs class', style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
               const SizedBox(height: 16),
-              ...performanceData.map((d) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(d['subject'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
-                        RichText(
-                          text: TextSpan(
-                            children: [
-                              TextSpan(text: '${(d['student'] as double).toInt()}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF8B5CF6))),
-                              const TextSpan(text: ' vs ', style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
-                              TextSpan(text: '${(d['class'] as double).toInt()}%', style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Stack(
-                      children: [
-                        Container(height: 8, decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(4))),
-                        FractionallySizedBox(
-                          widthFactor: (d['class'] as double) / 100,
-                          child: Container(height: 8, decoration: BoxDecoration(color: const Color(0xFFD1D5DB).withOpacity(0.7), borderRadius: BorderRadius.circular(4))),
-                        ),
-                        FractionallySizedBox(
-                          widthFactor: (d['student'] as double) / 100,
-                          child: Container(height: 8, decoration: BoxDecoration(color: const Color(0xFF8B5CF6), borderRadius: BorderRadius.circular(4))),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              )),
-              const SizedBox(height: 8),
+              for (final subject in StudentSkills.subjects)
+                _buildVsClassRow(subject, s.skills[subject], _classAverage(subject)),
+              const SizedBox(height: 4),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildDotLegend(const Color(0xFF8B5CF6), s.name),
+                  Flexible(child: _buildDotLegend(const Color(0xFF8B5CF6), s.name)),
                   const SizedBox(width: 20),
                   _buildDotLegend(const Color(0xFFD1D5DB), 'Class Average'),
                 ],
@@ -1701,27 +2133,28 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
         // Assignment tracker
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          padding: const EdgeInsets.all(18),
+          decoration: cardDecoration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Assignment Tracker', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+              const Text('Assignment Tracker', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
               const SizedBox(height: 16),
               Row(
                 children: [
                   SizedBox(
-                    width: 100, height: 100,
+                    width: 110, height: 110,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         CircularProgressIndicator(
-                          value: 0.85,
+                          value: ratio,
                           strokeWidth: 10,
                           backgroundColor: const Color(0xFFF3F4F6),
                           valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
                         ),
-                        const Center(child: Text('85%', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF10B981)))),
+                        Center(child: Text(mine.isEmpty ? '–' : '${(ratio * 100).round()}%',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF10B981)))),
                       ],
                     ),
                   ),
@@ -1730,51 +2163,41 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('12/14 Assignments Completed', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                        const Text('2 assignments remaining', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-                        const SizedBox(height: 12),
+                        Text(mine.isEmpty ? 'No assignments yet' : '$done/${mine.length} Assignments Completed',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                        if (mine.isNotEmpty)
+                          Text('${pending.length} ${pending.length == 1 ? 'assignment' : 'assignments'} remaining',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                        const SizedBox(height: 8),
                         const Divider(color: Color(0xFFF3F4F6)),
-                        const Text('Average Assignment Score', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-                        const Text('88%', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF10B981))),
+                        const Text('Average Game Score', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
+                        Text(s.overall == null ? '–' : '${s.overall}%',
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-          GestureDetector(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => StudentHistoryScreen(
-                  studentId: s.id.toString(),
-                  studentName: s.name,
-                  studentAvatar: s.avatar,
-                  studentAge: s.age,
-                  studentGrade: s.grade,
-                  onBack: () => Navigator.pop(context),
-                ),
-              ),
-            ),
-
-            child: Container(
+              const SizedBox(height: 14),
+              GestureDetector(
+                onTap: () => _handleViewChange('assignments'),
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
-                  child: const Center(child: Text('View All Assignments →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280)))),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+                  child: const Center(child: Text('View All Assignments →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280)))),
                 ),
               ),
-          ),
             ],
           ),
         ),
         const SizedBox(height: 12),
 
-        // AI Insights
+        // AI Insights, worked out from the child's own scores.
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFDE68A), width: 2)),
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFFDE68A), width: 2)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1782,27 +2205,25 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   Icon(Icons.auto_awesome, color: Color(0xFFF59E0B), size: 18),
                   SizedBox(width: 8),
-                  Text('Dyssist AI Analysis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
+                  Text('Dyssist AI Analysis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
                 ],
               ),
               const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 5), decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text('${s.name} excels in visual word recognition (+12% this week).', style: const TextStyle(fontSize: 13, color: Color(0xFF78350F), height: 1.5))),
+              if (played.isEmpty)
+                _buildInsight(const Color(0xFF9CA3AF), 'No games played yet. Insights appear once ${s.name} plays.')
+              else ...[
+                _buildInsight(const Color(0xFF10B981), () {
+                  final best = played.first;
+                  final avg = _classAverage(best.subject);
+                  final diff = avg == null ? '' : ' (${best.score - avg >= 0 ? '+' : ''}${best.score - avg}% vs class)';
+                  return '${s.name} is strongest in ${best.subject} at ${best.score}%$diff.';
+                }()),
+                if (played.length > 1) ...[
+                  const SizedBox(height: 8),
+                  _buildInsight(const Color(0xFFF59E0B),
+                      'Needs more practice in ${played.last.subject} (${played.last.score}%).'),
                 ],
-              ),
-              const SizedBox(height: 8),
-              const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 8, height: 8, child: DecoratedBox(decoration: BoxDecoration(color: Color(0xFFF59E0B), shape: BoxShape.circle))),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Needs targeted practice with b/d letter reversals in spelling.', style: TextStyle(fontSize: 13, color: Color(0xFF78350F), height: 1.5))),
-                ],
-              ),
+              ],
             ],
           ),
         ),
@@ -1810,16 +2231,24 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
         // Recent Activity
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: cardDecoration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+              const Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
               const SizedBox(height: 12),
-              _buildActivityItem('🎯', 'Rhyme Time Rescue', '8/10', '2h ago'),
-              const SizedBox(height: 8),
-              _buildActivityItem('✨', 'Phonics Adventure', '7/10', '1 day ago'),
+              if (_recentLoading)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
+              else if (_recent.isEmpty)
+                const Text('No games played yet.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)))
+              else
+                for (final (i, r) in _recent.indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  _buildActivityItem(i.isEven ? '🎯' : '✨', r.activityName,
+                      r.accuracy == null ? '–' : '${r.accuracy}%', _ago(r.completedAt)),
+                ],
             ],
           ),
         ),
@@ -1827,29 +2256,94 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
         // Active Assignments
         Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          padding: const EdgeInsets.all(18),
+          decoration: cardDecoration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Active Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  const Text('Active Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(20)),
-                    child: const Text('2 Pending', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
+                    child: Text('${pending.length} Pending', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              _buildActiveAssignmentItem(Icons.assignment_outlined, const Color(0xFFEEF2FF), const Color(0xFF6366F1), "Letter 'B' Tracing Practice", 'Due: Tomorrow', 'In Progress', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
-              const Divider(color: Color(0xFFF3F4F6)),
-              _buildActiveAssignmentItem(Icons.description_outlined, const Color(0xFFF3F4F6), const Color(0xFF6B7280), 'Rhyming Words Quiz', 'Due: March 26, 2026', 'Not Started', const Color(0xFFF3F4F6), const Color(0xFF6B7280)),
+              const SizedBox(height: 8),
+              if (pending.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('Nothing pending.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                )
+              else
+                for (final (i, a) in pending.indexed) ...[
+                  if (i > 0) const Divider(color: Color(0xFFF3F4F6)),
+                  _buildActiveAssignmentItem(
+                    i == 0 ? Icons.assignment_outlined : Icons.description_outlined,
+                    i == 0 ? const Color(0xFFEEF2FF) : const Color(0xFFF3F4F6),
+                    i == 0 ? const Color(0xFF6366F1) : const Color(0xFF6B7280),
+                    a.displayTitle,
+                    a.dueDate == null ? 'No due date' : 'Due: ${DateFormat('MMMM d, yyyy').format(a.dueDate!)}',
+                    'Not Started', const Color(0xFFF3F4F6), const Color(0xFF6B7280),
+                  ),
+                ],
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildVsClassRow(String subject, int? mine, int? cls) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(subject, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
+              RichText(
+                text: TextSpan(
+                  children: [
+                    TextSpan(text: mine == null ? 'Not played' : '$mine%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: mine == null ? const Color(0xFF9CA3AF) : const Color(0xFF8B5CF6))),
+                    const TextSpan(text: ' vs ', style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+                    TextSpan(text: cls == null ? '–' : '$cls%', style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Stack(
+            children: [
+              Container(height: 10, decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(5))),
+              FractionallySizedBox(
+                widthFactor: (cls ?? 0).clamp(0, 100) / 100,
+                child: Container(height: 10, decoration: BoxDecoration(color: const Color(0xFFD1D5DB), borderRadius: BorderRadius.circular(5))),
+              ),
+              FractionallySizedBox(
+                widthFactor: (mine ?? 0).clamp(0, 100) / 100,
+                child: Container(height: 10, decoration: BoxDecoration(color: const Color(0xFF8B5CF6), borderRadius: BorderRadius.circular(5))),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInsight(Color dot, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(width: 10, height: 10, margin: const EdgeInsets.only(top: 5), decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: Color(0xFF78350F), height: 1.5))),
       ],
     );
   }
@@ -2083,6 +2577,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Container(
               margin: const EdgeInsets.all(24),
               padding: const EdgeInsets.all(24),
+              constraints: BoxConstraints(
+                maxWidth: 760,
+                maxHeight: MediaQuery.of(context).size.height * 0.85,
+              ),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE0E7FF), width: 3)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2100,29 +2598,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFF3F4F6), width: 3)),
-                    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('📊 What does this show?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                      SizedBox(height: 6),
-                      Text('This chart displays the average performance of your class across four key skill areas. The trend lines show improvement over the past 4 weeks.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5)),
-                    ]),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFBBF7D0), width: 3)),
-                    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('✅ Key Insights', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
-                      SizedBox(height: 6),
-                      Text('• Phonics shows the strongest improvement (+8 points)\n• All areas are trending upward\n• Writing needs additional focus (lowest at 68%)', style: TextStyle(fontSize: 13, color: Color(0xFF047857), height: 1.6)),
-                    ]),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFDE68A), width: 3)),
-                    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('💡 AI Recommendation', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF92400E))),
-                      SizedBox(height: 6),
-                      Text('Consider increasing writing practice activities by 20%. Students respond well to visual writing prompts.', style: TextStyle(fontSize: 13, color: Color(0xFFB45309), height: 1.5)),
-                    ]),
-                  ),
+                  // Real overview from every child's saved results, then a
+                  // conversation. Replaces three cards of fixed sample text.
+                  const Flexible(child: ClassAiChat(color: Color(0xFF4338CA))),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,

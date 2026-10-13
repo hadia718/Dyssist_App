@@ -6,6 +6,10 @@ import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../theme/app_theme.dart';
 import '../../services/child_service.dart';
+import '../../services/recommendation_api_service.dart';
+import '../../services/skill_tags.dart';
+import '../../widgets/recommendation_card.dart';
+import '../../widgets/why_button.dart';
 
 // ─────────────────────────────────────────
 // Data models
@@ -124,6 +128,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   List<_AssessmentItem> _realAssessments = [];
   List<_Session> _realSessions = [];
 
+  /// The cached recommendation for this child. Read when the dashboard
+  /// opens; never recomputed here — the only thing that recomputes one is a
+  /// finished session.
+  Recommendation? _recommendation;
+
   static const _tabs = ['Overview', 'Assessments', 'Activity History', 'AI Insights', 'Recommendations'];
 
   @override
@@ -149,6 +158,9 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
 
       final summary = await dashboardDataService.getChildAssessmentSummary(childData['id']);
       final assignments = await dashboardDataService.getChildAssignments(childData['id']);
+      final recommendation = await RecommendationApiService.fetch(
+        childData['id'].toString(),
+      );
 
       final List<_AssessmentItem> assessmentItems = [];
 
@@ -228,6 +240,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
 
       if (mounted) {
         setState(() {
+          _recommendation = recommendation;
           _realAssessments = assessmentItems;
           _realSessions = sessionItems;
           _isLoading = false;
@@ -487,16 +500,93 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         children: [
           const Text('Quick Insights', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(10)),
-            child: const Row(children: [Icon(Icons.check_circle, color: Color(0xFF10B981), size: 18), SizedBox(width: 10), Expanded(child: Text('Phonological awareness has improved by 12% this month.', style: TextStyle(fontSize: 13, color: Color(0xFF065F46))))]),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(10)),
-            child: const Row(children: [Icon(Icons.info, color: Color(0xFFF97316), size: 18), SizedBox(width: 10), Expanded(child: Text('Naming speed is slightly below age-norms. Focus on RAN cards.', style: TextStyle(fontSize: 13, color: Color(0xFF92400E))))]),
+          // Both boxes are drawn from the same stored ranking the
+          // recommendation was built on, so the summary can never contradict
+          // the detail in the two tabs above it.
+          ..._quickInsightRows(),
+        ],
+      ),
+    );
+  }
+
+  /// A strongest / weakest pair, straight from the stored ranking.
+  ///
+  /// Only skills with enough attempts behind them appear. With nothing to
+  /// report this says so, rather than filling the space with a claim the
+  /// numbers don't support.
+  List<Widget> _quickInsightRows() {
+    final ranking =
+        (_recommendation?.metrics.raw['ranking'] as List?) ?? const [];
+    final usable = ranking
+        .whereType<Map>()
+        .where((r) => r['band'] != SkillBands.bandNoData)
+        .map((r) => r.cast<String, dynamic>())
+        .toList();
+
+    if (usable.isEmpty) {
+      return [
+        _insightBox(
+          const Color(0xFFF8FAFC),
+          const Color(0xFF64748B),
+          Icons.hourglass_empty,
+          'Not enough practice yet for a summary. A skill needs a handful of '
+          'recent tries before we will say how it is going.',
+        ),
+      ];
+    }
+
+    // rank_skills() returns weakest first, so the ends of the list are the
+    // two things worth surfacing.
+    final weakest = usable.first;
+    final strongest = usable.last;
+
+    return [
+      _insightBox(
+        const Color(0xFFF0FDF4),
+        const Color(0xFF065F46),
+        Icons.check_circle,
+        '${_skillLabel(strongest)} is going well \u2014 '
+        '${strongest['accuracy']}% of the last '
+        '${strongest['attempts_counted']} tries.',
+        iconColor: const Color(0xFF10B981),
+      ),
+      const SizedBox(height: 10),
+      if (usable.length > 1)
+        _insightBox(
+          const Color(0xFFFFF7ED),
+          const Color(0xFF92400E),
+          Icons.info,
+          '${_skillLabel(weakest)} is the weakest right now \u2014 '
+          '${weakest['accuracy']}% of the last '
+          '${weakest['attempts_counted']} tries.',
+          iconColor: const Color(0xFFF97316),
+        ),
+    ];
+  }
+
+  String _skillLabel(Map<String, dynamic> row) {
+    final display = (row['skill_display'] as String?) ??
+        SkillTags.displayName(row['skill_tag'] as String?);
+    // Sentence-initial, so upper-case the first letter of the registry's
+    // otherwise lowercase parent-facing wording.
+    if (display.isEmpty) return display;
+    return display[0].toUpperCase() + display.substring(1);
+  }
+
+  Widget _insightBox(Color bg, Color fg, IconData icon, String text,
+      {Color? iconColor}) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: iconColor ?? fg, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(fontSize: 13, color: fg, height: 1.4)),
           ),
         ],
       ),
@@ -618,36 +708,302 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     );
   }
 
+  /// Real, current insight for this specific child.
+  ///
+  /// Replaces a fixed sentence about "morning hours" that never changed.
+  /// Everything here comes from the stored recommendation row, and the
+  /// "Why?" button next to it explains that same row from those same
+  /// numbers — so the tab and its explanation cannot disagree.
   Widget _buildAIInsights() {
+    final rec = _recommendation;
+    final childId = _child?['id']?.toString() ?? '';
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.psychology, size: 64, color: Color(0xFF9B7BB3)),
+        Row(
+          children: [
+            const Expanded(
+              child: Text('AI Insights',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            ),
+            if (childId.isNotEmpty)
+              WhyButton(
+                recommendationId: rec?.id,
+                childId: childId,
+                contextLine: rec?.reasonShort,
+                metrics: rec?.metrics,
+                color: const Color(0xFF9B7BB3),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _insightHeadline(rec),
+          style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
+        ),
         const SizedBox(height: 16),
-        const Text('Learning Pattern Detected', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        const Text('Based on the last 5 sessions, Alex performs best during morning hours with visual-first instructions.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
-        const SizedBox(height: 24),
+        if (childId.isEmpty)
+          const Text('No child profile yet.', style: TextStyle(color: Colors.grey))
+        else if (rec == null)
+          const Center(child: Padding(
+            padding: EdgeInsets.all(24),
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ))
+        else
+          RecommendationCard(
+            recommendation: rec,
+            audience: RecommendationAudience.parent,
+            childId: childId,
+            childName: _child?['name']?.toString(),
+          ),
+        const SizedBox(height: 20),
         _quickInsightsCard(),
       ],
     );
   }
 
+  /// One line naming the area of learning in play, from the skill registry's
+  /// domain — never the raw tag, and never a claim the numbers don't support.
+  String _insightHeadline(Recommendation? rec) {
+    final name = _child?['name']?.toString() ?? 'Your child';
+    if (rec == null) return 'Working out where $name is up to...';
+    switch (rec.status) {
+      case RecommendationStatus.ok:
+        final domain = SkillTags.domainOf(rec.skillTag);
+        final area = domain == null ? 'practice' : domain.replaceAll('_', ' ');
+        return 'Current focus for $name is $area.';
+      case RecommendationStatus.allMastered:
+        return '$name is above the practice threshold on every skill with '
+            'enough recent evidence behind it.';
+      case RecommendationStatus.insufficientData:
+        return 'Not enough practice history yet to draw a conclusion about '
+            '$name. This is normal for a new profile.';
+    }
+  }
+
+  /// The real list of recommendations for this child, each with its own
+  /// "Why?" button.
+  ///
+  /// Replaces a single fixed card ("Focus: Phoneme Segmentation") that was
+  /// the same for every child. The headline card is the engine's pick; the
+  /// list under it is the rest of the ranking that the same recompute
+  /// produced, so nothing here is a second opinion computed somewhere else.
   Widget _buildRecommendations() {
+    final rec = _recommendation;
+    final childId = _child?['id']?.toString() ?? '';
+
+    if (childId.isEmpty) {
+      return const Text('No child profile yet.',
+          style: TextStyle(color: Colors.grey));
+    }
+    if (rec == null) {
+      return const Center(child: Padding(
+        padding: EdgeInsets.all(24),
+        child: CircularProgressIndicator(strokeWidth: 2.5),
+      ));
+    }
+
+    final ranking = (rec.metrics.raw['ranking'] as List?) ?? const [];
+    // Only skills with enough evidence, and only those not already mastered.
+    // A skill we can't speak to honestly doesn't belong on a list of things
+    // to work on.
+    final others = ranking
+        .whereType<Map>()
+        .where((r) =>
+            r['skill_tag'] != rec.skillTag &&
+            r['band'] != SkillBands.bandNoData &&
+            r['band'] != SkillBands.bandMastered)
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Expert Recommendations', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFF0F9FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFBAE6FD))),
-          child: const Column(children: [
-            Text('🎯 Focus: Phoneme Segmentation', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0369A1))),
-            SizedBox(height: 8),
-            Text('Practice breaking 3-letter words into individual sounds during your next Reading session.', style: TextStyle(fontSize: 13, color: Color(0xFF0C4A6E))),
-          ]),
+        const Text('Recommendations',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text(
+          'Worked out from saved practice results, and refreshed each time '
+          'your child finishes an activity.',
+          style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.4),
         ),
+        const SizedBox(height: 16),
+        RecommendationCard(
+          recommendation: rec,
+          audience: RecommendationAudience.parent,
+          showStartAction: false,
+          childId: childId,
+          childName: _child?['name']?.toString(),
+        ),
+        if (rec.learningPath.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          const Text("YOUR CHILD'S LEARNING PATH",
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                  color: Color(0xFF64748B))),
+          const SizedBox(height: 4),
+          const Text(
+            'Skills that need work come first. When nothing is weak, the '
+            'most important early-reading skills are next.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF6B7280), height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < rec.learningPath.length; i++)
+            _pathStopTile(i + 1, rec.learningPath[i], rec, childId),
+        ] else if (others.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          const Text('ALSO WORTH SOME PRACTICE',
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                  color: Color(0xFF64748B))),
+          const SizedBox(height: 10),
+          for (final o in others.take(4))
+            _rankedSkillTile(o.cast<String, dynamic>(), rec, childId),
+        ],
       ],
+    );
+  }
+
+  /// One game on the learning path: what it is, why it is there (the
+  /// engine's stored reason, shown as-is), and a "Why?" for that game alone.
+  Widget _pathStopTile(
+      int position, LearningPathStop stop, Recommendation rec, String childId) {
+    final accent = switch (stop.kind) {
+      'needs_practice' => const Color(0xFFF97316),
+      'keep_practising' => const Color(0xFF5B9BD5),
+      _ => const Color(0xFF10B981),
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: accent.withOpacity(0.15),
+            child: Text('$position',
+                style: TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w700, color: accent)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('${stop.activityName}, Level ${stop.levelNumber}',
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF334155))),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(stop.kindLabel,
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: accent)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(stop.reason,
+                    style: const TextStyle(
+                        fontSize: 12.5, color: Color(0xFF6B7280), height: 1.4)),
+              ],
+            ),
+          ),
+          WhyButton(
+            recommendationId: rec.id,
+            childId: childId,
+            activityCode: stop.activityCode,
+            contextLine: 'Why ${stop.activityName} is on the learning path.',
+            compact: true,
+            color: accent,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One runner-up skill, with the count its percentage is out of. An
+  /// unqualified "64%" invites "out of what?", so the count is never
+  /// dropped from the line.
+  Widget _rankedSkillTile(
+      Map<String, dynamic> row, Recommendation rec, String childId) {
+    final accuracy = (row['accuracy'] as num?)?.toInt();
+    final attempts = (row['attempts_counted'] as num?)?.toInt() ?? 0;
+    final struggling = row['band'] == SkillBands.bandStruggling;
+    final accent =
+        struggling ? const Color(0xFFF97316) : const Color(0xFF5B9BD5);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        children: [
+          Container(width: 4, height: 34,
+              decoration: BoxDecoration(
+                  color: accent, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (row['skill_display'] as String?) ??
+                      SkillTags.displayName(row['skill_tag'] as String?),
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  accuracy == null
+                      ? '$attempts tries so far'
+                      : '$accuracy% of the last $attempts tries',
+                  style: const TextStyle(
+                      fontSize: 12.5, color: Color(0xFF6B7280)),
+                ),
+              ],
+            ),
+          ),
+          WhyButton(
+            recommendationId: rec.id,
+            childId: childId,
+            contextLine:
+                'Asking about ${(row['skill_display'] as String?) ?? SkillTags.displayName(row['skill_tag'] as String?)}.',
+            metrics: rec.metrics,
+            compact: true,
+            color: accent,
+          ),
+        ],
+      ),
     );
   }
 
