@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../widgets/class_ai_chat.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
@@ -1373,6 +1374,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     );
   }
 
+  Future<void> _openSubmission(String url) async {
+    final uri = Uri.tryParse(url);
+    final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't open the submission.")),
+      );
+    }
+  }
+
   Widget _buildRosterSubmission(TeacherAssignment a) {
     final done = a.isDone;
     return Container(
@@ -1407,9 +1418,27 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   child: Text(done ? '✓ Turned In' : 'Missing',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: done ? const Color(0xFF065F46) : const Color(0xFF991B1B))),
                 ),
+                if (a.submittedAt != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Submitted ${DateFormat('MMM d, h:mm a').format(a.submittedAt!.toLocal())}',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+                ],
               ],
             ),
           ),
+          if (a.submissionUrl != null)
+            TextButton.icon(
+              onPressed: () => _openSubmission(a.submissionUrl!),
+              icon: const Icon(Icons.description_outlined, size: 18),
+              label: Text(
+                a.submissionName ?? 'View submission',
+                overflow: TextOverflow.ellipsis,
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF4338CA),
+                maximumSize: const Size(200, 40),
+              ),
+            ),
           IconButton(
             tooltip: 'Remove',
             icon: const Icon(Icons.delete_outline, color: Color(0xFF9CA3AF)),

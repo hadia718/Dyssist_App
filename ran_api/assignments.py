@@ -16,7 +16,9 @@ their profile role is 'teacher'; the teacher id is never taken from the body.
 A game assignment is done once the child has a completed activity_session
 for that game after it was assigned. An assignment with only a file or link
 (no game) is done once the child taps "Mark as completed", which stores
-`completed_at` in its metadata.
+`completed_at` in its metadata. An assignment with `requires_submission` is
+done only once the child uploads their work (`submission_url`,
+`submission_name`, `submitted_at`), which the teacher can then open.
 """
 
 from __future__ import annotations
@@ -74,6 +76,7 @@ def create(
     points: int | None = None,
     file_url: str | None = None,
     file_name: str | None = None,
+    requires_submission: bool = False,
 ) -> int:
     sb = get_supabase()
     if not child_ids:
@@ -94,7 +97,10 @@ def create(
     for c in children:
         if not c.get("parent_id"):
             continue
-        if game:
+        if requires_submission and not game:
+            task = title or file_name or "some work"
+            body = f"{teacher_name} set {c['name']} a task to hand in: {task}."
+        elif game:
             body = f"{teacher_name} set {c['name']} a challenge: {game}, Level {level}."
         else:
             task = title or file_name or "some reading"
@@ -121,6 +127,7 @@ def create(
                 "points": points,
                 "file_url": file_url,
                 "file_name": file_name,
+                "requires_submission": bool(requires_submission),
             },
         })
     for row in rows:
@@ -135,6 +142,10 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 def upload_file(teacher: dict[str, Any], filename: str, data: bytes, content_type: str | None) -> dict[str, str]:
     """Stores a teacher's attachment in a public Storage bucket (created on
     first use) and returns its public URL."""
+    return _store_file(teacher["id"], filename, data, content_type)
+
+
+def _store_file(folder: str, filename: str, data: bytes, content_type: str | None) -> dict[str, str]:
     import re
     import uuid
 
@@ -151,7 +162,7 @@ def upload_file(teacher: dict[str, Any], filename: str, data: bytes, content_typ
                json={"id": FILES_BUCKET, "name": FILES_BUCKET, "public": True})
 
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename or "file").strip("_") or "file"
-    path = f"{teacher['id']}/{uuid.uuid4().hex[:12]}_{safe}"
+    path = f"{folder}/{uuid.uuid4().hex[:12]}_{safe}"
     r = httpx.post(
         f"{base}/object/{FILES_BUCKET}/{path}",
         headers={**auth, "Content-Type": content_type or "application/octet-stream", "x-upsert": "true"},
@@ -201,6 +212,10 @@ def _to_api(row: dict[str, Any], done: bool) -> dict[str, Any]:
         "file_url": m.get("file_url"),
         "file_name": m.get("file_name"),
         "completed_at": m.get("completed_at"),
+        "requires_submission": bool(m.get("requires_submission")),
+        "submission_url": m.get("submission_url"),
+        "submission_name": m.get("submission_name"),
+        "submitted_at": m.get("submitted_at"),
     }
 
 
@@ -215,8 +230,12 @@ def _with_done(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for r in items:
             code = (r.get("metadata") or {}).get("activity_code")
             created = _parse(r["created_at"])
-            done = bool((r.get("metadata") or {}).get("completed_at")) or (
-                bool(code) and any(c == code and _parse(t) > created for c, t in played))
+            m = r.get("metadata") or {}
+            if m.get("requires_submission"):
+                done = bool(m.get("submitted_at"))
+            else:
+                done = bool(m.get("completed_at")) or (
+                    bool(code) and any(c == code and _parse(t) > created for c, t in played))
             out.append(_to_api(r, done))
     return out
 
@@ -237,6 +256,26 @@ def for_child(child_id: str) -> list[dict[str, Any]]:
 
 def mark_done(assignment_id: str, child_id: str) -> None:
     """The child's "Mark as completed" for a file/link assignment."""
+    _update_metadata(assignment_id, child_id,
+                     {"completed_at": datetime.now(timezone.utc).isoformat()})
+
+
+def submit(assignment_id: str, child_id: str, filename: str, data: bytes,
+           content_type: str | None) -> dict[str, str]:
+    """The child's uploaded work for an assignment; marks it done."""
+    _assignment_for(assignment_id, child_id)  # 404 before storing anything
+    stored = _store_file(f"submissions/{child_id}", filename, data, content_type)
+    now = datetime.now(timezone.utc).isoformat()
+    _update_metadata(assignment_id, child_id, {
+        "submission_url": stored["url"],
+        "submission_name": stored["name"],
+        "submitted_at": now,
+        "completed_at": now,
+    })
+    return stored
+
+
+def _assignment_for(assignment_id: str, child_id: str) -> dict[str, Any]:
     sb = get_supabase()
     rows = sb.select(
         "notifications",
@@ -249,8 +288,13 @@ def mark_done(assignment_id: str, child_id: str) -> None:
     )
     if not rows:
         raise LookupError("Assignment not found.")
-    metadata = {**(rows[0].get("metadata") or {}),
-                "completed_at": datetime.now(timezone.utc).isoformat()}
+    return rows[0]
+
+
+def _update_metadata(assignment_id: str, child_id: str, changes: dict[str, Any]) -> None:
+    sb = get_supabase()
+    row = _assignment_for(assignment_id, child_id)
+    metadata = {**(row.get("metadata") or {}), **changes}
     r = httpx.patch(
         f"{sb.rest}/notifications",
         params={"id": f"eq.{assignment_id}"},

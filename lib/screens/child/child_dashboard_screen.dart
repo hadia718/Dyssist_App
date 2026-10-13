@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../../widgets/child_side_nav.dart';
@@ -65,6 +66,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   /// Games finished today, so a recommended game shows as done.
   Set<String> _playedToday = const {};
   bool _recommendationLoading = true;
+
+  /// The assignment whose work is being uploaded, if any.
+  String? _submittingId;
 
   String get _childId => childService.currentChild?['id']?.toString() ?? '';
 
@@ -953,7 +957,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(c.subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
-                if (c.assignment case final a? when a.isMaterialOnly) ...[
+                if (c.assignment case final a? when a.isMaterialOnly || a.requiresSubmission) ...[
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -965,8 +969,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                       if (a.link != null)
                         _materialButton('🔗 Open link', const Color(0xFFDBEAFE), const Color(0xFF1D4ED8),
                             () => _openUrl(a.link!)),
-                      _materialButton('✓ Mark as completed', const Color(0xFF10B981), Colors.white,
-                          () => _markDone(a)),
+                      if (a.requiresSubmission)
+                        _materialButton(
+                            _submittingId == a.id ? 'Sending…' : '📤 Submit work',
+                            const Color(0xFF6366F1), Colors.white,
+                            () => _submitWork(a))
+                      else
+                        _materialButton('✓ Mark as completed', const Color(0xFF10B981), Colors.white,
+                            () => _markDone(a)),
                     ],
                   ),
                 ],
@@ -992,7 +1002,12 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   Future<void> _startChallenge(_Challenge c) async {
     final a = c.assignment;
     if (a != null && a.isMaterialOnly) {
-      await _openUrl(a.fileUrl ?? a.link!);
+      final url = a.fileUrl ?? a.link;
+      if (url != null) {
+        await _openUrl(url);
+      } else if (a.requiresSubmission) {
+        await _submitWork(a);
+      }
       return;
     }
     final route = AppRoutes.routeForActivity(c.activityCode);
@@ -1012,6 +1027,31 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Couldn't open that. Ask a grown-up for help.")),
       );
+    }
+  }
+
+  /// The child picks any file and hands it in to the teacher.
+  Future<void> _submitWork(TeacherAssignment a) async {
+    if (_submittingId != null) return;
+    final result = await FilePicker.platform.pickFiles(withData: true);
+    final picked = result?.files.firstOrNull;
+    final bytes = picked?.bytes;
+    if (picked == null || bytes == null) return;
+    setState(() => _submittingId = a.id);
+    try {
+      await TeacherAssignmentService.submit(a.id, _childId, picked.name, bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sent to your teacher! 🎉')),
+      );
+      _loadRecommendation();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Couldn't send that. Try again. (${e.toString().replaceFirst('Exception: ', '')})")),
+      );
+    } finally {
+      if (mounted) setState(() => _submittingId = null);
     }
   }
 
@@ -1057,8 +1097,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   static const int _challengeCount = 3;
 
-  /// Today's games, up to [_challengeCount], in priority order:
-  ///   1. the teacher's assigned games not played yet (oldest first);
+  /// Today's games, in priority order:
+  ///   1. every teacher assignment not done yet (oldest first);
   ///   2. the Recommendation Engine's pick for a weak skill;
   ///   3. the next stops on the learning path (most important skills).
   /// Each game appears once. A recommended game counts as done once it has
@@ -1066,15 +1106,23 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   List<_Challenge> _todaysChallenges() {
     final out = <_Challenge>[];
     final seen = <String>{};
+    // All pending assignments plus at least one recommended game, and at
+    // least [_challengeCount] rows in total when there are enough games.
+    final limit = _teacherAssignments.length + 1 > _challengeCount
+        ? _teacherAssignments.length + 1
+        : _challengeCount;
     void add(_Challenge c) {
-      final key = c.assignment?.isMaterialOnly == true ? 'assignment:${c.assignment!.id}' : c.activityCode;
-      if (out.length < _challengeCount && seen.add(key)) out.add(c);
+      final a = c.assignment;
+      // Each file/link/hand-in task is its own row; games appear once.
+      final key = a != null && (a.isMaterialOnly || a.requiresSubmission)
+          ? 'assignment:${a.id}'
+          : c.activityCode;
+      if (out.length < limit && seen.add(key)) out.add(c);
     }
 
-    // Leave at least one slot for a recommended game, so the Start Challenge
-    // button always has something to start. Further assignments show up as
-    // earlier ones are played.
-    for (final a in _teacherAssignments.take(_challengeCount - 1)) {
+    // The limit leaves at least one slot for a recommended game, so the
+    // Start Challenge button always has something to start.
+    for (final a in _teacherAssignments) {
       add(_Challenge(
         activityCode: a.activityCode,
         label: a.isMaterialOnly ? a.displayTitle : a.activityLabel,

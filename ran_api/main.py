@@ -1497,6 +1497,7 @@ class CreateAssignmentRequest(BaseModel):
     points: int | None = None
     file_url: str | None = None
     file_name: str | None = None
+    requires_submission: bool = False
 
 
 @app.post("/assignments/upload")
@@ -1543,8 +1544,8 @@ def create_assignment(
 ):
     try:
         teacher = assignments.teacher_from_token(_bearer(authorization))
-        if not (req.activity_code or req.link or req.file_url):
-            raise HTTPException(status_code=400, detail="Add a game, a file or a link.")
+        if not (req.activity_code or req.link or req.file_url or req.requires_submission):
+            raise HTTPException(status_code=400, detail="Add a game, a file, a link or ask for a submission.")
         n = assignments.create(
             teacher,
             req.child_ids,
@@ -1557,6 +1558,7 @@ def create_assignment(
             req.points,
             req.file_url,
             req.file_name,
+            req.requires_submission,
         )
         return {"created": n}
     except assignments.AuthError as e:
@@ -1639,6 +1641,26 @@ def complete_assignment(assignment_id: str, req: CompleteAssignmentRequest):
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Could not update: {e}")
+
+
+@app.post("/assignments/{assignment_id}/submit")
+async def submit_assignment(
+    assignment_id: str,
+    child_id: str = Form(...),
+    file: UploadFile = File(...),
+):
+    """A child hands in a file for an assignment; the teacher can open it."""
+    try:
+        data = await file.read()
+        return assignments.submit(assignment_id, child_id, file.filename or "file",
+                                  data, file.content_type)
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Upload failed: {e}")
 
 
 @app.get("/assignments/child/{child_id}")

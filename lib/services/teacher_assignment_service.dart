@@ -13,7 +13,9 @@
 // game after it was assigned — worked out on the server from
 // activity_sessions rather than stored, so it matches what was played.
 // A file/link assignment with no game is done once the child taps
-// "Mark as completed" ([TeacherAssignmentService.markDone]).
+// "Mark as completed" ([TeacherAssignmentService.markDone]). One that asks
+// for a submission is done once the child uploads their work
+// ([TeacherAssignmentService.submit]); the teacher can then open it.
 
 import 'dart:convert';
 
@@ -40,6 +42,12 @@ class TeacherAssignment {
   final String? fileUrl;
   final String? fileName;
 
+  /// The teacher asked the child to hand in a file.
+  final bool requiresSubmission;
+  final String? submissionUrl;
+  final String? submissionName;
+  final DateTime? submittedAt;
+
   const TeacherAssignment({
     required this.id,
     required this.childId,
@@ -55,6 +63,10 @@ class TeacherAssignment {
     this.points,
     this.fileUrl,
     this.fileName,
+    this.requiresSubmission = false,
+    this.submissionUrl,
+    this.submissionName,
+    this.submittedAt,
   });
 
   factory TeacherAssignment.fromJson(Map<String, dynamic> j) {
@@ -77,6 +89,10 @@ class TeacherAssignment {
       points: (j['points'] as num?)?.toInt(),
       fileUrl: j['file_url']?.toString(),
       fileName: j['file_name']?.toString(),
+      requiresSubmission: j['requires_submission'] == true,
+      submissionUrl: j['submission_url']?.toString(),
+      submissionName: j['submission_name']?.toString(),
+      submittedAt: DateTime.tryParse(j['submitted_at']?.toString() ?? ''),
     );
   }
 
@@ -89,7 +105,8 @@ class TeacherAssignment {
   String get activityLabel {
     if (!isMaterialOnly) return '$activityName, Level $levelNumber';
     if (fileUrl != null) return fileName ?? 'File';
-    return 'Link';
+    if (link != null) return 'Link';
+    return 'Hand in your work';
   }
 
   /// The teacher's title if they gave one, else the game and level.
@@ -283,6 +300,7 @@ class TeacherAssignmentService {
     int? points,
     String? fileUrl,
     String? fileName,
+    bool requiresSubmission = false,
   }) async {
     final r = await http
         .post(
@@ -299,6 +317,7 @@ class TeacherAssignmentService {
             'points': points,
             'file_url': fileUrl,
             'file_name': fileName,
+            'requires_submission': requiresSubmission,
           }),
         )
         .timeout(_timeout);
@@ -319,7 +338,8 @@ class TeacherAssignmentService {
           for (final j in jsonDecode(r.body) as List)
             TeacherAssignment.fromJson(j as Map<String, dynamic>),
         ]
-            .where((a) => !a.isMaterialOnly || a.fileUrl != null || a.link != null)
+            .where((a) =>
+                !a.isMaterialOnly || a.fileUrl != null || a.link != null || a.requiresSubmission)
             .toList();
       }
       debugPrint('[TeacherAssignments] pending: ${_detail(r)}');
@@ -338,6 +358,17 @@ class TeacherAssignmentService {
           body: jsonEncode({'child_id': childId}),
         )
         .timeout(_timeout);
+    if (r.statusCode != 200) throw Exception(_detail(r));
+  }
+
+  /// The child hands in a file; the assignment then counts as done.
+  static Future<void> submit(
+      String assignmentId, String childId, String filename, List<int> bytes) async {
+    final req = http.MultipartRequest('POST', _uri('/assignments/$assignmentId/submit'))
+      ..fields['child_id'] = childId
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    final r = await http.Response.fromStream(
+        await req.send().timeout(const Duration(seconds: 90)));
     if (r.statusCode != 200) throw Exception(_detail(r));
   }
 
