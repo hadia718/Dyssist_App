@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../auth/login_page.dart';
 import '../../widgets/parent_display_sheet.dart';
+import '../../services/auth_service.dart';
+import '../../services/supabase_client.dart';
+import '../../services/parent_dashboard_service.dart';
+import '../../services/parent_progress_report_service.dart';
 class ParentSideNav extends StatefulWidget {
   const ParentSideNav({super.key});
 
@@ -13,6 +17,8 @@ class _ParentSideNavState extends State<ParentSideNav>
     with SingleTickerProviderStateMixin {
   late AnimationController _slideCtrl;
   late Animation<Offset> _slideAnim;
+  String _accountName = 'Parent';
+  String _accountEmail = '';
 
   @override
   void initState() {
@@ -25,8 +31,40 @@ class _ParentSideNavState extends State<ParentSideNav>
     ).animate(CurvedAnimation(
         parent: _slideCtrl, curve: Curves.easeOutCubic));
     _slideCtrl.forward();
+    _loadAccount();
   }
 
+
+  Future<void> _loadAccount() async {
+    final user = authService.currentUser;
+    if (user == null) return;
+    try {
+      final profile = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _accountName = profile?['full_name']?.toString().trim().isNotEmpty == true
+            ? profile!['full_name'].toString()
+            : (user.userMetadata?['full_name']?.toString() ?? 'Parent');
+        _accountEmail = user.email ?? '';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _accountEmail = user.email ?? '');
+    }
+  }
+
+  Future<void> _downloadReport() async {
+    await _close();
+    if (!mounted) return;
+    final child = await ParentDashboardService.resolveChild();
+    if (!mounted || child == null) return;
+    try {
+      await ParentProgressReportService.export(child: child);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not generate report.')));
+      }
+    }
+  }
   @override
   void dispose() {
     _slideCtrl.dispose();
@@ -44,13 +82,12 @@ class _ParentSideNavState extends State<ParentSideNav>
     });
   }
 
-  void _logout() {
-    _close().then((_) {
-      if (mounted) {
-        Navigator.pushNamedAndRemoveUntil(
-            context, '/', (route) => false);
-      }
-    });
+  Future<void> _logout() async {
+    await _close();
+    await authService.signOut();
+    if (mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    }
   }
 
   // ─────────────────────────────────────────
@@ -232,8 +269,7 @@ class _ParentSideNavState extends State<ParentSideNav>
             if (item.isLogout) {
               _logout();
             } else if (item.id == 'download') {
-              // TODO: trigger report download
-              _close();
+              _downloadReport();
             } else if (item.id == 'display') {
               _close().then((_) {
                 if (mounted) {
@@ -291,18 +327,24 @@ class _ParentSideNavState extends State<ParentSideNav>
                 color: Color(0xFF718096), size: 26),
           ),
           const SizedBox(width: 12),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Parent Account',
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2D3748))),
-              Text('parent@email.com',
-                  style: TextStyle(
-                      fontSize: 13, color: Color(0xFF718096))),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_accountName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2D3748))),
+                Text(_accountEmail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 13, color: Color(0xFF718096))),
+              ],
+            ),
           ),
         ],
       ),

@@ -24,7 +24,7 @@ class AdaptiveDifficultyService {
     'RAN_API_URL',
     defaultValue: 'https://dyssist-app.onrender.com',
   );
-  static const int _thinPoolThreshold = 20;
+  static const int _thinPoolThreshold = 30;
 
   static (double newChildAbility, double newWordDifficulty) updateElo({
     required double childAbility,

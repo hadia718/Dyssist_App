@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../services/child_service.dart';
+import '../services/child_preferences_service.dart';
+import '../services/word_audio_service.dart';
+import '../services/tts_service.dart';
 
 class AudioSettingsSheet extends StatefulWidget {
   final VoidCallback onBack;
@@ -14,6 +18,26 @@ class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
   double backgroundMusic = 50;
   double soundEffects = 75;
   double readingSpeed = 50;
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final childId = childService.currentChild?['id']?.toString() ?? '';
+    final prefs = await ChildPreferencesService.load(childId);
+    if (!mounted) return;
+    setState(() {
+      backgroundMusic = prefs.backgroundMusic;
+      soundEffects = prefs.soundEffects;
+      readingSpeed = prefs.readingSpeed;
+      _loading = false;
+    });
+  }
 
   String get readingSpeedLabel {
     if (readingSpeed < 33) return 'Slow';
@@ -21,17 +45,38 @@ class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
     return 'Fast';
   }
 
-  void handleSave() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('🎵 Audio settings saved!'),
-        duration: Duration(seconds: 2),
-        backgroundColor: Color(0xFF8B5CF6),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 500), () {
+  Future<void> handleSave() async {
+    if (_saving) return;
+    final childId = childService.currentChild?['id']?.toString() ?? '';
+    setState(() => _saving = true);
+    try {
+      final prefs = await ChildPreferencesService.saveAudio(
+        childId: childId,
+        backgroundMusic: backgroundMusic,
+        soundEffects: soundEffects,
+        readingSpeed: readingSpeed,
+      );
+      await WordAudioService.setVolume(prefs.effectsVolume);
+      TtsService.applyChildPreferences(
+        rate: prefs.ttsRate,
+        volume: prefs.effectsVolume,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('🎵 Audio settings saved!'),
+          duration: Duration(seconds: 2),
+          backgroundColor: Color(0xFF8B5CF6),
+        ),
+      );
       Navigator.pop(context);
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save audio settings. Please try again.')),
+      );
+    }
   }
 
   Widget _buildSlider({
@@ -110,6 +155,9 @@ class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -241,7 +289,7 @@ class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: handleSave,
+                          onPressed: _saving ? null : handleSave,
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 18),
                             backgroundColor: const Color(0xFF4F46E5),

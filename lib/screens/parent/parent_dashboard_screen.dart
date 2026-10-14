@@ -13,6 +13,7 @@ import '../../services/dashboard_data_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../services/child_service.dart';
+import '../../services/parent_dashboard_service.dart';
 
 // ─────────────────────────────────────────
 // Data models
@@ -115,41 +116,26 @@ class ParentDashboardScreen extends StatefulWidget {
 class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     with SingleTickerProviderStateMixin {
   // state
-  String _selectedWeek = 'Week 01';
-  String _selectedMonth = 'February';
-  String _selectedYear = '2026';
+  late String _selectedWeek;
+  late String _selectedMonth;
+  late String _selectedYear;
   bool _showAchievements = false;
-  int _unreadNotifications = 3;
+  int _unreadNotifications = 0;
   bool _isLoading = true;
   Map<String, dynamic>? _child;
   List<_Assessment> _realAssessments = [];
+  List<_SkillPoint> _skillsData = const [];
+  List<_ActivityTime> _activityTimeData = const [];
+  List<_Achievement> _achievements = const [];
+  List<String> _strengths = const [];
+  List<String> _needsAttention = const [];
+  ParentMilestone _milestone = const ParentMilestone(title: 'Start Learning', detail: 'Complete activities to begin progress tracking', progress: 0);
+  double _totalHours = 0;
 
   late AnimationController _fadeCtrl;
   late Animation<double> _fadeAnim;
 
-  // static data
-  static const _skillsData = [
-    _SkillPoint('Mon', 68, 28),
-    _SkillPoint('Tue', 72, 38),
-    _SkillPoint('Wed', 70, 48),
-    _SkillPoint('Thu', 78, 42),
-    _SkillPoint('Fri', 82, 55),
-    _SkillPoint('Sat', 75, 62),
-    _SkillPoint('Sun', 85, 50),
-  ];
-
-  static const _activityTimeData = [
-    _ActivityTime('Letter Tracing', 1.8, 2.5, Color(0xFF5B9BD5)),
-    _ActivityTime('Phonics Games', 1.2, 1.2, Color(0xFF9B7BB3)),
-    _ActivityTime('Reading Practice', 0.5, 0.5, Color(0xFF10B981)),
-  ];
-
-  static const _achievements = [
-    _Achievement('Bronze Reader Badge', 'Yesterday', '🥉'),
-    _Achievement('Perfect Week Streak', '2 days ago', '🔥'),
-    _Achievement('Spelling Master', '3 days ago', '🌟'),
-  ];
-
+  // Dashboard data is loaded from Supabase through ParentDashboardService.
   static const _weeks = ['Week 01', 'Week 02', 'Week 03', 'Week 04', 'All Weeks'];
   static const _months = [
     'January','February','March','April','May','June',
@@ -160,6 +146,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _selectedMonth = DateFormat('MMMM').format(now);
+    _selectedYear = now.year.toString();
+    final weekNumber = (((now.day - 1) ~/ 7) + 1).clamp(1, 4);
+    _selectedWeek = 'Week ${weekNumber.toString().padLeft(2, '0')}';
     _fadeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
@@ -174,22 +165,27 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       final user = authService.currentUser;
       if (user == null) return;
 
-      // 1. Get the child
-      final childData = await supabase
-          .from('children')
-          .select()
-          .eq('parent_id', user.id)
-          .limit(1)
-          .maybeSingle();
-
+      final childData = await ParentDashboardService.resolveChild();
       if (childData == null) {
         if (mounted) setState(() => _isLoading = false);
         return;
       }
-
       _child = childData;
 
-      // 2. Get assessment summary
+      final month = DateFormat('MMMM').parse(_selectedMonth).month;
+      final year = int.tryParse(_selectedYear) ?? DateTime.now().year;
+      final range = ParentDashboardService.period(
+        year: year,
+        month: month,
+        week: _selectedWeek,
+      );
+      final overviewFuture = ParentDashboardService.fetch(
+        childId: childData['id'].toString(),
+        start: range.start,
+        end: range.end,
+      );
+
+      // Assessment-card cleanup is kept for Phase 5.
       final summary = await dashboardDataService.getChildAssessmentSummary(childData['id']);
 
       // 3. Map to UI models
@@ -281,9 +277,26 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         ));
       }
 
+      final overview = await overviewFuture;
       if (mounted) {
         setState(() {
           _realAssessments = assessments;
+          _skillsData = [for (final p in overview.chart) _SkillPoint(p.label, p.performance, p.practiceMinutes)];
+          _activityTimeData = [
+            for (var i = 0; i < overview.activityTimes.length; i++)
+              _ActivityTime(
+                overview.activityTimes[i].name,
+                overview.activityTimes[i].hours,
+                overview.activityTimes[i].totalHours,
+                const [Color(0xFF5B9BD5), Color(0xFF9B7BB3), Color(0xFF10B981)][i % 3],
+              ),
+          ];
+          _achievements = [for (final a in overview.achievements) _Achievement(a.name, a.relativeDate, a.emoji)];
+          _strengths = overview.strengths;
+          _needsAttention = overview.needsAttention;
+          _milestone = overview.milestone;
+          _unreadNotifications = overview.unreadNotifications;
+          _totalHours = overview.totalHours;
           _isLoading = false;
         });
       }
@@ -299,7 +312,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     super.dispose();
   }
 
-  void _goNotifications() => Navigator.pushNamed(context, AppRoutes.notifications);
+  void _goNotifications() {
+    Navigator.pushNamed(context, AppRoutes.notifications).then((_) {
+      if (mounted) _fetchData();
+    });
+  }
   void _goChildDetail() => Navigator.pushNamed(context, AppRoutes.parentDashboardDetail);
   void _goTeacherChat() => Navigator.pushNamed(context, AppRoutes.teacherDirectory);
   void _goAssignments() => Navigator.push(context, MaterialPageRoute(builder: (_) => AssignmentsDetailView(
@@ -416,11 +433,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   Widget _buildPeriodRow() {
     return Row(
       children: [
-        Expanded(child: _dropdown(label: 'Week', value: _selectedWeek, items: _weeks, onChanged: (v) => setState(() => _selectedWeek = v))),
+        Expanded(child: _dropdown(label: 'Week', value: _selectedWeek, items: _weeks, onChanged: (v) { setState(() => _selectedWeek = v); _fetchData(); })),
         const SizedBox(width: 10),
-        Expanded(child: _dropdown(label: 'Month', value: _selectedMonth, items: _months, onChanged: (v) => setState(() => _selectedMonth = v))),
+        Expanded(child: _dropdown(label: 'Month', value: _selectedMonth, items: _months, onChanged: (v) { setState(() => _selectedMonth = v); _fetchData(); })),
         const SizedBox(width: 10),
-        Expanded(child: _dropdown(label: 'Year', value: _selectedYear, items: _years, onChanged: (v) => setState(() => _selectedYear = v))),
+        Expanded(child: _dropdown(label: 'Year', value: _selectedYear, items: _years, onChanged: (v) { setState(() => _selectedYear = v); _fetchData(); })),
       ],
     );
   }
@@ -481,7 +498,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
             ],
           ),
           const SizedBox(height: 16),
-          SizedBox(height: 220, child: CustomPaint(painter: _LineChartPainter(data: _skillsData), child: const SizedBox.expand())),
+          SizedBox(height: 220, child: _skillsData.isEmpty ? const Center(child: Text('No completed activities in this period', style: TextStyle(color: Color(0xFF9CA3AF)))) : CustomPaint(painter: _LineChartPainter(data: _skillsData), child: const SizedBox.expand())),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -519,11 +536,12 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         children: [
           const Row(children: [Icon(Icons.access_time, color: Color(0xFF10B981), size: 20), SizedBox(width: 8), Text('Time Spent by Activity Type', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)))]),
           const SizedBox(height: 16),
-          ..._activityTimeData.map((a) => _activityBar(a)),
+          if (_activityTimeData.isEmpty)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No activity time in this period', style: TextStyle(color: Color(0xFF9CA3AF)))))
+          else
+            ..._activityTimeData.map((a) => _activityBar(a)),
           const SizedBox(height: 8),
-          const Text('Memory Games', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
-          const SizedBox(height: 4),
-          const Text('6.8 hours this week', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text('${_totalHours.toStringAsFixed(1)} hours in selected period', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
         ],
       ),
     );
@@ -539,8 +557,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${a.name}: ${a.time} hours', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF4A5568))),
-              Text('${a.total} hours', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+              Expanded(child: Text('${a.name}: ${a.time.toStringAsFixed(1)} hours', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF4A5568)))),
+              Text('${(pct * 100).round()}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
             ],
           ),
           const SizedBox(height: 6),
@@ -573,9 +591,13 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         children: [
           const Row(children: [Icon(Icons.auto_awesome, color: Color(0xFF10B981), size: 18), SizedBox(width: 6), Text('Strengths', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333)))]),
           const SizedBox(height: 12),
-          _bulletCheck('Excellent Phonological Awareness.', const Color(0xFF10B981), isCheck: true),
-          const SizedBox(height: 8),
-          _bulletCheck('High engagement in Phonics Games.', const Color(0xFF10B981), isCheck: true),
+          if (_strengths.isEmpty)
+            const Text('More practice is needed before a reliable strength is shown.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5))
+          else
+            for (var i = 0; i < _strengths.length; i++) ...[
+              _bulletCheck(_strengths[i], const Color(0xFF10B981), isCheck: true),
+              if (i != _strengths.length - 1) const SizedBox(height: 8),
+            ],
         ],
       ),
     );
@@ -590,9 +612,13 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         children: [
           const Row(children: [Icon(Icons.track_changes, color: Color(0xFFF97316), size: 18), SizedBox(width: 6), Expanded(child: Text('Needs Attention', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))))]),
           const SizedBox(height: 12),
-          _bulletCheck('Letter Formation: Reversing "b/d".', const Color(0xFFF97316), isCheck: false),
-          const SizedBox(height: 8),
-          _bulletCheck('Fluency: Multi-syllabic words.', const Color(0xFFF97316), isCheck: false),
+          if (_needsAttention.isEmpty)
+            const Text('No reliable weak-skill signal yet.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.5))
+          else
+            for (var i = 0; i < _needsAttention.length; i++) ...[
+              _bulletCheck(_needsAttention[i], const Color(0xFFF97316), isCheck: false),
+              if (i != _needsAttention.length - 1) const SizedBox(height: 8),
+            ],
         ],
       ),
     );
@@ -617,9 +643,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         children: [
           const Row(children: [Icon(Icons.emoji_events, color: Color(0xFF9B7BB3), size: 20), SizedBox(width: 8), Text('Next Milestone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)))]),
           const SizedBox(height: 20),
-          SizedBox(width: 128, height: 128, child: Stack(children: [CustomPaint(size: const Size(128, 128), painter: _RingPainter(progress: 0.80, remaining: 0.20)), Center(child: Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFF97316), shape: BoxShape.circle), child: const Icon(Icons.star, color: Colors.white, size: 30)))])),
+          SizedBox(width: 128, height: 128, child: Stack(children: [CustomPaint(size: const Size(128, 128), painter: _RingPainter(progress: _milestone.progress.clamp(0, 1).toDouble(), remaining: (1 - _milestone.progress).clamp(0, 1).toDouble())), Center(child: Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFF97316), shape: BoxShape.circle), child: const Icon(Icons.star, color: Colors.white, size: 30)))])),
           const SizedBox(height: 16),
-          const Text('8/10 activities to unlock\n"Bronze Reader" badge', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Color(0xFF4A5568), height: 1.6)),
+          Text('${_milestone.title}\n${_milestone.detail}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFF4A5568), height: 1.6)),
         ],
       ),
     );
@@ -640,7 +666,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: TextButton(onPressed: _goAssignments, child: const Text('View All Assignments →', style: TextStyle(fontSize: 15, color: Color(0xFF5B9BD5), fontWeight: FontWeight.w500)))),
           ] else ...[
-            ..._achievements.map((a) => _achievementTile(a)),
+            if (_achievements.isEmpty)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No achievements earned yet', style: TextStyle(color: Colors.grey))))
+            else
+              ..._achievements.map((a) => _achievementTile(a)),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: TextButton(onPressed: _goActivitiesReport, child: const Text('View All Activities →', style: TextStyle(fontSize: 15, color: Color(0xFF5B9BD5), fontWeight: FontWeight.w500)))),
           ],
@@ -704,7 +733,7 @@ class _LineChartPainter extends CustomPainter {
 
     final n = data.length;
     Offset point(int i, double val) {
-      final x = padL + (i / (n - 1)) * chartW;
+      final x = n == 1 ? padL + chartW / 2 : padL + (i / (n - 1)) * chartW;
       final y = padT + chartH - (val / 100) * chartH;
       return Offset(x, y);
     }

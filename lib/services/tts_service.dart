@@ -32,6 +32,18 @@ class TtsRate {
 class TtsService {
   final FlutterTts _tts = FlutterTts();
 
+  /// Defaults loaded from the active child's saved audio preferences.
+  static double preferredRate = TtsRate.normal;
+  static double preferredVolume = 1.0;
+
+  static void applyChildPreferences({
+    required double rate,
+    required double volume,
+  }) {
+    preferredRate = rate.clamp(0.2, 1.0).toDouble();
+    preferredVolume = volume.clamp(0.0, 1.0).toDouble();
+  }
+
   bool _initialised = false;
 
   /// Which language the engine is currently set to speak in. Starts as
@@ -120,7 +132,7 @@ class TtsService {
     _tts.setErrorHandler((msg) => onError?.call(msg.toString()));
 
     try {
-      await _tts.setVolume(1.0);
+      await _tts.setVolume(preferredVolume);
     } catch (_) {
       // Volume control is optional on some platforms.
     }
@@ -152,6 +164,7 @@ class TtsService {
     }
 
     try {
+      await _tts.setVolume(preferredVolume);
       await _tts.setSpeechRate(rate);
     } catch (e) {
       debugPrint('[Tts] could not apply rate: $e');
@@ -356,6 +369,8 @@ class TtsService {
     }
     await _applyCompanionVoice();
     try {
+      await _tts.setVolume(preferredVolume);
+      await _tts.setSpeechRate(preferredRate);
       await _tts.speak(text);
     } catch (e) {
       debugPrint('[Tts] speak failed: $e');

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import '../../services/dashboard_data_service.dart';
+import '../../services/parent_dashboard_service.dart';
+import '../../services/parent_progress_report_service.dart';
+import '../../services/child_dashboard_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../theme/app_theme.dart';
@@ -16,7 +19,7 @@ import '../../widgets/why_button.dart';
 // ─────────────────────────────────────────
 class _Session {
   final String activity, date, time, duration, improvement, status;
-  final int score;
+  final int? score;
   const _Session({
     required this.activity,
     required this.date,
@@ -30,7 +33,8 @@ class _Session {
 
 class _AssessmentItem {
   final String name, icon, date, duration, color;
-  final int score;
+  final int? score;
+  final String? resultLabel;
   final List<String> strengths, improvements;
   const _AssessmentItem({
     required this.name,
@@ -38,6 +42,7 @@ class _AssessmentItem {
     required this.date,
     required this.duration,
     required this.score,
+    this.resultLabel,
     required this.color,
     required this.strengths,
     required this.improvements,
@@ -76,7 +81,8 @@ class _ConcentricRingsPainter extends CustomPainter {
     for (int i = 0; i < assessments.length && i < radii.length; i++) {
       final a = assessments[i];
       final radius = radii[i];
-      final scorePct = a.score / 100;
+      if (a.score == null) continue;
+      final scorePct = a.score! / 100;
       final color = Color(int.parse(a.color.replaceFirst('#', 'FF'), radix: 16));
       final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
 
@@ -127,6 +133,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Map<String, dynamic>? _child;
   List<_AssessmentItem> _realAssessments = [];
   List<_Session> _realSessions = [];
+  DateTime? _lastActiveAt;
+  int _currentStreak = 0;
+  int _totalSessionCount = 0;
+  int _completedSessionCount = 0;
 
   /// The cached recommendation for this child. Read when the dashboard
   /// opens; never recomputed here — the only thing that recomputes one is a
@@ -145,110 +155,209 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      final user = authService.currentUser;
-      if (user == null) return;
-
-      final childData = await supabase.from('children').select().eq('parent_id', user.id).limit(1).maybeSingle();
-
+      final childData = await ParentDashboardService.resolveChild();
       if (childData == null) {
         if (mounted) setState(() => _isLoading = false);
         return;
       }
       _child = childData;
+      final childId = childData['id'].toString();
 
-      final summary = await dashboardDataService.getChildAssessmentSummary(childData['id']);
-      final assignments = await dashboardDataService.getChildAssignments(childData['id']);
-      final recommendation = await RecommendationApiService.fetch(
-        childData['id'].toString(),
-      );
+      final results = await Future.wait<dynamic>([
+        dashboardDataService.getChildAssessmentSummary(childId),
+        dashboardDataService.getChildActivityHistory(childId),
+        RecommendationApiService.fetch(childId),
+        dashboardDataService.getLastActiveAt(childId),
+        dashboardDataService.getSessionCounts(childId),
+        ChildDashboardService.fetchStats(childId),
+      ]);
 
-      final List<_AssessmentItem> assessmentItems = [];
+      final summary = Map<String, dynamic>.from(results[0]);
+      final history = List<Map<String, dynamic>>.from(results[1]);
+      final recommendation = results[2] as Recommendation?;
+      final lastActive = results[3] as DateTime?;
+      final counts = Map<String, int>.from(results[4]);
+      final childStats = results[5] as ChildDashboardStats;
 
-      // 1. Phonics Mapping
-      if (summary['phonics'] != null) {
-        final p = summary['phonics'];
-        double durationS = ((p['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
+      final assessmentItems = <_AssessmentItem>[];
+
+      final p = summary['phonics'];
+      if (p is Map) {
+        final pm = Map<String, dynamic>.from(p);
+        final score = (pm['accuracy_percent'] as num?)?.round();
+        final durationS = ((pm['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
         assessmentItems.add(_AssessmentItem(
           name: 'Reading Fun', icon: '📖',
-          date: DateFormat('MMM d').format(DateTime.parse(p['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: durationS > 60 ? '${(durationS / 60).toStringAsFixed(1)} min' : '${durationS.toInt()}s',
-          score: (p['accuracy_percent'] as num?)?.toInt() ?? 0,
+          date: _formatSourceDate(pm['created_at']),
+          duration: _formatDurationSeconds(durationS),
+          score: score,
           color: '#10B981',
-          strengths: ['Word recognition', 'Initial sounds'],
-          improvements: ['Complex vowel blending'],
+          strengths: score != null && score >= 80 ? ['Strong overall letter/word recognition accuracy'] : const [],
+          improvements: score != null && score < 60 ? ['Continue practising letter and word recognition'] : const [],
         ));
       }
 
-      // 2. RAN Mapping
-      if (summary['ran'] != null) {
-        final r = summary['ran'];
+      final r = summary['ran'];
+      if (r is Map) {
+        final rm = Map<String, dynamic>.from(r);
+        final score = (rm['ran_score'] as num?)?.round();
+        final normStatus = rm['norm_status']?.toString();
         assessmentItems.add(_AssessmentItem(
           name: 'Quick Naming', icon: '⚡',
-          date: DateFormat('MMM d').format(DateTime.parse(r['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: '${((r['naming_time_s'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}s',
-          score: (r['ran_score'] as num?)?.toInt() ?? 0,
+          date: _formatSourceDate(rm['created_at']),
+          duration: '${((rm['naming_time_s'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}s',
+          score: score,
+          resultLabel: normStatus,
           color: '#F97316',
-          strengths: ['Object recognition', 'Visual processing'],
-          improvements: ['Articulation speed'],
+          strengths: normStatus != null && normStatus.toLowerCase().contains('normal') ? ['Naming speed is within the stored age norm'] : const [],
+          improvements: normStatus != null && !normStatus.toLowerCase().contains('normal') ? ['Naming speed needs additional practice'] : const [],
         ));
       }
 
-      // 3. Writing Mapping
-      if (summary['writing'] != null) {
-        final w = summary['writing'];
-        final durationMin = ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0.0) / 60;
+      final w = summary['writing'];
+      if (w is Map) {
+        final wm = Map<String, dynamic>.from(w);
+        final durationMin = ((wm['time_spent_seconds'] as num?)?.toDouble() ?? 0) / 60;
+        final flags = wm['feature_flags'];
+        final strengths = <String>[];
+        final improvements = <String>[];
+        if (flags is Map) {
+          for (final entry in flags.entries) {
+            final flagged = entry.value == true;
+            final label = entry.key.toString().replaceAll('_', ' ');
+            (flagged ? improvements : strengths).add(label);
+          }
+        }
         assessmentItems.add(_AssessmentItem(
           name: 'Writing Quest', icon: '📝',
-          date: DateFormat('MMM d').format(DateTime.parse(w['created_at'] ?? DateTime.now().toIso8601String())),
+          date: _formatSourceDate(wm['created_at']),
           duration: '${durationMin.toStringAsFixed(1)} min',
-          score: w['risk_level'] == 'Low Risk' ? 92 : 55,
+          score: null,
+          resultLabel: wm['risk_level']?.toString() ?? wm['prediction']?.toString(),
           color: '#5B9BD5',
-          strengths: ['Letter formation', 'Baseline stability'],
-          improvements: ['Size consistency'],
+          strengths: strengths.take(3).toList(),
+          improvements: improvements.take(3).toList(),
         ));
       }
 
-      // 4. Sound Game Mapping
-      if (summary['sound_game'] != null) {
-        final s = summary['sound_game'];
-        double durationS = ((s['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
+      final sg = summary['sound_game'];
+      if (sg is Map) {
+        final sm = Map<String, dynamic>.from(sg);
+        final score = (sm['total_score'] as num?)?.round();
+        final breakdown = sm['score_breakdown'];
+        final strengths = <String>[];
+        final improvements = <String>[];
+        if (breakdown is Map) {
+          for (final entry in breakdown.entries) {
+            final detail = entry.value;
+            if (detail is Map) {
+              final pct = (detail['pct'] as num?)?.toDouble();
+              final label = entry.key.toString().replaceAll('_', ' ');
+              if (pct != null && pct >= 80) strengths.add(label);
+              if (pct != null && pct < 60) improvements.add(label);
+            }
+          }
+        }
+        final durationS = ((sm['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
         assessmentItems.add(_AssessmentItem(
           name: 'Sound Games', icon: '🎵',
-          date: DateFormat('MMM d').format(DateTime.parse(s['completed_at'] ?? s['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: durationS > 60 ? '${(durationS / 60).toStringAsFixed(1)} min' : '${durationS.toInt()}s',
-          score: (s['total_score'] as num?)?.toInt() ?? 0,
+          date: _formatSourceDate(sm['completed_at'] ?? sm['created_at']),
+          duration: _formatDurationSeconds(durationS),
+          score: score,
+          resultLabel: sm['risk_level']?.toString(),
           color: '#9B7BB3',
-          strengths: ['Phoneme deletion', 'Rhyme detection'],
-          improvements: ['Segmentation speed'],
+          strengths: strengths,
+          improvements: improvements,
         ));
       }
 
-      // Map assignment history to session model
-      final List<_Session> sessionItems = assignments.map((a) {
-        final score = (a['total_score'] as num?)?.toInt() ?? 0;
-        double durationS = ((a['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
-        return _Session(
-          activity: a['task_category']?.toString().replaceAll('_', ' ').toUpperCase() ?? 'ASSESSMENT',
-          date: DateFormat('MMM d, yyyy').format(DateTime.parse(a['completed_at'] ?? a['created_at'] ?? DateTime.now().toIso8601String())),
-          time: DateFormat('h:mm a').format(DateTime.parse(a['completed_at'] ?? a['created_at'] ?? DateTime.now().toIso8601String())),
-          duration: durationS > 60 ? '${(durationS / 60).toStringAsFixed(0)} min' : '${durationS.toInt()}s',
-          score: score,
-          improvement: '+${(score * 0.05).toStringAsFixed(0)}%',
-          status: score >= 80 ? 'excellent' : 'good',
-        );
-      }).toList();
+      final sessionItems = <_Session>[];
+      final previousScores = <String, int>{};
+      // History is newest first. Walk oldest -> newest so improvements compare
+      // with the immediately preceding comparable result.
+      for (final a in history.reversed) {
+        final name = a['task_category']?.toString() ?? 'Learning Activity';
+        final rawScore = (a['total_score'] as num?)?.round();
+        final previous = rawScore == null ? null : previousScores[name];
+        final improvement = rawScore == null || previous == null
+            ? '—'
+            : '${rawScore - previous >= 0 ? '+' : ''}${rawScore - previous}%';
+        if (rawScore != null) previousScores[name] = rawScore;
+        final when = DateTime.tryParse((a['completed_at'] ?? a['created_at'] ?? '').toString())?.toLocal();
+        final ms = (a['session_duration_ms'] as num?)?.toDouble() ?? 0;
+        sessionItems.add(_Session(
+          activity: name,
+          date: when == null ? '—' : DateFormat('MMM d, yyyy').format(when),
+          time: when == null ? '—' : DateFormat('h:mm a').format(when),
+          duration: _formatDurationSeconds(ms / 1000),
+          score: rawScore,
+          improvement: improvement,
+          status: a['status']?.toString() ?? 'complete',
+        ));
+      }
+      sessionItems.sort((a, b) {
+        final da = DateFormat('MMM d, yyyy h:mm a').tryParse('${a.date} ${a.time}') ?? DateTime(1970);
+        final db = DateFormat('MMM d, yyyy h:mm a').tryParse('${b.date} ${b.time}') ?? DateTime(1970);
+        return db.compareTo(da);
+      });
 
       if (mounted) {
         setState(() {
           _recommendation = recommendation;
           _realAssessments = assessmentItems;
           _realSessions = sessionItems;
+          _lastActiveAt = lastActive;
+          _currentStreak = childStats.streak;
+          _totalSessionCount = counts['total'] ?? 0;
+          _completedSessionCount = counts['complete'] ?? 0;
           _isLoading = false;
         });
       }
     } catch (e) {
       debugPrint('Detailed Dashboard fetch error: $e');
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  String _formatSourceDate(dynamic raw) {
+    final d = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+    return d == null ? '—' : DateFormat('MMM d').format(d);
+  }
+
+  String _formatDurationSeconds(double seconds) {
+    if (seconds <= 0) return '—';
+    return seconds >= 60 ? '${(seconds / 60).toStringAsFixed(1)} min' : '${seconds.round()}s';
+  }
+
+  String get _lastActiveLabel {
+    final d = _lastActiveAt;
+    if (d == null) return 'No completed activity yet';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return DateFormat('MMM d').format(d);
+  }
+
+  Future<void> _exportReport() async {
+    final child = _child;
+    if (child == null) return;
+    try {
+      await ParentProgressReportService.export(child: child);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not export report.')));
+    }
+  }
+
+  Future<void> _shareReport() async {
+    final child = _child;
+    if (child == null) return;
+    try {
+      await ParentProgressReportService.share(child: child);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not share report.')));
     }
   }
 
@@ -309,28 +418,28 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                 icon: const Icon(Icons.download_outlined, size: 16),
                 label: const Text('Export'),
                 style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF6B7280), side: const BorderSide(color: Color(0xFFD1D5DB))),
-                onPressed: () {},
+                onPressed: _exportReport,
               ),
               const SizedBox(width: 8),
               ElevatedButton.icon(
                 icon: const Icon(Icons.share_outlined, size: 16),
                 label: const Text('Share'),
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5B9BD5), foregroundColor: Colors.white, elevation: 0),
-                onPressed: () {},
+                onPressed: _shareReport,
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(_child?['name'] ?? 'Alex Johnson', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text(_child?['name']?.toString() ?? 'Child', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             children: [
-              Text('Grade ${_child?['grade'] ?? '3'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
+              Text('Grade ${_child?['grade'] ?? '—'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
               const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
-              Text('${_child?['age'] ?? '8'} years old', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
+              Text('${_child?['age'] ?? '—'} years old', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
               const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
-              const Text('Last active: Today', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+              Text('Last active: $_lastActiveLabel', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
             ],
           ),
         ],
@@ -383,10 +492,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _metricCard('Overall Progress', _realAssessments.isEmpty ? '0%' : '${(_realAssessments.map((e) => e.score).reduce((a, b) => a + b) / _realAssessments.length).round()}%', '+2.4%', 'vs last month', const Color(0xFF10B981)),
-              _metricCard('Total Sessions', '${_realSessions.length}', '+3', 'completed sessions', const Color(0xFF5B9BD5)),
-              _metricCard('Completion', '100%', 'Stable', 'of all activities', const Color(0xFFF97316)),
-              _metricCard('Current Streak', '4 days', '🔥', 'keep going!', const Color(0xFF9B7BB3)),
+              _metricCard('Overall Progress', _averageAssessmentLabel, 'REAL', 'latest scored assessments', const Color(0xFF10B981)),
+              _metricCard('Total Sessions', '$_totalSessionCount', '$_completedSessionCount done', 'learning sessions', const Color(0xFF5B9BD5)),
+              _metricCard('Completion', _completionLabel, 'REAL', 'completed sessions', const Color(0xFFF97316)),
+              _metricCard('Current Streak', '$_currentStreak day${_currentStreak == 1 ? '' : 's'}', '🔥', 'completed learning days', const Color(0xFF9B7BB3)),
             ],
           ),
         ),
@@ -400,6 +509,17 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         _recentSessionsCard(),
       ],
     );
+  }
+
+  String get _averageAssessmentLabel {
+    final scores = _realAssessments.map((e) => e.score).whereType<int>().toList();
+    if (scores.isEmpty) return '—';
+    return '${(scores.reduce((a, b) => a + b) / scores.length).round()}%';
+  }
+
+  String get _completionLabel {
+    if (_totalSessionCount == 0) return '—';
+    return '${((_completedSessionCount / _totalSessionCount) * 100).round()}%';
   }
 
   Widget _metricCard(String label, String value, String change, String desc, Color color) {
@@ -442,7 +562,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                       Container(width: 10, height: 10, decoration: BoxDecoration(color: _hexColor(a.color), shape: BoxShape.circle)),
                       const SizedBox(width: 8),
                       Expanded(child: Text(a.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
-                      Text('${a.score}%', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(a.score == null ? (a.resultLabel ?? 'Result available') : '${a.score}%', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ]),
                   )).toList(),
                 ),
@@ -457,10 +577,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _skillMasteryCard() {
     int sound = 0, reading = 0, writing = 0, naming = 0;
     for (final a in _realAssessments) {
-      if (a.name == 'Sound Games') sound = a.score;
-      if (a.name == 'Reading Fun') reading = a.score;
-      if (a.name == 'Writing Quest') writing = a.score;
-      if (a.name == 'Quick Naming') naming = a.score;
+      if (a.name == 'Sound Games' && a.score != null) sound = a.score!;
+      if (a.name == 'Reading Fun' && a.score != null) reading = a.score!;
+      if (a.name == 'Writing Quest' && a.score != null) writing = a.score!;
+      if (a.name == 'Quick Naming' && a.score != null) naming = a.score!;
     }
     final skills = [
       ('Phonological Awareness', sound, const Color(0xFF10B981)),
@@ -629,7 +749,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${s.score}%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+            Text(s.score == null ? 'Result' : '${s.score}%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
             Text(s.improvement, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
           ]),
         ],
@@ -664,7 +784,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(children: [Text(a.icon, style: const TextStyle(fontSize: 24)), const SizedBox(width: 10), Text(a.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]),
-              Text('${a.score}%', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
+              Text(a.score == null ? (a.resultLabel ?? 'Result available') : '${a.score}%', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
             ],
           ),
           const SizedBox(height: 12),

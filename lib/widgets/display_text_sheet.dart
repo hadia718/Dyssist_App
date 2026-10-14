@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/font_provider.dart';
+import '../services/child_service.dart';
+import '../services/child_preferences_service.dart';
 
 enum FontStyle {  dyslexic, nunito  }
 enum ColorTheme { light, dark, pastel, highContrast }
@@ -18,6 +20,31 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
   double textSize = 50;
   FontStyle selectedFont = FontStyle.dyslexic;
   ColorTheme selectedTheme = ColorTheme.light;
+  bool _loading = true;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final childId = childService.currentChild?['id']?.toString() ?? '';
+    final prefs = await ChildPreferencesService.load(childId);
+    if (!mounted) return;
+    setState(() {
+      selectedFont = prefs.fontFamily == 'Nunito' ? FontStyle.nunito : FontStyle.dyslexic;
+      textSize = (((prefs.textScale - 0.85) / 0.50) * 100).clamp(0, 100).toDouble();
+      switch (prefs.colorTheme) {
+        case 'dark': selectedTheme = ColorTheme.dark; break;
+        case 'pastel': selectedTheme = ColorTheme.pastel; break;
+        case 'highContrast': selectedTheme = ColorTheme.highContrast; break;
+        default: selectedTheme = ColorTheme.light;
+      }
+      _loading = false;
+    });
+  }
 
   double get previewFontSize => 16 + (textSize / 100) * 16;
 
@@ -58,20 +85,44 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
     }
   }
 
-  void handleApply() {
-    print('Setting font to: $fontFamily');
-    context.read<FontProvider>().setFont(fontFamily);
-    print('Font set to: ${context.read<FontProvider>().fontFamily}');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('✨ Display settings applied!'),
-        duration: Duration(seconds: 2),
-        backgroundColor: Color(0xFF8B5CF6),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 500), () {
+  Future<void> handleApply() async {
+    if (_saving) return;
+    final childId = childService.currentChild?['id']?.toString() ?? '';
+    setState(() => _saving = true);
+
+    final scale = 0.85 + (textSize / 100) * 0.50;
+    String themeKey;
+    switch (selectedTheme) {
+      case ColorTheme.dark: themeKey = 'dark'; break;
+      case ColorTheme.pastel: themeKey = 'pastel'; break;
+      case ColorTheme.highContrast: themeKey = 'highContrast'; break;
+      case ColorTheme.light: themeKey = 'light'; break;
+    }
+
+    try {
+      final prefs = await ChildPreferencesService.saveDisplay(
+        childId: childId,
+        fontFamily: fontFamily,
+        textScale: scale,
+        colorTheme: themeKey,
+      );
+      if (!mounted) return;
+      context.read<FontProvider>().applyDisplayPreferences(
+        fontFamily: prefs.fontFamily,
+        textScale: prefs.textScale,
+        colorTheme: prefs.colorTheme,
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Display settings saved!')),
+      );
       Navigator.pop(context);
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save display settings. Please try again.')),
+      );
+    }
   }
 
   Widget _fontButton(FontStyle style, String label, String subtitle) {
@@ -79,7 +130,8 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
     return GestureDetector(
       onTap: () => setState(() => selectedFont = style),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150), height: 100,
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: 112),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: active ? const Color(0xFFF3E8FF) : const Color(0xFFF9FAFB),
@@ -90,6 +142,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
           ),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
@@ -131,18 +184,25 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
           children: [
             colorBox,
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333))),
-                Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 11, color: Color(0xFF6B7280))),
-              ],
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF333333))),
+                  Text(subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11, color: Color(0xFF6B7280))),
+                ],
+              ),
             ),
           ],
         ),
@@ -152,12 +212,15 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return Scaffold(
       backgroundColor: Colors.black54,
       body: Align(
         alignment: Alignment.bottomCenter,
         child: Container(
-          height: MediaQuery.of(context).size.height * 0.75,
+          height: MediaQuery.of(context).size.height * 0.82,
           width: double.infinity,
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -317,7 +380,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                         physics: const NeverScrollableScrollPhysics(),
                         crossAxisSpacing: 8,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 2.0,
+                        childAspectRatio: 2.25,
                         children: [
                           _themeButton(
                             ColorTheme.light,
@@ -413,7 +476,7 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: handleApply,
+                    onPressed: _saving ? null : handleApply,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 18),
                       backgroundColor: const Color(0xFF8B5CF6),

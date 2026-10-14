@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../services/child_service.dart';
+import '../services/achievement_service.dart';
 
 // ─── ProfileTabView ───────────────────────────────────────────────────────────
 
@@ -9,12 +10,30 @@ class ProfileTabView extends StatelessWidget {
   final int level;
   final int points;
   final int streak;
+  final double levelProgress;
+  final int pointsToNextLevel;
+  final int activitiesThisWeek;
+  final int learningMinutesThisWeek;
+  final VoidCallback? onLevelTap;
+  final VoidCallback? onPointsTap;
+  final VoidCallback? onStreakTap;
+  final List<ChildAchievement> recentAchievements;
+  final VoidCallback? onViewAllBadges;
 
   const ProfileTabView({
     super.key,
     required this.level,
     required this.points,
     required this.streak,
+    required this.levelProgress,
+    required this.pointsToNextLevel,
+    required this.activitiesThisWeek,
+    required this.learningMinutesThisWeek,
+    this.onLevelTap,
+    this.onPointsTap,
+    this.onStreakTap,
+    this.recentAchievements = const [],
+    this.onViewAllBadges,
   });
 
   @override
@@ -41,15 +60,27 @@ class ProfileTabView extends StatelessWidget {
             const SizedBox(height: 24),
 
             // Stats row
-            _StatsRow(stats: stats),
+            _StatsRow(
+              stats: stats,
+              onTaps: [onLevelTap, onPointsTap, onStreakTap],
+            ),
             const SizedBox(height: 24),
 
             // Progress section
-            _ProgressSection(level: level),
+            _ProgressSection(
+              level: level,
+              progress: levelProgress,
+              pointsToNextLevel: pointsToNextLevel,
+              activitiesThisWeek: activitiesThisWeek,
+              learningMinutesThisWeek: learningMinutesThisWeek,
+            ),
             const SizedBox(height: 24),
 
             // Recent badges
-            _RecentBadgesCard(),
+            _RecentBadgesCard(
+              achievements: recentAchievements,
+              onViewAll: onViewAllBadges,
+            ),
             const SizedBox(height: 24),
 
             // Motivational quote
@@ -255,19 +286,25 @@ class _ProfileCardState extends State<_ProfileCard>
 
 class _StatsRow extends StatelessWidget {
   final List<_StatItem> stats;
-  const _StatsRow({required this.stats});
+  final List<VoidCallback?> onTaps;
+  const _StatsRow({required this.stats, this.onTaps = const []});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: stats.asMap().entries.map((entry) {
+        final onTap = entry.key < onTaps.length ? onTaps[entry.key] : null;
         return Expanded(
           child: Padding(
             padding: EdgeInsets.only(
               left: entry.key == 0 ? 0 : 6,
               right: entry.key == stats.length - 1 ? 0 : 6,
             ),
-            child: _StatCard(stat: entry.value, index: entry.key),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: _StatCard(stat: entry.value, index: entry.key),
+            ),
           ),
         );
       }).toList(),
@@ -362,7 +399,28 @@ class _StatCardState extends State<_StatCard>
 
 class _ProgressSection extends StatelessWidget {
   final int level;
-  const _ProgressSection({required this.level});
+  final double progress;
+  final int pointsToNextLevel;
+  final int activitiesThisWeek;
+  final int learningMinutesThisWeek;
+  final VoidCallback? onLevelTap;
+  final VoidCallback? onPointsTap;
+  final VoidCallback? onStreakTap;
+  final List<ChildAchievement> recentAchievements;
+  final VoidCallback? onViewAllBadges;
+
+  const _ProgressSection({
+    required this.level,
+    required this.progress,
+    required this.pointsToNextLevel,
+    required this.activitiesThisWeek,
+    required this.learningMinutesThisWeek,
+    this.onLevelTap,
+    this.onPointsTap,
+    this.onStreakTap,
+    this.recentAchievements = const [],
+    this.onViewAllBadges,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -399,8 +457,8 @@ class _ProgressSection extends StatelessWidget {
               Text('Level $level Progress',
                   style: const TextStyle(
                       fontSize: 13, color: Color(0xFF6B7280))),
-              const Text('65%',
-                  style: TextStyle(
+              Text('${(progress * 100).round()}%',
+                  style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF6366F1))),
@@ -410,7 +468,7 @@ class _ProgressSection extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: 0.65,
+              value: progress.clamp(0.0, 1.0),
               minHeight: 10,
               backgroundColor: const Color(0xFFE5E7EB),
               valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
@@ -418,25 +476,25 @@ class _ProgressSection extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '350 more points to Level ${level + 1}!',
+            '$pointsToNextLevel more points to Level ${level + 1}!',
             style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
           ),
           const SizedBox(height: 16),
 
           // Activities this week
           Row(
-            children: const [
+            children: [
               Expanded(
                 child: Column(
                   children: [
-                    Text('12',
-                        style: TextStyle(
+                    Text('$activitiesThisWeek',
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF6366F1),
                         )),
-                    SizedBox(height: 2),
-                    Text('Activities Done',
+                    const SizedBox(height: 2),
+                    const Text('Activities Done',
                         style: TextStyle(
                             fontSize: 12, color: Color(0xFF6B7280))),
                   ],
@@ -445,14 +503,14 @@ class _ProgressSection extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    Text('45 min',
-                        style: TextStyle(
+                    Text('$learningMinutesThisWeek min',
+                        style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF10B981),
                         )),
-                    SizedBox(height: 2),
-                    Text('Learning Time',
+                    const SizedBox(height: 2),
+                    const Text('Learning Time',
                         style: TextStyle(
                             fontSize: 12, color: Color(0xFF6B7280))),
                   ],
@@ -469,21 +527,24 @@ class _ProgressSection extends StatelessWidget {
 // ─── _RecentBadgesCard ────────────────────────────────────────────────────────
 
 class _RecentBadgesCard extends StatelessWidget {
-  static const List<String> _badgeEmojis = ['👣', '⭐', '🧙'];
+  final List<ChildAchievement> achievements;
+  final VoidCallback? onViewAll;
+
+  const _RecentBadgesCard({
+    required this.achievements,
+    this.onViewAll,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final recent = achievements.take(3).toList();
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -494,14 +555,10 @@ class _RecentBadgesCard extends StatelessWidget {
             children: [
               const Text(
                 '🏆 Recent Badges',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333),
-                ),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: onViewAll,
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
@@ -509,25 +566,29 @@ class _RecentBadgesCard extends StatelessWidget {
                 ),
                 child: const Text(
                   'View All',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF6366F1),
-                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6366F1)),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: _badgeEmojis.asMap().entries.map((entry) {
-              return Padding(
-                padding: EdgeInsets.only(
-                    right: entry.key < _badgeEmojis.length - 1 ? 12 : 0),
-                child: _BadgeIcon(emoji: entry.value, index: entry.key),
-              );
-            }).toList(),
-          ),
+          if (recent.isEmpty)
+            const Text(
+              'Complete learning activities to earn your first badge.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+            )
+          else
+            Row(
+              children: recent.asMap().entries.map((entry) {
+                return Padding(
+                  padding: EdgeInsets.only(right: entry.key < recent.length - 1 ? 12 : 0),
+                  child: Tooltip(
+                    message: entry.value.definition.name,
+                    child: _BadgeIcon(emoji: entry.value.definition.emoji, index: entry.key),
+                  ),
+                );
+              }).toList(),
+            ),
         ],
       ),
     );

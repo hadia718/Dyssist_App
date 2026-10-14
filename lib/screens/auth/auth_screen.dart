@@ -147,10 +147,23 @@ class _AuthScreenState extends State<AuthScreen>
           return;
         }
 
-        // Login
+        // TEMPORARY ADMIN LOGIN BYPASS FOR DEMO
+        // This bypasses Supabase auth only for the dedicated admin credentials.
+        final email = _emailController.text.trim();
+        final password = _passwordController.text.trim();
+
+        if (email.toLowerCase() == 'admin@dyssist.com' &&
+            password == 'Admin123!') {
+          if (mounted) {
+            await _navigateAfterLogin('admin');
+          }
+          return;
+        }
+
+        // Normal Supabase login for all other users.
         await authService.signInWithEmail(
-          email: _emailController.text.trim(),
-          password: _passwordController.text.trim(),
+          email: email,
+          password: password,
         );
 
         if (mounted) {
@@ -160,7 +173,7 @@ class _AuthScreenState extends State<AuthScreen>
               context,
               AppRoutes.emailVerification,
               arguments: {
-                'email': _emailController.text.trim(),
+                'email': email,
                 'role': widget.role,
               },
             );

@@ -37,6 +37,16 @@ class WordAudioService {
   /// Set false to mute every game at once.
   static bool enabled = true;
 
+  /// Child-selected effects/word-audio volume (0.0..1.0).
+  static double volume = 0.75;
+
+  static Future<void> setVolume(double value) async {
+    volume = value.clamp(0.0, 1.0).toDouble();
+    try {
+      await _player.setVolume(volume);
+    } catch (_) {}
+  }
+
   /// Resolved URL -> downloaded file on disk.
   static final Map<String, String> _cache = {};
 
@@ -145,6 +155,7 @@ class WordAudioService {
 
     try {
       await _player.stop();
+      await _player.setVolume(volume);
       if (kIsWeb) {
         // No filesystem on web; the browser handles both formats fine.
         await _player.play(UrlSource(url));

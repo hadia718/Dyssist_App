@@ -1,61 +1,30 @@
-// lib/widgets/rewards_tab.dart
-
 import 'package:flutter/material.dart';
 
-// ─── Data Models ─────────────────────────────────────────────────────────────
-
-class _Badge {
-  final int id;
-  final String name;
-  final String emoji;
-  final String description;
-  final bool earned;
-  final Color color;
-
-  const _Badge({
-    required this.id,
-    required this.name,
-    required this.emoji,
-    required this.description,
-    required this.earned,
-    required this.color,
-  });
-}
-
-class _Achievement {
-  final String title;
-  final String date;
-  final int points;
-
-  const _Achievement({
-    required this.title,
-    required this.date,
-    required this.points,
-  });
-}
-
-// ─── RewardsTabView ───────────────────────────────────────────────────────────
+import '../services/achievement_service.dart';
 
 class RewardsTabView extends StatelessWidget {
-  const RewardsTabView({super.key});
+  final int totalPoints;
+  final List<ChildAchievement> earnedAchievements;
+  final List<AchievementProgress> achievementProgress;
+  final Future<void> Function(ChildAchievement achievement)? onClaim;
 
-  static const List<_Badge> _badges = [
-    _Badge(id: 1, name: 'First Steps',    emoji: '👣', description: 'Completed first activity',  earned: true,  color: Color(0xFFD6E9F8)),
-    _Badge(id: 2, name: 'Reading Star',   emoji: '⭐', description: 'Read 10 stories',            earned: true,  color: Color(0xFFFFF9E6)),
-    _Badge(id: 3, name: 'Word Wizard',    emoji: '🧙', description: 'Learned 50 new words',       earned: true,  color: Color(0xFFE8D6F8)),
-    _Badge(id: 4, name: 'Dragon Slayer',  emoji: '🐲', description: 'Completed hard level',       earned: false, color: Color(0xFFF8E6D6)),
-    _Badge(id: 5, name: 'Streak Master',  emoji: '🔥', description: '7-day streak',               earned: false, color: Color(0xFFFFE5DC)),
-    _Badge(id: 6, name: 'Perfect Score',  emoji: '💯', description: 'Got 100% on a quiz',         earned: false, color: Color(0xFFD6F8E8)),
-  ];
-
-  static const List<_Achievement> _achievements = [
-    _Achievement(title: '50 Activities Completed', date: 'March 15, 2026', points: 500),
-    _Achievement(title: 'Reading Champion',         date: 'March 12, 2026', points: 300),
-    _Achievement(title: 'Fast Learner',             date: 'March 10, 2026', points: 200),
-  ];
+  const RewardsTabView({
+    super.key,
+    required this.totalPoints,
+    required this.earnedAchievements,
+    required this.achievementProgress,
+    this.onClaim,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final earnedByCode = {
+      for (final a in earnedAchievements) a.definition.code: a,
+    };
+    final progressByCode = {
+      for (final p in achievementProgress) p.definition.code: p,
+    };
+
     return Container(
       color: const Color(0xFFF8F9FC),
       child: SingleChildScrollView(
@@ -63,28 +32,48 @@ class RewardsTabView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            _Header(),
+            const _Header(),
             const SizedBox(height: 20),
-
-            // Points summary card
-            _PointsSummaryCard(),
+            _PointsSummaryCard(points: totalPoints),
             const SizedBox(height: 24),
-
-            // Badge collection
-            _SectionTitle(title: '🎖️ Badge Collection'),
+            const Text('🎖️ Badge Collection',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            const SizedBox(height: 6),
+            const Text(
+              'Earned badges are coloured. Locked badges show your progress. Unclaimed badges can be collected here.',
+              style: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF6B7280)),
+            ),
             const SizedBox(height: 12),
-            _BadgeGrid(badges: _badges),
-            const SizedBox(height: 24),
-
-            // Recent achievements
-            _SectionTitle(title: '🌟 Recent Achievements'),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: AchievementService.definitions.map((definition) {
+                final achievement = earnedByCode[definition.code];
+                final progress = progressByCode[definition.code];
+                return SizedBox(
+                  width: (MediaQuery.of(context).size.width - 44) / 2,
+                  child: _BadgeCard(
+                    definition: definition,
+                    achievement: achievement,
+                    progress: progress,
+                    onClaim: onClaim,
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 28),
+            const Text('🌟 Recent Achievements',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
             const SizedBox(height: 12),
-            _AchievementList(achievements: _achievements),
-            const SizedBox(height: 24),
-
-            // Motivational card
-            _MotivationalCard(),
+            if (earnedAchievements.isEmpty)
+              const _EmptyAchievementsCard()
+            else
+              ...earnedAchievements.take(10).map(
+                    (a) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _AchievementRow(achievement: a, onClaim: onClaim),
+                    ),
+                  ),
           ],
         ),
       ),
@@ -92,499 +81,272 @@ class RewardsTabView extends StatelessWidget {
   }
 }
 
-// ─── _Header ─────────────────────────────────────────────────────────────────
-
 class _Header extends StatelessWidget {
+  const _Header();
+
   @override
   Widget build(BuildContext context) {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '🏆 Rewards & Badges',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF333333),
-          ),
-        ),
-        SizedBox(height: 8),
-        Text(
-          'Your amazing achievements!',
-          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
-        ),
+        Text('🏆 My Rewards',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+        SizedBox(height: 6),
+        Text('See what you have earned and what comes next.',
+            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
       ],
     );
   }
 }
 
-// ─── _SectionTitle ────────────────────────────────────────────────────────────
-
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  const _SectionTitle({required this.title});
+class _PointsSummaryCard extends StatelessWidget {
+  final int points;
+  const _PointsSummaryCard({required this.points});
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFF333333),
-      ),
-    );
-  }
-}
-
-// ─── _PointsSummaryCard ───────────────────────────────────────────────────────
-
-class _PointsSummaryCard extends StatefulWidget {
-  @override
-  State<_PointsSummaryCard> createState() => _PointsSummaryCardState();
-}
-
-class _PointsSummaryCardState extends State<_PointsSummaryCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _slide = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _ctrl.forward();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x666366F1),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    'Total Star-Shards',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Color(0xE6FFFFFF),
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    '⭐ 1,250',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const Text('🎉', style: TextStyle(fontSize: 48)),
-            ],
-          ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Color(0x666366F1), blurRadius: 24, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Total Star-Shards', style: TextStyle(fontSize: 14, color: Color(0xE6FFFFFF))),
+              const SizedBox(height: 4),
+              Text('⭐ ${_fmt(points)}',
+                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white)),
+            ],
+          ),
+          const Text('🎉', style: TextStyle(fontSize: 48)),
+        ],
       ),
     );
   }
-}
 
-// ─── _BadgeGrid ───────────────────────────────────────────────────────────────
-
-class _BadgeGrid extends StatelessWidget {
-  final List<_Badge> badges;
-  const _BadgeGrid({required this.badges});
-
-  @override
-  Widget build(BuildContext context) {
-    // 2-column grid using Wrap
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: badges.asMap().entries.map((entry) {
-        return SizedBox(
-          width: (MediaQuery.of(context).size.width - 44) / 2,
-          child: _BadgeCard(badge: entry.value, index: entry.key),
-        );
-      }).toList(),
-    );
+  static String _fmt(int n) {
+    final raw = n.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      if (i > 0 && (raw.length - i) % 3 == 0) out.write(',');
+      out.write(raw[i]);
+    }
+    return out.toString();
   }
 }
 
 class _BadgeCard extends StatefulWidget {
-  final _Badge badge;
-  final int index;
-  const _BadgeCard({required this.badge, required this.index});
+  final AchievementDefinition definition;
+  final ChildAchievement? achievement;
+  final AchievementProgress? progress;
+  final Future<void> Function(ChildAchievement achievement)? onClaim;
+
+  const _BadgeCard({
+    required this.definition,
+    required this.achievement,
+    required this.progress,
+    required this.onClaim,
+  });
 
   @override
   State<_BadgeCard> createState() => _BadgeCardState();
 }
 
-class _BadgeCardState extends State<_BadgeCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<double> _scale;
+class _BadgeCardState extends State<_BadgeCard> {
+  bool _claiming = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 350));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _scale = Tween<double>(begin: 0.9, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-
-    Future.delayed(
-      Duration(milliseconds: widget.index * 100),
-          () { if (mounted) _ctrl.forward(); },
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
+  Future<void> _claim() async {
+    final achievement = widget.achievement;
+    if (_claiming || achievement == null || widget.onClaim == null) return;
+    setState(() => _claiming = true);
+    try {
+      await widget.onClaim!(achievement);
+    } finally {
+      if (mounted) setState(() => _claiming = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final b = widget.badge;
+    final d = widget.definition;
+    final achievement = widget.achievement;
+    final earned = achievement != null;
+    final claimed = achievement?.isClaimed ?? false;
+    final progress = widget.progress;
 
-    return FadeTransition(
-      opacity: _opacity,
-      child: ScaleTransition(
-        scale: _scale,
-        child: Opacity(
-          opacity: b.earned ? 1.0 : 0.5,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: b.earned ? b.color : const Color(0xFFF3F4F6),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: b.earned
-                    ? const Color(0xFF6366F1).withValues(alpha: 0.3)
-                    : Colors.transparent,
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black
-                      .withValues(alpha: b.earned ? 0.12 : 0.06),
-                  blurRadius: b.earned ? 12 : 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Text(b.emoji, style: const TextStyle(fontSize: 36)),
-                const SizedBox(height: 8),
-                Text(
-                  b.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  b.description,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF6B7280),
-                    height: 1.4,
-                  ),
-                ),
-                if (b.earned) ...[
-                  const SizedBox(height: 8),
-                  const Text(
-                    '✓ EARNED',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF6366F1),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+    return AnimatedOpacity(
+      opacity: earned ? 1 : 0.62,
+      duration: const Duration(milliseconds: 200),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: earned ? _badgeColor(d.code) : const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: earned ? const Color(0xFF6366F1).withValues(alpha: 0.35) : const Color(0xFFE5E7EB),
+            width: earned ? 2 : 1,
           ),
+          boxShadow: earned
+              ? const [BoxShadow(color: Color(0x1F6366F1), blurRadius: 12, offset: Offset(0, 3))]
+              : null,
+        ),
+        child: Column(
+          children: [
+            Text(d.emoji, style: const TextStyle(fontSize: 38)),
+            const SizedBox(height: 8),
+            Text(d.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+            const SizedBox(height: 4),
+            Text(d.description,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF6B7280))),
+            const SizedBox(height: 10),
+            if (!earned && progress != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: progress.fraction,
+                  minHeight: 6,
+                  backgroundColor: const Color(0xFFD1D5DB),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text('🔒 ${progress.progressLabel}',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+            ] else if (earned && !claimed) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _claiming ? null : _claim,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFF2994A),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(_claiming ? 'Collecting...' : 'COLLECT BADGE',
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ] else ...[
+              const Text('✓ EARNED',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6366F1))),
+            ],
+          ],
         ),
       ),
     );
   }
-}
 
-// ─── _AchievementList ─────────────────────────────────────────────────────────
-
-class _AchievementList extends StatelessWidget {
-  final List<_Achievement> achievements;
-  const _AchievementList({required this.achievements});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: achievements.asMap().entries.map((entry) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _AchievementCard(
-              achievement: entry.value, index: entry.key),
-        );
-      }).toList(),
-    );
+  static Color _badgeColor(String code) {
+    switch (code) {
+      case 'first_steps': return const Color(0xFFD6E9F8);
+      case 'reading_star': return const Color(0xFFFFF9E6);
+      case 'word_wizard': return const Color(0xFFE8D6F8);
+      case 'dragon_slayer': return const Color(0xFFF8E6D6);
+      case 'streak_master': return const Color(0xFFFFE5DC);
+      case 'perfect_score': return const Color(0xFFD6F8E8);
+      default: return const Color(0xFFF3F4F6);
+    }
   }
 }
 
-class _AchievementCard extends StatefulWidget {
-  final _Achievement achievement;
-  final int index;
-  const _AchievementCard({required this.achievement, required this.index});
+class _AchievementRow extends StatefulWidget {
+  final ChildAchievement achievement;
+  final Future<void> Function(ChildAchievement achievement)? onClaim;
+  const _AchievementRow({required this.achievement, required this.onClaim});
 
   @override
-  State<_AchievementCard> createState() => _AchievementCardState();
+  State<_AchievementRow> createState() => _AchievementRowState();
 }
 
-class _AchievementCardState extends State<_AchievementCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<Offset> _slide;
+class _AchievementRowState extends State<_AchievementRow> {
+  bool _claiming = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 350));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _slide =
-        Tween<Offset>(begin: const Offset(-0.15, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-
-    Future.delayed(
-      Duration(milliseconds: widget.index * 100),
-          () { if (mounted) _ctrl.forward(); },
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
+  Future<void> _claim() async {
+    if (_claiming || widget.onClaim == null) return;
+    setState(() => _claiming = true);
+    try {
+      await widget.onClaim!(widget.achievement);
+    } finally {
+      if (mounted) setState(() => _claiming = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final a = widget.achievement;
-
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x14000000),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: const Color(0xFFFFF9E6), borderRadius: BorderRadius.circular(24)),
+            alignment: Alignment.center,
+            child: Text(a.definition.emoji, style: const TextStyle(fontSize: 24)),
           ),
-          child: Row(
-            children: [
-              // Trophy icon
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFF9E6), Color(0xFFFFE5DC)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: const Icon(Icons.emoji_events_rounded,
-                    size: 24, color: Color(0xFFF59E0B)),
-              ),
-              const SizedBox(width: 12),
-
-              // Title + date
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a.title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      a.date,
-                      style: const TextStyle(
-                          fontSize: 12, color: Color(0xFF6B7280)),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Points badge
-              Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD6F8E8),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '+${a.points}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF10B981),
-                  ),
-                ),
-              ),
-            ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.definition.name,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                const SizedBox(height: 2),
+                Text('${_formatDate(a.earnedAt)} • +${a.definition.bonusPoints} shards',
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              ],
+            ),
           ),
-        ),
+          if (!a.isClaimed && widget.onClaim != null)
+            TextButton(onPressed: _claiming ? null : _claim, child: Text(_claiming ? '...' : 'Collect'))
+          else
+            const Text('Collected', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
+        ],
       ),
     );
   }
+
+  static String _formatDate(DateTime date) {
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
 }
 
-// ─── _MotivationalCard ────────────────────────────────────────────────────────
-
-class _MotivationalCard extends StatefulWidget {
-  @override
-  State<_MotivationalCard> createState() => _MotivationalCardState();
-}
-
-class _MotivationalCardState extends State<_MotivationalCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _slide = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-
-    Future.delayed(const Duration(milliseconds: 500),
-            () { if (mounted) _ctrl.forward(); });
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+class _EmptyAchievementsCard extends StatelessWidget {
+  const _EmptyAchievementsCard();
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFF9E6), Color(0xFFFFF0CC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x14000000),
-                blurRadius: 12,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: const Column(
-            children: [
-              Text('🎯', style: TextStyle(fontSize: 48)),
-              SizedBox(height: 12),
-              Text(
-                'Keep Going!',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333),
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                "You're doing amazing! Complete more activities to unlock new badges and rewards! 🚀",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF6B7280),
-                  height: 1.6,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      child: const Text(
+        'Complete activities to earn your first badge. Your progress is shown above.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
       ),
     );
   }

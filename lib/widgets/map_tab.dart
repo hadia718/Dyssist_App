@@ -1,817 +1,440 @@
 // lib/widgets/map_tab.dart
 
 import 'package:flutter/material.dart';
-import '../app_router.dart';
+
+import '../services/activity_service.dart';
+import '../services/recommendation_api_service.dart';
 import 'learn_tab.dart' show Activity, Difficulty;
-// import 'activity_player_screen_overlay.dart'; // TODO: uncomment when ActivityPlayerOverlay.tsx is converted
 
-// ─── Data Model ──────────────────────────────────────────────────────────────
-
-enum StationStatus { completed, current, locked }
-
-class Station {
-  final int id;
-  final String name;
-  final String subtitle;
-  final String emoji;
-  final StationStatus status;
-  final int progress;
-  final int points;
-
-  const Station({
-    required this.id,
-    required this.name,
-    required this.subtitle,
-    required this.emoji,
-    required this.status,
-    required this.progress,
-    this.points = 50,
-  });
-}
-
-// ─── MapTabView ───────────────────────────────────────────────────────────────
-
+/// Full learning-path view.
+///
+/// This is intentionally an extension of the compact LearningPathPreview on
+/// Home: it uses the exact same recommendation-engine path/order instead of a
+/// second hard-coded sequence of activities.
 class MapTabView extends StatefulWidget {
+  final String childId;
+  final List<LearningPathStop> path;
+  final String? recommendedActivityCode;
+  final Future<void> Function(Activity activity)? onSelectActivity;
   final VoidCallback? onBack;
   final VoidCallback? onOpenAI;
 
-  const MapTabView({super.key, this.onBack, this.onOpenAI});
+  const MapTabView({
+    super.key,
+    required this.childId,
+    this.path = const [],
+    this.recommendedActivityCode,
+    this.onSelectActivity,
+    this.onBack,
+    this.onOpenAI,
+  });
 
   @override
   State<MapTabView> createState() => _MapTabViewState();
 }
 
 class _MapTabViewState extends State<MapTabView> {
-  Station? _selectedStation;
+  bool _loading = true;
+  List<ActivityProgressSummary> _progress = const [];
 
-  static const List<Station> _stations = [
-    Station(id: 1, name: 'Letter Match',  subtitle: 'Learn Your ABCs',         emoji: '🎯', status: StationStatus.completed, progress: 100, points: 50),
-    Station(id: 2, name: 'Color Splash',  subtitle: 'Visual Recognition',       emoji: '🎨', status: StationStatus.completed, progress: 95,  points: 65),
-    Station(id: 3, name: 'Camp',          subtitle: 'Reading Skills',            emoji: '⛺', status: StationStatus.current,   progress: 45,  points: 75),
-    Station(id: 4, name: 'Sound Hunt',    subtitle: 'Phonics Practice',          emoji: '🎵', status: StationStatus.locked,    progress: 0,   points: 60),
-    Station(id: 5, name: 'Peak',          subtitle: 'Spelling Challenge',        emoji: '⛰️', status: StationStatus.locked,    progress: 0,   points: 85),
-    Station(id: 6, name: 'Word Forest',   subtitle: 'Vocabulary Builder',        emoji: '🌲', status: StationStatus.locked,    progress: 0,   points: 90),
-    Station(id: 7, name: 'Story Island',  subtitle: 'Reading Comprehension',     emoji: '🏝️', status: StationStatus.locked,    progress: 0,   points: 100),
-    Station(id: 8, name: 'Castle',        subtitle: 'Master Level',              emoji: '🏰', status: StationStatus.locked,    progress: 0,   points: 120),
-  ];
+  static const Map<String, String> _emojiFor = {
+    'sound_smash': '💥',
+    'sound_detective': '🕵️',
+    'letter_trace': '✏️',
+    'reading_time': '📚',
+    'pattern_detective': '🔍',
+    'word_vines': '🌿',
+    'fill_the_blank': '🧩',
+    'rhyme_match': '🎵',
+    'odd_one_out': '🎯',
+    'monster_names': '👾',
+    'beat_your_score': '⏱️',
+    'word_machine': '⚙️',
+    'sound_to_spell': '🔤',
+    'sight_word_flash': '⭐',
+  };
 
-  Color _stationColor(StationStatus s) {
-    switch (s) {
-      case StationStatus.completed: return const Color(0xFF6FCF97);
-      case StationStatus.current:   return const Color(0xFFF59E0B);
-      case StationStatus.locked:    return const Color(0xFF9CA3AF);
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant MapTabView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.childId != widget.childId ||
+        _pathChanged(oldWidget.path, widget.path) ||
+        oldWidget.recommendedActivityCode != widget.recommendedActivityCode) {
+      _load();
     }
+  }
+
+
+  bool _pathChanged(List<LearningPathStop> a, List<LearningPathStop> b) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].activityCode != b[i].activityCode ||
+          a[i].levelNumber != b[i].levelNumber ||
+          a[i].kind != b[i].kind) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _load() async {
+    if (widget.childId.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final rows = await ActivityService.progressOverview(childId: widget.childId);
+    if (!mounted) return;
+    setState(() {
+      _progress = rows;
+      _loading = false;
+    });
+  }
+
+  ActivityProgressSummary? _progressFor(String code) {
+    for (final row in _progress) {
+      if (row.code == code) return row;
+    }
+    return null;
+  }
+
+  List<LearningPathStop> get _effectivePath {
+    if (widget.path.isNotEmpty) return widget.path;
+
+    // Old cached recommendations may not contain learning_path yet. In that
+    // case show real activity progress only; never fall back to dummy stations.
+    return [
+      for (final p in _progress)
+        LearningPathStop(
+          activityCode: p.code,
+          activityName: p.name,
+          levelNumber: p.playableLevel,
+          kind: p.hasStarted ? 'keep_practising' : 'core_skill',
+          reason: p.hasStarted
+              ? 'Continue from your current progress.'
+              : 'Available for practice.',
+        ),
+    ];
+  }
+
+  Activity _activityFor(LearningPathStop stop) {
+    final code = stop.activityCode;
+    final title = stop.activityName.isNotEmpty
+        ? stop.activityName
+        : activityDisplayName(code);
+    final emoji = _emojiFor[code] ?? '🎲';
+
+    int id = switch (code) {
+      'letter_trace' => 1,
+      'rhyme_match' => 7,
+      'odd_one_out' => 8,
+      'pattern_detective' => 16,
+      'word_vines' => 17,
+      'fill_the_blank' => 21,
+      'sound_smash' => 22,
+      'reading_time' => 23,
+      'sound_detective' => 24,
+      'monster_names' => 100,
+      'beat_your_score' => 101,
+      'word_machine' => 102,
+      'sound_to_spell' => 103,
+      'sight_word_flash' => 104,
+      _ => 999,
+    };
+
+    String category = switch (code) {
+      'letter_trace' => 'Writing',
+      'sound_smash' || 'sound_detective' || 'rhyme_match' || 'odd_one_out' => 'Sounds',
+      'pattern_detective' => 'Letters',
+      _ => 'Reading',
+    };
+
+    return Activity(
+      id: id,
+      title: title,
+      category: category,
+      emoji: emoji,
+      duration: 'Practice',
+      points: 0,
+      difficulty: Difficulty.easy,
+      isLocked: false,
+      color: const Color(0xFFE8F4FD),
+    );
+  }
+
+  Future<void> _play(LearningPathStop stop) async {
+    if (widget.onSelectActivity == null) return;
+    await widget.onSelectActivity!(_activityFor(stop));
+    if (mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          color: const Color(0xFFF8F9FC),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final path = _effectivePath;
+    final completed = path.where((s) => _progressFor(s.activityCode)?.isFullyCleared == true).length;
+
+    return Container(
+      color: const Color(0xFFF8F9FC),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 110),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.onBack != null) ...[
-                  _BackButton(onBack: widget.onBack!),
-                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: widget.onBack,
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
+                      label: const Text('Back'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                 ],
-                _ProgressCard(stations: _stations),
-                const SizedBox(height: 32),
-                _MapCanvas(
-                  stations: _stations,
-                  stationColor: _stationColor,
-                  onTap: (s) => setState(() => _selectedStation = s),
-                ),
-                const SizedBox(height: 32),
-                _LegendCard(),
+                _header(path.length, completed),
+                const SizedBox(height: 22),
+                if (path.isEmpty)
+                  _emptyState()
+                else
+                  ...[
+                    for (var i = 0; i < path.length; i++) ...[
+                      _pathCard(path[i], i),
+                      if (i != path.length - 1) _connector(i),
+                    ],
+                  ],
               ],
             ),
           ),
         ),
-
-        if (_selectedStation != null)
-          _StationModal(
-            station: _selectedStation!,
-            stationColor: _stationColor(_selectedStation!.status),
-            onClose: () => setState(() => _selectedStation = null),
-            onPlay: () {
-              final s = _selectedStation!;
-              setState(() => _selectedStation = null);
-              if (s.status != StationStatus.locked) {
-                Navigator.pushNamed(
-                  context,
-                  AppRoutes.activityPlayer,
-                      arguments: {
-                        'activity': Activity(
-                          id: s.id,
-                          title: s.name,
-                          category: s.subtitle,
-                          emoji: s.emoji,
-                          duration: '10 min',
-                          points: s.points,
-                          difficulty: Difficulty.easy,
-                          isLocked: s.status == StationStatus.locked,
-                          color: const Color(0xFFD6E9F8),
-
-
-                    ),
-                  },
-                );
-              }
-            },
-          ),
-      ],
-    );
-  }
-}
-
-// ─── _BackButton ──────────────────────────────────────────────────────────────
-
-class _BackButton extends StatelessWidget {
-  final VoidCallback onBack;
-  const _BackButton({required this.onBack});
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton.icon(
-      onPressed: onBack,
-      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-          size: 18, color: Color(0xFF6366F1)),
-      label: const Text('Back',
-          style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF6366F1))),
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
-}
 
-// ─── _ProgressCard ────────────────────────────────────────────────────────────
-
-class _ProgressCard extends StatefulWidget {
-  final List<Station> stations;
-  const _ProgressCard({required this.stations});
-
-  @override
-  State<_ProgressCard> createState() => _ProgressCardState();
-}
-
-class _ProgressCardState extends State<_ProgressCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _slide = Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _ctrl.forward();
-  }
-
-  @override
-  void dispose() { _ctrl.dispose(); super.dispose(); }
-
-  @override
-  Widget build(BuildContext context) {
-    final completed = widget.stations
-        .where((s) => s.status == StationStatus.completed)
-        .length;
-    final total = widget.stations.length;
-
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(color: Color(0x4D6366F1), blurRadius: 16, offset: Offset(0, 4))
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Your Progress',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Completed',
-                          style: TextStyle(fontSize: 14, color: Colors.white, height: 1.4)),
-                      Text('$completed/$total',
-                          style: const TextStyle(
-                              fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white)),
-                    ],
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: completed / total,
-                        minHeight: 12,
-                        backgroundColor: Colors.white.withOpacity(0.3),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── _MapCanvas ───────────────────────────────────────────────────────────────
-
-class _MapCanvas extends StatelessWidget {
-  final List<Station> stations;
-  final Color Function(StationStatus) stationColor;
-  final void Function(Station) onTap;
-
-  const _MapCanvas({
-    required this.stations,
-    required this.stationColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const double nodeSize = 80;
-    const double rowHeight = 110;
-    final double totalHeight = stations.length * rowHeight + 40;
-
-    return SizedBox(
-      height: totalHeight,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-                painter: _PathPainter(count: stations.length, rowHeight: rowHeight)),
-          ),
-          ...stations.asMap().entries.map((e) {
-            final index = e.key;
-            final station = e.value;
-            final isLeft = index % 2 == 0;
-            final top = 10.0 + index * rowHeight;
-
-            return Positioned(
-              top: top,
-              left: isLeft
-                  ? MediaQuery.of(context).size.width * 0.20 - nodeSize / 2 - 16
-                  : MediaQuery.of(context).size.width * 0.60 - nodeSize / 2 - 16,
-              child: _StationNode(
-                station: station,
-                size: nodeSize,
-                color: stationColor(station.status),
-                animationDelay: 150 + index * 80,
-                onTap: () => onTap(station),
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── _PathPainter ─────────────────────────────────────────────────────────────
-
-class _PathPainter extends CustomPainter {
-  final int count;
-  final double rowHeight;
-
-  const _PathPainter({required this.count, required this.rowHeight});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFC5D9E8)
-      ..strokeWidth = 8
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final path = Path();
-    final cx = size.width / 2;
-
-    path.moveTo(cx, 50);
-    for (int i = 0; i < count - 1; i++) {
-      final y1 = 50.0 + i * rowHeight;
-      final y2 = y1 + rowHeight;
-      final cp = i % 2 == 0 ? cx - 60 : cx + 60;
-      path.quadraticBezierTo(cp, (y1 + y2) / 2, cx, y2);
-    }
-
-    _drawDashedPath(canvas, path, paint, dashLength: 16, gapLength: 12);
-  }
-
-  void _drawDashedPath(Canvas canvas, Path path, Paint paint,
-      {required double dashLength, required double gapLength}) {
-    for (final metric in path.computeMetrics()) {
-      double distance = 0;
-      bool draw = true;
-      while (distance < metric.length) {
-        final len = draw ? dashLength : gapLength;
-        if (draw) canvas.drawPath(metric.extractPath(distance, distance + len), paint);
-        distance += len;
-        draw = !draw;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter _) => false;
-}
-
-// ─── _StationNode ─────────────────────────────────────────────────────────────
-
-class _StationNode extends StatefulWidget {
-  final Station station;
-  final double size;
-  final Color color;
-  final int animationDelay;
-  final VoidCallback onTap;
-
-  const _StationNode({
-    required this.station,
-    required this.size,
-    required this.color,
-    required this.animationDelay,
-    required this.onTap,
-  });
-
-  @override
-  State<_StationNode> createState() => _StationNodeState();
-}
-
-class _StationNodeState extends State<_StationNode>
-    with TickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _scale;
-  late AnimationController _pulseCtrl;
-  late Animation<double> _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _scale = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut));
-    Future.delayed(Duration(milliseconds: widget.animationDelay),
-            () { if (mounted) _ctrl.forward(); });
-
-    _pulseCtrl = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 1500),
-        lowerBound: 1.0,
-        upperBound: 1.2)
-      ..repeat(reverse: true);
-    _pulse = _pulseCtrl;
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    _pulseCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.station;
-    final isLocked = s.status == StationStatus.locked;
-    final isCurrent = s.status == StationStatus.current;
-
-    return ScaleTransition(
-      scale: _scale,
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (isCurrent)
-              Positioned(
-                top: -44,
-                left: 0,
-                right: 0,
-                child: ScaleTransition(
-                  scale: _pulse,
-                  child: const Center(
-                    child: Icon(Icons.location_pin,
-                        size: 36, color: Color(0xFFFF6B6B)),
-                  ),
-                ),
-              ),
-            Opacity(
-              opacity: isLocked ? 0.6 : 1.0,
-              child: Container(
-                width: widget.size,
-                height: widget.size,
-                decoration: BoxDecoration(
-                  color: widget.color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 4),
-                  boxShadow: [
-                    if (isCurrent)
-                      BoxShadow(
-                          color: widget.color.withOpacity(0.4),
-                          blurRadius: 0,
-                          spreadRadius: 6)
-                    else
-                      const BoxShadow(
-                          color: Color(0x26000000),
-                          blurRadius: 12,
-                          offset: Offset(0, 4)),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Text(s.emoji,
-                    style: TextStyle(fontSize: widget.size * 0.38)),
-              ),
-            ),
-            Positioned(
-              top: -4,
-              right: -4,
-              child: _StatusBadge(status: s.status),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── _StatusBadge ─────────────────────────────────────────────────────────────
-
-class _StatusBadge extends StatefulWidget {
-  final StationStatus status;
-  const _StatusBadge({required this.status});
-
-  @override
-  State<_StatusBadge> createState() => _StatusBadgeState();
-}
-
-class _StatusBadgeState extends State<_StatusBadge>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.status == StationStatus.current) {
-      _ctrl = AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 1500),
-          lowerBound: 1.0,
-          upperBound: 1.25)
-        ..repeat(reverse: true);
-      _scale = _ctrl;
-    } else {
-      _ctrl = AnimationController(vsync: this);
-      _scale = const AlwaysStoppedAnimation(1.0);
-    }
-  }
-
-  @override
-  void dispose() { _ctrl.dispose(); super.dispose(); }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: _scale,
-      child: Container(
-        width: 24,
-        height: 24,
-        decoration: BoxDecoration(
-          color: widget.status == StationStatus.current
-              ? const Color(0xFFEF4444)
-              : Colors.white,
-          shape: BoxShape.circle,
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4)],
-        ),
-        child: widget.status == StationStatus.completed
-            ? const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF6FCF97))
-            : widget.status == StationStatus.locked
-            ? const Icon(Icons.lock_rounded, size: 14, color: Color(0xFF9CA3AF))
-            : const SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
-// ─── _LegendCard ─────────────────────────────────────────────────────────────
-
-class _LegendCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      (Color(0xFF6FCF97), 'Completed'),
-      (Color(0xFFF59E0B), 'In Progress'),
-      (Color(0xFF9CA3AF), 'Locked'),
-    ];
-
+  Widget _header(int total, int completed) {
+    final progress = total == 0 ? 0.0 : completed / total;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2))
+        gradient: const LinearGradient(
+          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF6366F1).withOpacity(.18),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('🗺️ Legend',
-              style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-          const SizedBox(height: 12),
-          Row(
-            children: items
-                .map((item) => Expanded(
-              child: Row(
-                children: [
-                  Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                          color: item.$1, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(item.$2,
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
-                  ),
-                ],
-              ),
-            ))
-                .toList(),
-          ),
-          const SizedBox(height: 12),
           const Text(
-            '💡 Tap any station to see details',
+            'Your Recommended Learning Path',
             style: TextStyle(
-                fontSize: 12,
-                color: Color(0xFF6B7280),
-                fontStyle: FontStyle.italic),
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'This is the full version of the path shown on Home. The order comes from your recommendation engine and updates as you practise.',
+            style: TextStyle(color: Color(0xFFEDE9FE), height: 1.45),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Text(
+                '$completed/$total completed',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 10,
+                    backgroundColor: Colors.white24,
+                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
-}
 
-// ─── _StationModal ────────────────────────────────────────────────────────────
-
-class _StationModal extends StatefulWidget {
-  final Station station;
-  final Color stationColor;
-  final VoidCallback onClose;
-  final VoidCallback onPlay;
-
-  const _StationModal({
-    required this.station,
-    required this.stationColor,
-    required this.onClose,
-    required this.onPlay,
-  });
-
-  @override
-  State<_StationModal> createState() => _StationModalState();
-}
-
-class _StationModalState extends State<_StationModal>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _opacity;
-  late Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 220));
-    _opacity = Tween<double>(begin: 0, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _scale = Tween<double>(begin: 0.9, end: 1)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _ctrl.forward();
+  Widget _emptyState() {
+    return Container(
+      padding: const EdgeInsets.all(30),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: const Column(
+        children: [
+          Text('🗺️', style: TextStyle(fontSize: 42)),
+          SizedBox(height: 10),
+          Text('Your learning path is getting ready',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          SizedBox(height: 6),
+          Text(
+            'Complete a little practice and Dyssist will build a personalised path from your learning data.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF6B7280), height: 1.5),
+          ),
+        ],
+      ),
+    );
   }
 
-  Future<void> _dismiss(VoidCallback then) async {
-    await _ctrl.reverse();
-    then();
-  }
+  Widget _pathCard(LearningPathStop stop, int index) {
+    final progress = _progressFor(stop.activityCode);
+    final completed = progress?.isFullyCleared ?? false;
+    final recommended = index == 0 || stop.activityCode == widget.recommendedActivityCode;
+    final border = recommended
+        ? const Color(0xFF6366F1)
+        : completed
+            ? const Color(0xFF10B981)
+            : const Color(0xFFE5E7EB);
 
-  @override
-  void dispose() { _ctrl.dispose(); super.dispose(); }
+    final reason = stop.reason.trim().isNotEmpty
+        ? stop.reason.trim()
+        : (stop.skillDisplay?.trim().isNotEmpty == true
+            ? 'Practise ${stop.skillDisplay}.'
+            : 'Continue practising this skill.');
 
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.station;
-    final isLocked = s.status == StationStatus.locked;
-    final isCompleted = s.status == StationStatus.completed;
-
-    return FadeTransition(
-      opacity: _opacity,
-      child: GestureDetector(
-        onTap: () => _dismiss(widget.onClose),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _play(stop),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
-          color: Colors.black54,
-          alignment: Alignment.center,
-          child: ScaleTransition(
-            scale: _scale,
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 24),
-                padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: border, width: recommended ? 2.5 : 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(.045),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x4D000000),
-                        blurRadius: 60,
-                        offset: Offset(0, 20))
-                  ],
+                  color: recommended
+                      ? const Color(0xFFEEF2FF)
+                      : completed
+                          ? const Color(0xFFECFDF5)
+                          : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(16),
                 ),
+                child: Text(_emojiFor[stop.activityCode] ?? '🎲',
+                    style: const TextStyle(fontSize: 28)),
+              ),
+              const SizedBox(width: 15),
+              Expanded(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: GestureDetector(
-                        onTap: () => _dismiss(widget.onClose),
-                        child: const Icon(Icons.close_rounded,
-                            size: 24, color: Color(0xFF6B7280)),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${index + 1}. ${stop.activityName.isEmpty ? activityDisplayName(stop.activityCode) : stop.activityName}',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1F2937),
+                          ),
+                        ),
+                        if (recommended)
+                          _pill('★ Recommended', const Color(0xFFEEF2FF), const Color(0xFF4F46E5)),
+                        if (completed)
+                          _pill('✓ Completed', const Color(0xFFECFDF5), const Color(0xFF059669)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${stop.kindLabel} • Level ${stop.levelNumber}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF6B7280),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: widget.stationColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 5),
-                        boxShadow: const [
-                          BoxShadow(
-                              color: Color(0x26000000),
-                              blurRadius: 16,
-                              offset: Offset(0, 4))
-                        ],
+                    Text(
+                      reason,
+                      style: const TextStyle(
+                        color: Color(0xFF6B7280),
+                        height: 1.45,
                       ),
-                      alignment: Alignment.center,
-                      child: Text(s.emoji,
-                          style: const TextStyle(fontSize: 46)),
                     ),
-                    const SizedBox(height: 16),
-                    Text(s.name,
-                        style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333))),
-                    const SizedBox(height: 6),
-                    Text(s.subtitle,
-                        style: const TextStyle(
-                            fontSize: 15, color: Color(0xFF6B7280))),
-                    const SizedBox(height: 20),
-                    if (!isLocked) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Progress',
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF333333))),
-                          Text('${s.progress}%',
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: widget.stationColor)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: s.progress / 100,
-                          minHeight: 10,
-                          backgroundColor: const Color(0xFFE5E7EB),
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              widget.stationColor),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                    ],
-                    _StatusChip(status: s.status, color: widget.stationColor),
-                    const SizedBox(height: 20),
-                    if (!isLocked)
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () => _dismiss(widget.onPlay),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isCompleted
-                                ? const Color(0xFF6FCF97)
-                                : const Color(0xFF6366F1),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: Text(
-                            isCompleted ? '🎯  PLAY AGAIN' : '▶️  PLAY NOW',
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: Icon(Icons.play_circle_fill_rounded,
+                    color: Color(0xFF6366F1), size: 30),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-}
 
-// ─── _StatusChip ─────────────────────────────────────────────────────────────
-
-class _StatusChip extends StatelessWidget {
-  final StationStatus status;
-  final Color color;
-  const _StatusChip({required this.status, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    late IconData icon;
-    late String label;
-    late Color bg;
-
-    switch (status) {
-      case StationStatus.completed:
-        icon = Icons.check_circle_rounded;
-        label = 'Completed!';
-        bg = const Color(0xFFF0FDF4);
-      case StationStatus.current:
-        icon = Icons.star_rounded;
-        label = 'In Progress';
-        bg = const Color(0xFFFFF5E6);
-      case StationStatus.locked:
-        icon = Icons.lock_rounded;
-        label = 'Locked';
-        bg = const Color(0xFFF3F4F6);
-    }
-
+  Widget _pill(String text, Color bg, Color fg) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 8),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w600, color: color)),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Text(text,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+    );
+  }
+
+  Widget _connector(int index) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 43),
+      child: Container(
+        width: 3,
+        height: 24,
+        decoration: BoxDecoration(
+          color: index == 0 ? const Color(0xFF818CF8) : const Color(0xFFDDE3EE),
+          borderRadius: BorderRadius.circular(999),
+        ),
       ),
     );
   }

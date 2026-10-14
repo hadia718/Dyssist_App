@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import '../../services/parent_profile_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -18,11 +19,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _gender = 'prefer-not-to-say';
   DateTime _dateOfBirth = DateTime(1985, 6, 15);
 
-  final _nameController = TextEditingController(text: 'Sarah Johnson');
-  final _emailController = TextEditingController(text: 'parent@email.com');
-  final _phoneController = TextEditingController(text: '+1 (555) 123-4567');
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
 
   final ImagePicker _picker = ImagePicker();
+
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final data = await ParentProfileService.load();
+      if (!mounted) return;
+      if (data != null) {
+        _nameController.text = data.name;
+        _emailController.text = data.email;
+        _phoneController.text = data.phone;
+        _gender = data.gender;
+        if (data.dateOfBirth != null) _dateOfBirth = data.dateOfBirth!;
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -150,11 +176,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (picked != null) setState(() => _dateOfBirth = picked);
   }
 
-  void _handleSave() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated successfully!')),
-    );
-    widget.onBack();
+  Future<void> _handleSave() async {
+    if (_nameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your name.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ParentProfileService.savePersonal(
+        fullName: _nameController.text,
+        phone: _phoneController.text,
+        gender: _gender,
+        dateOfBirth: _dateOfBirth,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated successfully!')),
+      );
+      widget.onBack();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save profile.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   String _formatDate(DateTime date) {
@@ -169,7 +219,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F3F0),
-      body: Column(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
         children: [
           _buildHeader(),
           Expanded(
@@ -381,7 +433,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildTextField('Full Name', _nameController),
           const SizedBox(height: 16),
           _buildTextField('Email Address', _emailController,
-              keyboardType: TextInputType.emailAddress),
+              keyboardType: TextInputType.emailAddress, readOnly: true),
           const SizedBox(height: 16),
           _buildTextField('Phone Number', _phoneController,
               keyboardType: TextInputType.phone),
@@ -395,7 +447,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildTextField(String label, TextEditingController controller,
-      {TextInputType? keyboardType}) {
+      {TextInputType? keyboardType, bool readOnly = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -408,6 +460,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          readOnly: readOnly,
           style: const TextStyle(fontSize: 15, color: Color(0xFF333333)),
           decoration: InputDecoration(
             contentPadding:
@@ -515,7 +568,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         Expanded(
           child: ElevatedButton(
-            onPressed: _handleSave,
+            onPressed: _saving ? null : _handleSave,
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF10B981),
               foregroundColor: Colors.white,
@@ -525,7 +578,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               textStyle: const TextStyle(
                   fontSize: 15, fontWeight: FontWeight.w600),
             ),
-            child: const Text('Save Changes'),
+            child: Text(_saving ? 'Saving…' : 'Save Changes'),
           ),
         ),
         const SizedBox(width: 12),

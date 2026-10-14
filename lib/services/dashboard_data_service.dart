@@ -1,11 +1,15 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'supabase_client.dart';
 import 'auth_service.dart';
 
+/// Shared parent/teacher dashboard reads.
+///
+/// Important: this service never invents scores. If a result does not expose a
+/// numeric score (for example the handwriting risk classifier), callers receive
+/// the real risk/probability fields instead.
 class DashboardDataService {
-  /// Fetches the latest assessment results for a child across all assessment types.
   Future<Map<String, dynamic>> getChildAssessmentSummary(String childId) async {
-    final results = await Future.wait([
+    final results = await Future.wait<dynamic>([
       _getLatestSoundGameResult(childId),
       _getLatestWritingResult(childId),
       _getLatestPhonicsResult(childId),
@@ -20,10 +24,9 @@ class DashboardDataService {
     };
   }
 
-  /// 1. Sound Games (Phonological Awareness)
   Future<Map<String, dynamic>?> _getLatestSoundGameResult(String childId) async {
     try {
-      final data = await supabase
+      return await supabase
           .from('assessment_sessions')
           .select()
           .eq('child_id', childId)
@@ -31,33 +34,29 @@ class DashboardDataService {
           .order('completed_at', ascending: false)
           .limit(1)
           .maybeSingle();
-      return data;
     } catch (e) {
+      debugPrint('[DashboardDataService] sound assessment: $e');
       return null;
     }
   }
 
-  /// 2. Writing Assessment (Handwriting Analysis)
   Future<Map<String, dynamic>?> _getLatestWritingResult(String childId) async {
     try {
-      final data = await supabase
+      return await supabase
           .from('writing_assessments')
           .select()
           .eq('child_id', childId)
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-      return data;
     } catch (e) {
+      debugPrint('[DashboardDataService] writing assessment: $e');
       return null;
     }
   }
 
-  /// 3. Phonics (Reading Fun)
-  /// Resolved conflict: Updated to use child_id if available, fallback to user_id
   Future<Map<String, dynamic>?> _getLatestPhonicsResult(String childId) async {
     try {
-      // Try fetching by child_id first (preferred)
       var data = await supabase
           .from('phonics_assessment_results')
           .select()
@@ -66,7 +65,6 @@ class DashboardDataService {
           .limit(1)
           .maybeSingle();
 
-      // Fallback to parent's user_id if child_id wasn't used in older records
       if (data == null) {
         final user = authService.currentUser;
         if (user != null) {
@@ -81,117 +79,224 @@ class DashboardDataService {
       }
       return data;
     } catch (e) {
+      debugPrint('[DashboardDataService] phonics assessment: $e');
       return null;
     }
   }
 
-  /// 4. RAN (Quick Naming)
-  /// Resolved conflict: Table name updated to match your latest schema
+  /// The codebase has used both `ran_results` and the legacy
+  /// `ran_assessment_results`. Prefer the table written by RanStorageService
+  /// and fall back to the legacy name for existing installations.
   Future<Map<String, dynamic>?> _getLatestRANResult(String childId) async {
-    try {
-      final data = await supabase
-          .from('ran_assessment_results') // Updated from ran_results
-          .select()
-          .eq('child_id', childId)
-          .order('created_at', ascending: false)
-          .limit(1)
-          .maybeSingle();
-      return data;
-    } catch (e) {
-      return null;
+    for (final table in const ['ran_results', 'ran_assessment_results']) {
+      try {
+        final data = await supabase
+            .from(table)
+            .select()
+            .eq('child_id', childId)
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        if (data != null) return data;
+      } catch (_) {
+        // Try the other schema name.
+      }
     }
+    return null;
   }
 
-  /// Merges all history into one chronological list for "Activity History" tab
-  Future<List<Map<String, dynamic>>> getChildAssignments(String childId) async {
-    try {
-      final List<Map<String, dynamic>> allAssignments = [];
+  /// Real chronological history. Normal game sessions are included first,
+  /// followed by assessment records. No fabricated improvement percentage is
+  /// inserted here.
+  Future<List<Map<String, dynamic>>> getChildActivityHistory(
+    String childId, {
+    int limit = 100,
+  }) async {
+    final all = <Map<String, dynamic>>[];
 
-      // 1. Sound Games
-      final soundGames = await supabase
+    // Normal learning/game sessions.
+    try {
+      final rows = await supabase
+          .from('activity_sessions')
+          .select('id, activity_id, level_number, started_at, completed_at, duration_ms, total_rounds, correct_count, score, accuracy_percent, passed, points_earned, activities(code, name)')
+          .eq('child_id', childId)
+          .order('started_at', ascending: false)
+          .limit(limit);
+      for (final raw in rows) {
+        final row = Map<String, dynamic>.from(raw);
+        final activity = row['activities'];
+        final activityMap = activity is Map ? Map<String, dynamic>.from(activity) : <String, dynamic>{};
+        final completed = row['completed_at'] != null;
+        all.add({
+          'kind': 'activity',
+          'id': row['id'],
+          'activity_id': row['activity_id'],
+          'activity_code': activityMap['code'],
+          'task_category': activityMap['name'] ?? activityMap['code'] ?? 'Learning Activity',
+          'level_number': row['level_number'],
+          'total_score': row['accuracy_percent'] ?? row['score'],
+          'accuracy_percent': row['accuracy_percent'],
+          'correct_count': row['correct_count'],
+          'total_rounds': row['total_rounds'],
+          'points_earned': row['points_earned'] ?? 0,
+          'session_duration_ms': row['duration_ms'],
+          'created_at': row['started_at'],
+          'completed_at': row['completed_at'],
+          'passed': row['passed'],
+          'status': completed ? 'complete' : 'in-progress',
+        });
+      }
+    } catch (e) {
+      debugPrint('[DashboardDataService] game history: $e');
+    }
+
+    // Phonological assessment sessions.
+    try {
+      final rows = await supabase
           .from('assessment_sessions')
           .select()
           .eq('child_id', childId)
           .not('completed_at', 'is', null);
-      for (var s in soundGames) {
-        allAssignments.add({
-          'task_category': 'Sound Games',
+      for (final raw in rows) {
+        final s = Map<String, dynamic>.from(raw);
+        all.add({
+          'kind': 'assessment',
+          'task_category': 'Sound Games Assessment',
           'total_score': s['total_score'],
           'session_duration_ms': s['session_duration_ms'],
           'created_at': s['created_at'],
           'completed_at': s['completed_at'],
+          'risk_level': s['risk_level'],
+          'status': 'complete',
         });
       }
+    } catch (_) {}
 
-      // 2. Writing
-      final writing = await supabase
+    // Writing assessment: keep its real classifier output. Do not invent 90/50.
+    try {
+      final rows = await supabase
           .from('writing_assessments')
           .select()
           .eq('child_id', childId);
-      for (var w in writing) {
-        allAssignments.add({
+      for (final raw in rows) {
+        final w = Map<String, dynamic>.from(raw);
+        all.add({
+          'kind': 'assessment',
           'task_category': 'Writing Quest',
-          'total_score': w['risk_level'] == 'Low Risk' ? 90 : 50,
+          'total_score': null,
+          'risk_level': w['risk_level'],
+          'dyslexia_probability': w['dyslexia_probability'],
           'session_duration_ms': ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0) * 1000,
           'created_at': w['created_at'],
           'completed_at': w['created_at'],
+          'status': 'complete',
         });
       }
+    } catch (_) {}
 
-      // 3. Phonics
+    // Phonics assessment.
+    try {
       final user = authService.currentUser;
+      var query = supabase.from('phonics_assessment_results').select();
       if (user != null) {
-        final phonics = await supabase
-            .from('phonics_assessment_results')
-            .select()
-            .or('user_id.eq.${user.id},child_id.eq.$childId');
-        for (var p in phonics) {
-          allAssignments.add({
-            'task_category': 'Reading Fun',
-            'total_score': p['accuracy_percent'],
-            'session_duration_ms': p['session_duration_ms'],
-            'created_at': p['created_at'],
-            'completed_at': p['completed_at'] ?? p['created_at'],
+        query = query.or('child_id.eq.$childId,user_id.eq.${user.id}');
+      } else {
+        query = query.eq('child_id', childId);
+      }
+      final rows = await query;
+      for (final raw in rows) {
+        final p = Map<String, dynamic>.from(raw);
+        all.add({
+          'kind': 'assessment',
+          'task_category': 'Reading Fun',
+          'total_score': p['accuracy_percent'],
+          'session_duration_ms': p['session_duration_ms'],
+          'created_at': p['created_at'],
+          'completed_at': p['completed_at'] ?? p['created_at'],
+          'status': 'complete',
+        });
+      }
+    } catch (_) {}
+
+    // RAN, supporting both names.
+    for (final table in const ['ran_results', 'ran_assessment_results']) {
+      try {
+        final rows = await supabase.from(table).select().eq('child_id', childId);
+        for (final raw in rows) {
+          final r = Map<String, dynamic>.from(raw);
+          all.add({
+            'kind': 'assessment',
+            'task_category': 'Quick Naming',
+            'total_score': r['ran_score'],
+            'session_duration_ms': ((r['naming_time_s'] as num?)?.toDouble() ?? 0) * 1000,
+            'created_at': r['created_at'],
+            'completed_at': r['created_at'],
+            'risk_level': r['risk_level'],
+            'status': 'complete',
           });
         }
-      }
+        if (rows.isNotEmpty) break;
+      } catch (_) {}
+    }
 
-      // 4. RAN
-      final ran = await supabase
-          .from('ran_assessment_results')
-          .select()
-          .eq('child_id', childId);
-      for (var r in ran) {
-        allAssignments.add({
-          'task_category': 'Quick Naming',
-          'total_score': r['ran_score'],
-          'session_duration_ms': ((r['naming_time_s'] as num?)?.toDouble() ?? 0) * 1000,
-          'created_at': r['created_at'],
-          'completed_at': r['created_at'],
-        });
-      }
+    all.sort((a, b) {
+      final da = DateTime.tryParse((a['completed_at'] ?? a['created_at'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final db = DateTime.tryParse((b['completed_at'] ?? b['created_at'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return db.compareTo(da);
+    });
 
-      // Chronological Sort (Newest first)
-      allAssignments.sort((a, b) {
-        final dateA = DateTime.tryParse(a['completed_at'] ?? a['created_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final dateB = DateTime.tryParse(b['completed_at'] ?? b['created_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return dateB.compareTo(dateA);
-      });
+    return all.take(limit).toList();
+  }
 
-      return allAssignments;
-    } catch (e) {
-      return [];
+  /// Backwards-compatible alias used by older dashboard code.
+  Future<List<Map<String, dynamic>>> getChildAssignments(String childId) =>
+      getChildActivityHistory(childId);
+
+  Future<DateTime?> getLastActiveAt(String childId) async {
+    try {
+      final row = await supabase
+          .from('activity_sessions')
+          .select('completed_at')
+          .eq('child_id', childId)
+          .not('completed_at', 'is', null)
+          .order('completed_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      final raw = row?['completed_at']?.toString();
+      return raw == null ? null : DateTime.tryParse(raw)?.toLocal();
+    } catch (_) {
+      return null;
     }
   }
 
-  /// Teacher view: Fetch all students
+  Future<Map<String, int>> getSessionCounts(String childId) async {
+    try {
+      final rows = await supabase
+          .from('activity_sessions')
+          .select('completed_at')
+          .eq('child_id', childId);
+      var complete = 0;
+      var incomplete = 0;
+      for (final row in rows) {
+        if (row['completed_at'] == null) {
+          incomplete++;
+        } else {
+          complete++;
+        }
+      }
+      return {'total': rows.length, 'complete': complete, 'incomplete': incomplete};
+    } catch (_) {
+      return const {'total': 0, 'complete': 0, 'incomplete': 0};
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getTeacherStudents() async {
     try {
       final data = await supabase
           .from('children')
           .select('*, profiles!parent_id(full_name)');
       return List<Map<String, dynamic>>.from(data);
-    } catch (e) {
+    } catch (_) {
       return [];
     }
   }

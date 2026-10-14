@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/font_provider.dart';
+import '../services/parent_profile_service.dart';
 
 class ParentDisplaySheet extends StatefulWidget {
   const ParentDisplaySheet({super.key});
@@ -11,15 +12,27 @@ class ParentDisplaySheet extends StatefulWidget {
 
 class _ParentDisplaySheetState extends State<ParentDisplaySheet> {
   late String _selectedFont;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _selectedFont = context.read<FontProvider>().fontFamily;
+    _load();
   }
 
-  void _apply() {
+
+  Future<void> _load() async {
+    final saved = await ParentProfileService.loadFontFamily();
+    if (!mounted) return;
+    setState(() {
+      if (saved != null && saved.isNotEmpty) _selectedFont = saved;
+      _loading = false;
+    });
+  }
+  Future<void> _apply() async {
     context.read<FontProvider>().setFont(_selectedFont);
+    try { await ParentProfileService.saveFontFamily(_selectedFont); } catch (_) {}
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Display settings applied.'),
@@ -152,6 +165,9 @@ class _ParentDisplaySheetState extends State<ParentDisplaySheet> {
           ),
           const SizedBox(height: 20),
 
+          if (_loading)
+            const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          else ...[
           // Font options
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -173,6 +189,7 @@ class _ParentDisplaySheetState extends State<ParentDisplaySheet> {
           ),
 
           const SizedBox(height: 24),
+          ],
 
           // Apply button
           Padding(

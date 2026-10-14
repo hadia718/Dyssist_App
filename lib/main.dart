@@ -231,16 +231,40 @@ class _DyssistAppState extends State<DyssistApp> {
 
   @override
   Widget build(BuildContext context) {
-    // YOUR CODE: Fetching the dynamic font family
-    final fontFamily = context.watch<FontProvider>().fontFamily;
+    final display = context.watch<FontProvider>();
+    var lightTheme = AppTheme.getLight(fontFamily: display.fontFamily);
+    if (display.colorTheme == 'pastel') {
+      lightTheme = lightTheme.copyWith(
+        scaffoldBackgroundColor: const Color(0xFFFFFBF2),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF8B5CF6),
+          brightness: Brightness.light,
+          surface: const Color(0xFFFFFBF2),
+        ),
+      );
+    } else if (display.colorTheme == 'highContrast') {
+      lightTheme = lightTheme.copyWith(
+        scaffoldBackgroundColor: Colors.white,
+        colorScheme: const ColorScheme.highContrastLight(),
+      );
+    }
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: 'Dyssist',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.getLight(fontFamily: fontFamily),
-      darkTheme: AppTheme.getDark(fontFamily: fontFamily),
-      themeMode: ThemeMode.light,
+      theme: lightTheme,
+      darkTheme: AppTheme.getDark(fontFamily: display.fontFamily),
+      themeMode: display.themeMode,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(display.textScale),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       initialRoute: widget.initialRoute,
       onGenerateRoute: AppRouter.generateRoute,
       navigatorObservers: [CompanionRouteObserver()],

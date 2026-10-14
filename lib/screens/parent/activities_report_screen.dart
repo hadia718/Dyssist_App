@@ -1,27 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../services/child_service.dart';
 import '../../theme/app_theme.dart';
+import '../../services/activity_report_service.dart';
+import '../../services/parent_dashboard_service.dart';
 import '../../widgets/assignments_detail_view.dart';
-
-// ─────────────────────────────────────────
-// Data model
-// ─────────────────────────────────────────
-class _Activity {
-  final int id;
-  final String name, status, date, duration, category;
-  final int progress, points;
-
-  const _Activity({
-    required this.id,
-    required this.name,
-    required this.status,
-    required this.date,
-    required this.duration,
-    required this.category,
-    required this.progress,
-    required this.points,
-  });
-}
 
 // ─────────────────────────────────────────
 // Screen
@@ -36,105 +18,64 @@ class ActivitiesReportScreen extends StatefulWidget {
 
 class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
   String _activeTab = 'all'; // all | complete | in-progress | incomplete
+  bool _loading = true;
+  String? _error;
+  ActivityReportSummary _summary = ActivityReportSummary.empty;
 
-  static const _activities = [
-    _Activity(
-      id: 1,
-      name: 'Phonics Training - Letter Sounds',
-      status: 'complete',
-      progress: 100,
-      points: 150,
-      date: 'Feb 14, 2026',
-      duration: '15 min',
-      category: 'Phonics',
-    ),
-    _Activity(
-      id: 2,
-      name: 'Reading Comprehension - Story Time',
-      status: 'complete',
-      progress: 100,
-      points: 200,
-      date: 'Feb 14, 2026',
-      duration: '20 min',
-      category: 'Reading',
-    ),
-    _Activity(
-      id: 3,
-      name: 'Handwriting Practice - Letter Formation',
-      status: 'in-progress',
-      progress: 65,
-      points: 80,
-      date: 'Feb 15, 2026',
-      duration: '12 min',
-      category: 'Writing',
-    ),
-    _Activity(
-      id: 4,
-      name: 'Spelling Challenge - Common Words',
-      status: 'complete',
-      progress: 100,
-      points: 120,
-      date: 'Feb 13, 2026',
-      duration: '10 min',
-      category: 'Spelling',
-    ),
-    _Activity(
-      id: 5,
-      name: 'Word Recognition Games',
-      status: 'incomplete',
-      progress: 0,
-      points: 0,
-      date: 'Not started',
-      duration: '--',
-      category: 'Reading',
-    ),
-    _Activity(
-      id: 6,
-      name: 'Phonics Games - Blending Sounds',
-      status: 'in-progress',
-      progress: 40,
-      points: 50,
-      date: 'Feb 15, 2026',
-      duration: '8 min',
-      category: 'Phonics',
-    ),
-    _Activity(
-      id: 7,
-      name: 'Reading Fluency Assessment',
-      status: 'incomplete',
-      progress: 0,
-      points: 0,
-      date: 'Not started',
-      duration: '--',
-      category: 'Assessment',
-    ),
-    _Activity(
-      id: 8,
-      name: 'Letter Tracing Exercise',
-      status: 'complete',
-      progress: 100,
-      points: 100,
-      date: 'Feb 12, 2026',
-      duration: '18 min',
-      category: 'Writing',
-    ),
-  ];
-
-  List<_Activity> get _filtered {
-    if (_activeTab == 'all') return _activities;
-    return _activities.where((a) => a.status == _activeTab).toList();
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  // ── stats ──
-  int get _total => _activities.length;
-  int get _complete =>
-      _activities.where((a) => a.status == 'complete').length;
-  int get _incomplete =>
-      _activities.where((a) => a.status == 'incomplete').length;
-  int get _inProgress =>
-      _activities.where((a) => a.status == 'in-progress').length;
-  int get _totalPoints =>
-      _activities.fold(0, (sum, a) => sum + a.points);
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final child = await ParentDashboardService.resolveChild();
+      final id = child?['id']?.toString() ?? '';
+      if (id.isEmpty) {
+        if (mounted) setState(() { _summary = ActivityReportSummary.empty; _loading = false; });
+        return;
+      }
+      final data = await ActivityReportService.fetch(id);
+      if (mounted) setState(() { _summary = data; _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = 'Could not load activities.'; _loading = false; });
+    }
+  }
+
+  List<ActivityReportItem> get _filtered {
+    if (_activeTab == 'all') return _summary.items;
+    return _summary.items.where((a) => a.status == _activeTab).toList();
+  }
+
+  int get _total => _summary.total;
+  int get _complete => _summary.complete;
+  int get _incomplete => _summary.incomplete;
+  int get _inProgress => _summary.inProgress;
+  int get _totalPoints => _summary.totalPoints;
+
+  String _dateFor(ActivityReportItem a) {
+    final d = a.lastCompletedAt ?? a.lastStartedAt;
+    if (d == null) return 'Not started';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return '${months[d.month - 1]} ${d.day}, ${d.year}';
+  }
+
+  String _durationFor(ActivityReportItem a) {
+    if (a.durationMs <= 0) return a.status == 'incomplete' ? '--' : '< 1 min';
+    final mins = (a.durationMs / 60000).round();
+    return '${mins < 1 ? 1 : mins} min';
+  }
+
+  String _categoryFor(ActivityReportItem a) {
+    final c = a.code.toLowerCase();
+    if (c.contains('trace') || c.contains('spell')) return 'Writing';
+    if (c.contains('sound') || c.contains('rhyme')) return 'Phonics';
+    if (c.contains('read') || c.contains('word') || c.contains('fill') || c.contains('pattern') || c.contains('monster')) return 'Reading';
+    return 'Learning';
+  }
 
   // ── helpers ──
   Color _statusBg(String status) {
@@ -199,11 +140,17 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
             children: [
               _buildHeader(),
               const SizedBox(height: 24),
-              _buildStatsGrid(),
-              const SizedBox(height: 24),
-              _buildTabBar(),
-              const SizedBox(height: 16),
-              _buildActivityList(),
+              if (_loading)
+                const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator()))
+              else if (_error != null)
+                Center(child: Column(children: [Text(_error!), const SizedBox(height: 12), OutlinedButton(onPressed: _load, child: const Text('Retry'))]))
+              else ...[
+                _buildStatsGrid(),
+                const SizedBox(height: 24),
+                _buildTabBar(),
+                const SizedBox(height: 16),
+                _buildActivityList(),
+              ],
             ],
           ),
         ),
@@ -404,7 +351,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
     );
   }
 
-  Widget _activityCard(_Activity a) {
+  Widget _activityCard(ActivityReportItem a) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -438,7 +385,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                       children: [
                         _badge(_statusLabel(a.status),
                             _statusBg(a.status), _statusFg(a.status)),
-                        _badge(a.category,
+                        _badge(_categoryFor(a),
                             const Color(0xFFF7FAFC),
                             const Color(0xFF718096),
                             outlined: true),
@@ -446,12 +393,12 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                     ),
                     const SizedBox(height: 10),
                     // Date + duration
-                    Text('📅  ${a.date}',
+                    Text('📅  ${_dateFor(a)}',
                         style: const TextStyle(
                             fontSize: 13,
                             color: Color(0xFF718096))),
                     const SizedBox(height: 4),
-                    Text('⏱️  ${a.duration}',
+                    Text('⏱️  ${_durationFor(a)}',
                         style: const TextStyle(
                             fontSize: 13,
                             color: Color(0xFF718096))),

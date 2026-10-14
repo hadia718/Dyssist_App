@@ -2,6 +2,9 @@
 
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../services/parent_profile_service.dart';
+import '../../providers/font_provider.dart';
+import 'package:provider/provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -17,30 +20,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _isDarkMode = false;
   bool _showAddAccountModal = false;
   bool _showPassword = false;
-  Map<String, String> get _accountData {
-    switch (widget.role) {
-      case 'admin':
-        return {
-          'initials': 'SA',
-          'name': 'System Admin',
-          'email': authService.currentUser?.email ?? '',
-        };
-      case 'teacher':
-        return {
-          'initials': 'TJ',
-          'name': 'Teacher John',
-          'email': 'teacher@test.com',
-        };
-      default:
-        return {
-          'initials': 'PJ',
-          'name': 'Parent Jane',
-          'email': 'parent@test.com',
-        };
-    }
-  }
+  String _accountName = 'Parent';
+  String _accountEmail = '';
+  bool _loading = true;
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      if (widget.role == 'parent') {
+        final data = await ParentProfileService.load();
+        if (data != null && mounted) {
+          _accountName = data.name.isEmpty ? 'Parent' : data.name;
+          _accountEmail = data.email;
+          _isDarkMode = data.darkMode;
+          final display = context.read<FontProvider>();
+          display.applyDisplayPreferences(
+            fontFamily: display.fontFamily,
+            textScale: display.textScale,
+            colorTheme: data.darkMode ? 'dark' : display.colorTheme,
+          );
+        }
+      } else {
+        _accountName = widget.role == 'teacher' ? 'Teacher' : 'System Admin';
+        _accountEmail = authService.currentUser?.email ?? '';
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _setDarkMode(bool value) async {
+    setState(() => _isDarkMode = value);
+    final display = context.read<FontProvider>();
+    display.applyDisplayPreferences(
+      fontFamily: display.fontFamily,
+      textScale: display.textScale,
+      colorTheme: value ? 'dark' : 'light',
+    );
+    if (widget.role == 'parent') {
+      try { await ParentProfileService.saveDarkMode(value); } catch (_) {}
+    }
+  }
 
   @override
   void dispose() {
@@ -81,7 +110,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F3F0),
-      body: Column(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
         children: [
           _buildHeader(),
           Expanded(
@@ -261,7 +292,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 Switch(
                   value: _isDarkMode,
-                  onChanged: (v) => setState(() => _isDarkMode = v),
+                  onChanged: _setDarkMode,
                   activeColor: const Color(0xFF667eea),
                 ),
               ],
@@ -339,7 +370,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: const BoxDecoration(
                       color: Color(0xFF667eea), shape: BoxShape.circle),
                   child: Center(
-                    child: Text(_accountData['initials']!,
+                    child: Text((_accountName.trim().isEmpty ? 'P' : _accountName.trim().split(RegExp(r'\s+')).take(2).map((e) => e[0]).join().toUpperCase()),
                         style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -351,12 +382,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_accountData['name']!,
+                      Text(_accountName,
                           style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF333333))),
-                      Text(_accountData['email']!,
+                      Text(_accountEmail,
                           style: const TextStyle(
                               fontSize: 13, color: Color(0xFF6B7280))),
                     ],

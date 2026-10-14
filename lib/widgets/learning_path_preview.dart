@@ -62,18 +62,9 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
     'sight_word_flash': '⭐',
   };
 
-  /// Shown until the real path loads, and kept as the fallback when a child
-  /// has no progress rows yet or the fetch fails — an illustrative path is
-  /// friendlier to a brand-new child than an empty strip.
-  static const List<Map<String, dynamic>> _demoStations = [
-    {'id': 'letter-match', 'name': 'Letter Match', 'emoji': '🎯', 'status': 'completed', 'sublabel': '100%'},
-    {'id': 'color-splash', 'name': 'Color Splash', 'emoji': '🎨', 'status': 'completed', 'sublabel': '95%'},
-    {'id': 'camp', 'name': 'Camp', 'emoji': '⛺', 'status': 'current', 'sublabel': 'In Progress'},
-    {'id': 'sound-hunt', 'name': 'Sound Hunt', 'emoji': '🎵', 'status': 'locked', 'sublabel': 'LOCKED'},
-  ];
-
-  List<Map<String, dynamic>> _stations = _demoStations;
+  List<Map<String, dynamic>> _stations = const [];
   bool _isRealPath = false;
+  bool _loading = true;
 
   @override
   void initState() {
@@ -111,7 +102,10 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
 
   Future<void> _loadPath() async {
     final childId = widget.childId;
-    if (childId == null || childId.isEmpty) return;
+    if (childId == null || childId.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
 
     final summaries =
         await ActivityService.progressOverview(childId: childId);
@@ -121,7 +115,14 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
       _applyEnginePath(summaries);
       return;
     }
-    if (summaries.isEmpty) return;
+    if (summaries.isEmpty) {
+      setState(() {
+        _stations = const [];
+        _isRealPath = false;
+        _loading = false;
+      });
+      return;
+    }
 
     // Furthest along first, so the strip reads as a journey. The suggested
     // activity is pulled to the front so it is visible without scrolling.
@@ -136,6 +137,7 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
 
     setState(() {
       _isRealPath = true;
+      _loading = false;
       _stations = [
         for (final s in summaries.take(6))
           {
@@ -156,6 +158,7 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
     final byCode = {for (final s in summaries) s.code: s};
     setState(() {
       _isRealPath = true;
+      _loading = false;
       _stations = [
         for (var i = 0; i < widget.path.length; i++)
           () {
@@ -207,6 +210,35 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const SizedBox(
+        height: 180,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_stations.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: const Column(
+          children: [
+            Text('🗺️', style: TextStyle(fontSize: 34)),
+            SizedBox(height: 8),
+            Text('Your personalised path is getting ready',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            SizedBox(height: 4),
+            Text('Complete some practice and Dyssist will build it from your learning data.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF6B7280))),
+          ],
+        ),
+      );
+    }
     return Column(
       children: [
         Container(
