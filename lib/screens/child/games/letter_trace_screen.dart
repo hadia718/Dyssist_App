@@ -84,6 +84,7 @@ import '../../../services/activity_progress_service.dart';
 import '../../../services/activity_service.dart';
 import '../../../services/letter_trace_storage_service.dart';
 import '../../../theme/app_theme.dart';
+import '../../../providers/accessibility_provider.dart';
 
 const Color _ink = Color(0xFF3E3226);
 
@@ -557,6 +558,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     super.initState();
     _demoAnim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1800));
+    _sfxPlayer.setVolume(AccessibilityProvider.instance.childPrefs.sfxVolume);
     _loadProgress();
   }
 

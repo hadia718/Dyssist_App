@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app_router.dart';
 
+import '../../theme/themed_colors.dart';
 class _Tool {
   final String name;
   final String description;
@@ -64,14 +65,14 @@ class AssistiveToolsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFE8F4FD),
-              Color(0xFFF3E8FF),
-              Color(0xFFD6F8E8),
+              ThemedColors.bg(const Color(0xFFE8F4FD)),
+              ThemedColors.bg(const Color(0xFFF3E8FF)),
+              ThemedColors.bg(const Color(0xFFD6F8E8)),
             ],
           ),
         ),
@@ -85,12 +86,12 @@ class AssistiveToolsScreen extends StatelessWidget {
                   const EdgeInsets.fromLTRB(16, 24, 16, 40),
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         'Pick a tool to help you learn better! 🌟',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 16,
-                            color: Color(0xFF6B7280),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
                             height: 1.6),
                       ),
                       const SizedBox(height: 24),
@@ -118,24 +119,24 @@ class AssistiveToolsScreen extends StatelessWidget {
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.95),
+        color: ThemedColors.bg(Colors.white).withOpacity(0.95),
         border: Border(
             bottom: BorderSide(
-                color: const Color(0xFFE2E8F0).withOpacity(0.6))),
+                color: ThemedColors.line(const Color(0xFFE2E8F0)).withOpacity(0.6))),
       ),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back,
-                color: Color(0xFF8B5CF6), size: 26),
+            icon: Icon(Icons.arrow_back,
+                color: ThemedColors.fg(const Color(0xFF8B5CF6)), size: 26),
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          const Text('🛠️ My Toolbox',
+          Text('🛠️ My Toolbox',
               style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
         ],
       ),
     );
@@ -147,15 +148,15 @@ class AssistiveToolsScreen extends StatelessWidget {
   Widget _toolCard(BuildContext context, _Tool tool) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-              color: const Color(0xFF8B5CF6).withOpacity(0.2),
+              color: ThemedColors.bg(const Color(0xFF8B5CF6)).withOpacity(0.2),
               blurRadius: 24,
               offset: const Offset(0, 8)),
           BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.08),
               blurRadius: 12,
               offset: const Offset(0, 4)),
         ],
@@ -184,7 +185,7 @@ class AssistiveToolsScreen extends StatelessWidget {
                   ],
                 ),
                 child: Icon(tool.icon,
-                    color: Colors.white, size: 40),
+                    color: ThemedColors.fg(Colors.white), size: 40),
               ),
               const SizedBox(width: 16),
               // Text
@@ -193,16 +194,16 @@ class AssistiveToolsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(tool.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF333333),
+                            color: ThemedColors.fg(const Color(0xFF333333)),
                             height: 1.4)),
                     const SizedBox(height: 8),
                     Text(tool.description,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF6B7280),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
                             height: 1.6)),
                   ],
                 ),
@@ -225,12 +226,12 @@ class AssistiveToolsScreen extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Center(
+              child: Center(
                 child: Text('TRY IT NOW',
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white)),
+                        color: ThemedColors.fg(Colors.white))),
               ),
             ),
           ),

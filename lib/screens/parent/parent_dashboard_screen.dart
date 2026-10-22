@@ -12,8 +12,10 @@ import '../../widgets/assignments_detail_view.dart';
 import '../../services/dashboard_data_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import '../../providers/accessibility_provider.dart';
 import '../../services/child_service.dart';
 
+import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -79,15 +81,15 @@ class _RingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     // Track
-    stroke.color = const Color(0xFFE5E7EB);
+    stroke.color = ThemedColors.bg(const Color(0xFFE5E7EB));
     canvas.drawArc(rect, 0, 2 * math.pi, false, stroke);
 
     // Green arc (progress)
-    stroke.color = const Color(0xFF10B981);
+    stroke.color = ThemedColors.bg(const Color(0xFF10B981));
     canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * progress, false, stroke);
 
     // Blue arc (remaining, starts after green)
-    stroke.color = const Color(0xFF4A90E2);
+    stroke.color = ThemedColors.bg(const Color(0xFF4A90E2));
     canvas.drawArc(
       rect,
       -math.pi / 2 + 2 * math.pi * progress,
@@ -160,6 +162,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => AccessibilityProvider.instance.enterAdultMode());
     _fadeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
@@ -313,7 +317,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF8FAFC)),
       floatingActionButton: _buildFAB(),
       body: SafeArea(
         child: FadeTransition(
@@ -354,7 +358,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Row(
       children: [
         IconButton(
-          icon: const Icon(Icons.menu, size: 26, color: Color(0xFF333333)),
+          icon: Icon(Icons.menu, size: 26, color: ThemedColors.fg(const Color(0xFF333333))),
           onPressed: _goSideNav,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
@@ -362,23 +366,23 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         const SizedBox(width: 6),
         CircleAvatar(
           radius: 18,
-          backgroundColor: const Color(0xFF4A90E2),
-          child: const Text('P', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+          backgroundColor: ThemedColors.bg(const Color(0xFF4A90E2)),
+          child: Text('P', style: TextStyle(color: ThemedColors.fg(Colors.white), fontWeight: FontWeight.bold, fontSize: 14)),
         ),
         const SizedBox(width: 8),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Parent Dashboard', style: TextStyle(fontSize: 10, color: Color(0xFF6B7280))),
-              Text('Dyssist', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+              Text('Parent Dashboard', style: TextStyle(fontSize: 10, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              Text('Dyssist', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
             ],
           ),
         ),
         Stack(
           children: [
             IconButton(
-              icon: const Icon(Icons.notifications_outlined, color: Color(0xFF333333), size: 22),
+              icon: Icon(Icons.notifications_outlined, color: ThemedColors.fg(const Color(0xFF333333)), size: 22),
               onPressed: _goNotifications,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -386,14 +390,14 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
             if (_unreadNotifications > 0)
               Positioned(
                 right: 2, top: 2,
-                child: Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle)),
+                child: Container(width: 7, height: 7, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEF4444)), shape: BoxShape.circle)),
               ),
           ],
         ),
         const SizedBox(width: 4),
         _headerIconBtn(Icons.visibility_outlined, _goChildDetail),
         const SizedBox(width: 4),
-        _headerIconBtn(Icons.message_outlined, _goTeacherChat, color: const Color(0xFF5B9BD5)),
+        _headerIconBtn(Icons.message_outlined, _goTeacherChat, color: ThemedColors.bg(const Color(0xFF5B9BD5))),
       ],
     );
   }
@@ -404,11 +408,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       child: Container(
         width: 36, height: 36,
         decoration: BoxDecoration(
-          color: color ?? Colors.white,
+          color: color ?? ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
         ),
-        child: Icon(icon, size: 18, color: color != null ? Colors.white : const Color(0xFF333333)),
+        child: Icon(icon, size: 18, color: color != null ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF333333))),
       ),
     );
   }
@@ -429,22 +433,22 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 1))],
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+            boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 1))],
           ),
           child: DropdownButton<String>(
             value: value,
             isExpanded: true,
             underline: const SizedBox(),
-            icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF6B7280), size: 18),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
+            icon: Icon(Icons.keyboard_arrow_down, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 18),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
             items: items.map((i) => DropdownMenuItem(value: i, child: Text(i, style: TextStyle(fontSize: 13, fontWeight: i == value ? FontWeight.w700 : FontWeight.w400)))).toList(),
             onChanged: (v) { if (v != null) onChanged(v); },
           ),
@@ -457,27 +461,27 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
+        color: ThemedColors.bg(const Color(0xFFEFF6FF)),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))],
+        boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.show_chart, color: Color(0xFF3B82F6), size: 20),
+              Icon(Icons.show_chart, color: ThemedColors.fg(const Color(0xFF3B82F6)), size: 20),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Practice vs. Performance', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-                    Text('Daily time spent vs. average score', style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
+                    Text('Practice vs. Performance', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+                    Text('Daily time spent vs. average score', style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
                   ],
                 ),
               ),
-              TextButton(onPressed: _goChildDetail, child: const Text('View Details →', style: TextStyle(fontSize: 12, color: Color(0xFF5B9BD5), fontWeight: FontWeight.w500))),
+              TextButton(onPressed: _goChildDetail, child: Text('View Details →', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500))),
             ],
           ),
           const SizedBox(height: 16),
@@ -486,9 +490,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _legendDot(const Color(0xFF6366F1), 'Avg. Activity Score (%)'),
+              _legendDot(ThemedColors.bg(const Color(0xFF6366F1)), 'Avg. Activity Score (%)'),
               const SizedBox(width: 20),
-              _legendDot(const Color(0xFFF97316), 'Time Spent (mins)'),
+              _legendDot(ThemedColors.bg(const Color(0xFFF97316)), 'Time Spent (mins)'),
             ],
           ),
         ],
@@ -501,7 +505,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+        Text(label, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
       ],
     );
   }
@@ -510,20 +514,20 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F8F5),
+        color: ThemedColors.bg(const Color(0xFFE8F8F5)),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))],
+        boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [Icon(Icons.access_time, color: Color(0xFF10B981), size: 20), SizedBox(width: 8), Text('Time Spent by Activity Type', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)))]),
+          Row(children: [Icon(Icons.access_time, color: ThemedColors.fg(const Color(0xFF10B981)), size: 20), const SizedBox(width: 8), Text('Time Spent by Activity Type', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))]),
           const SizedBox(height: 16),
           ..._activityTimeData.map((a) => _activityBar(a)),
           const SizedBox(height: 8),
-          const Text('Memory Games', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+          Text('Memory Games', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 4),
-          const Text('6.8 hours this week', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text('6.8 hours this week', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
         ],
       ),
     );
@@ -539,14 +543,14 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${a.name}: ${a.time} hours', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF4A5568))),
-              Text('${a.total} hours', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+              Text('${a.name}: ${a.time} hours', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF4A5568)))),
+              Text('${a.total} hours', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
           const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(value: pct, minHeight: 28, backgroundColor: const Color(0xFFE5E7EB), valueColor: AlwaysStoppedAnimation<Color>(a.color)),
+            child: LinearProgressIndicator(value: pct, minHeight: 28, backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)), valueColor: AlwaysStoppedAnimation<Color>(a.color)),
           ),
         ],
       ),
@@ -567,15 +571,15 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   Widget _strengthsCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: const Color(0xFFE8F8F5), borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 3))]),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE8F8F5)), borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 3))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [Icon(Icons.auto_awesome, color: Color(0xFF10B981), size: 18), SizedBox(width: 6), Text('Strengths', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333)))]),
+          Row(children: [Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFF10B981)), size: 18), const SizedBox(width: 6), Text('Strengths', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))]),
           const SizedBox(height: 12),
-          _bulletCheck('Excellent Phonological Awareness.', const Color(0xFF10B981), isCheck: true),
+          _bulletCheck('Excellent Phonological Awareness.', ThemedColors.bg(const Color(0xFF10B981)), isCheck: true),
           const SizedBox(height: 8),
-          _bulletCheck('High engagement in Phonics Games.', const Color(0xFF10B981), isCheck: true),
+          _bulletCheck('High engagement in Phonics Games.', ThemedColors.bg(const Color(0xFF10B981)), isCheck: true),
         ],
       ),
     );
@@ -584,15 +588,15 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   Widget _needsCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: const Color(0xFFFEF3E8), borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 3))]),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3E8)), borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.06), blurRadius: 12, offset: const Offset(0, 3))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [Icon(Icons.track_changes, color: Color(0xFFF97316), size: 18), SizedBox(width: 6), Expanded(child: Text('Needs Attention', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))))]),
+          Row(children: [Icon(Icons.track_changes, color: ThemedColors.fg(const Color(0xFFF97316)), size: 18), const SizedBox(width: 6), Expanded(child: Text('Needs Attention', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))))]),
           const SizedBox(height: 12),
-          _bulletCheck('Letter Formation: Reversing "b/d".', const Color(0xFFF97316), isCheck: false),
+          _bulletCheck('Letter Formation: Reversing "b/d".', ThemedColors.bg(const Color(0xFFF97316)), isCheck: false),
           const SizedBox(height: 8),
-          _bulletCheck('Fluency: Multi-syllabic words.', const Color(0xFFF97316), isCheck: false),
+          _bulletCheck('Fluency: Multi-syllabic words.', ThemedColors.bg(const Color(0xFFF97316)), isCheck: false),
         ],
       ),
     );
@@ -604,7 +608,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       children: [
         isCheck ? Icon(Icons.check_circle, color: color, size: 18) : Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 5), decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, color: Color(0xFF4A5568), height: 1.5))),
+        Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF4A5568)), height: 1.5))),
       ],
     );
   }
@@ -612,14 +616,14 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   Widget _buildMilestoneCard() {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: const Color(0xFFEDE9FE), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEDE9FE)), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
       child: Column(
         children: [
-          const Row(children: [Icon(Icons.emoji_events, color: Color(0xFF9B7BB3), size: 20), SizedBox(width: 8), Text('Next Milestone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)))]),
+          Row(children: [Icon(Icons.emoji_events, color: ThemedColors.fg(const Color(0xFF9B7BB3)), size: 20), const SizedBox(width: 8), Text('Next Milestone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))]),
           const SizedBox(height: 20),
-          SizedBox(width: 128, height: 128, child: Stack(children: [CustomPaint(size: const Size(128, 128), painter: _RingPainter(progress: 0.80, remaining: 0.20)), Center(child: Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0xFFF97316), shape: BoxShape.circle), child: const Icon(Icons.star, color: Colors.white, size: 30)))])),
+          SizedBox(width: 128, height: 128, child: Stack(children: [CustomPaint(size: const Size(128, 128), painter: _RingPainter(progress: 0.80, remaining: 0.20)), Center(child: Container(width: 56, height: 56, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF97316)), shape: BoxShape.circle), child: Icon(Icons.star, color: ThemedColors.fg(Colors.white), size: 30)))])),
           const SizedBox(height: 16),
-          const Text('8/10 activities to unlock\n"Bronze Reader" badge', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Color(0xFF4A5568), height: 1.6)),
+          Text('8/10 activities to unlock\n"Bronze Reader" badge', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF4A5568)), height: 1.6)),
         ],
       ),
     );
@@ -628,21 +632,21 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   Widget _buildAssignmentsCard() {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: const Color(0xFFFEF3E8), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3E8)), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [Icon(_showAchievements ? Icons.emoji_events : Icons.description_outlined, color: const Color(0xFFF97316), size: 20), const SizedBox(width: 8), Expanded(child: Text(_showAchievements ? 'Recent Achievements' : "Today's Assignments 📘", style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333)))), Switch(value: _showAchievements, onChanged: (v) => setState(() => _showAchievements = v), activeColor: const Color(0xFFF97316))]),
+          Row(children: [Icon(_showAchievements ? Icons.emoji_events : Icons.description_outlined, color: ThemedColors.fg(const Color(0xFFF97316)), size: 20), const SizedBox(width: 8), Expanded(child: Text(_showAchievements ? 'Recent Achievements' : "Today's Assignments 📘", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))), Switch(value: _showAchievements, onChanged: (v) => setState(() => _showAchievements = v), activeColor: ThemedColors.bg(const Color(0xFFF97316)))]),
           const SizedBox(height: 16),
           if (!_showAchievements) ...[
-            if (_realAssessments.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No assessments completed yet', style: TextStyle(color: Colors.grey))))
+            if (_realAssessments.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No assessments completed yet', style: TextStyle(color: ThemedColors.fg(Colors.grey)))))
             else ..._realAssessments.take(3).map((a) => _assessmentTile(a)),
             const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: TextButton(onPressed: _goAssignments, child: const Text('View All Assignments →', style: TextStyle(fontSize: 15, color: Color(0xFF5B9BD5), fontWeight: FontWeight.w500)))),
+            SizedBox(width: double.infinity, child: TextButton(onPressed: _goAssignments, child: Text('View All Assignments →', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500)))),
           ] else ...[
             ..._achievements.map((a) => _achievementTile(a)),
             const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: TextButton(onPressed: _goActivitiesReport, child: const Text('View All Activities →', style: TextStyle(fontSize: 15, color: Color(0xFF5B9BD5), fontWeight: FontWeight.w500)))),
+            SizedBox(width: double.infinity, child: TextButton(onPressed: _goActivitiesReport, child: Text('View All Activities →', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500)))),
           ],
         ],
       ),
@@ -653,24 +657,24 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))]),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Expanded(child: Text(a.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2D3748)))), Text('${a.progress}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF5B9BD5)))]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Expanded(child: Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF2D3748))))), Text('${a.progress}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF5B9BD5))))]),
           const SizedBox(height: 8),
-          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: a.progress / 100, minHeight: 10, backgroundColor: const Color(0xFFE5E7EB), valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF5B9BD5)))),
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: a.progress / 100, minHeight: 10, backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)), valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF5B9BD5))))),
           const SizedBox(height: 8),
-          Text('AI Score: ${a.aiScore}/${a.aiMaxScore}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+          Text('AI Score: ${a.aiScore}/${a.aiMaxScore}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 2),
-          Text('Time: ${a.timeSpent}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+          Text('Time: ${a.timeSpent}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         ],
       ),
     );
   }
 
   Widget _achievementTile(_Achievement a) {
-    return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(14)), child: Row(children: [Text(a.icon, style: const TextStyle(fontSize: 28)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333))), Text(a.date, style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)))])), const Icon(Icons.emoji_events, color: Color(0xFFF97316), size: 22)]));
+    return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3C7)), borderRadius: BorderRadius.circular(14)), child: Row(children: [Text(a.icon, style: const TextStyle(fontSize: 28)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))), Text(a.date, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280))))])), Icon(Icons.emoji_events, color: ThemedColors.fg(const Color(0xFFF97316)), size: 22)]));
   }
 
   Widget _buildFAB() {
@@ -678,7 +682,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       onPressed: () => AIAssistantPopup.show(context),
       backgroundColor: Colors.transparent,
       elevation: 0,
-      child: Container(width: 60, height: 60, decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFFEC4899)], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: const Color(0xFFA855F7).withOpacity(0.4), blurRadius: 12, offset: const Offset(0, 4))]), child: const Icon(Icons.auto_awesome, color: Colors.white, size: 26)),
+      child: Container(width: 60, height: 60, decoration: BoxDecoration(gradient: LinearGradient(colors: [ThemedColors.bg(const Color(0xFFA855F7)), ThemedColors.bg(const Color(0xFFEC4899))], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFFA855F7)).withOpacity(0.4), blurRadius: 12, offset: const Offset(0, 4))]), child: Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 26)),
     );
   }
 }
@@ -693,12 +697,12 @@ class _LineChartPainter extends CustomPainter {
     const double padL = 40, padR = 16, padT = 10, padB = 40;
     final chartW = size.width - padL - padR;
     final chartH = size.height - padT - padB;
-    final gridPaint = Paint()..color = const Color(0xFFE5E7EB)..strokeWidth = 1;
+    final gridPaint = Paint()..color = ThemedColors.bg(const Color(0xFFE5E7EB))..strokeWidth = 1;
 
     for (int i = 0; i <= 4; i++) {
       final y = padT + chartH - (i / 4) * chartH;
       canvas.drawLine(Offset(padL, y), Offset(padL + chartW, y), gridPaint);
-      final tp = _tp('${(i * 25)}%', 10, const Color(0xFF9CA3AF));
+      final tp = _tp('${(i * 25)}%', 10, ThemedColors.fg(const Color(0xFF9CA3AF)));
       tp.paint(canvas, Offset(padL - tp.width - 4, y - tp.height / 2));
     }
 
@@ -710,7 +714,7 @@ class _LineChartPainter extends CustomPainter {
     }
 
     for (int i = 0; i < n; i++) {
-      final tp = _tp(data[i].day, 10, const Color(0xFF9CA3AF));
+      final tp = _tp(data[i].day, 10, ThemedColors.fg(const Color(0xFF9CA3AF)));
       tp.paint(canvas, Offset(point(i, 0).dx - tp.width / 2, size.height - padB + 6));
     }
 
@@ -734,8 +738,8 @@ class _LineChartPainter extends CustomPainter {
       for (final pt in pts) canvas.drawCircle(pt, 5, dot);
     }
 
-    drawLine(List.generate(n, (i) => point(i, data[i].practice)), const Color(0xFFF97316), true);
-    drawLine(List.generate(n, (i) => point(i, data[i].performance)), const Color(0xFF6366F1), false);
+    drawLine(List.generate(n, (i) => point(i, data[i].practice)), ThemedColors.bg(const Color(0xFFF97316)), true);
+    drawLine(List.generate(n, (i) => point(i, data[i].performance)), ThemedColors.bg(const Color(0xFF6366F1)), false);
   }
 
   TextPainter _tp(String text, double size, Color color) {

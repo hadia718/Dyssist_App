@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/themed_colors.dart';
 class TeacherProfileScreen extends StatefulWidget {
   const TeacherProfileScreen({super.key});
 
@@ -49,7 +50,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF0F4F8)),
       body: Stack(
         children: [
           Column(
@@ -82,9 +83,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   // ─── Header ───────────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)],
+          colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6)), ThemedColors.bg(const Color(0xFFEC4899))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -98,30 +99,30 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
+                color: ThemedColors.bg(Colors.white).withOpacity(0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.arrow_back, color: Colors.white, size: 18),
-                  SizedBox(width: 6),
+                  Icon(Icons.arrow_back, color: ThemedColors.fg(Colors.white), size: 18),
+                  const SizedBox(width: 6),
                   Text('Back',
-                      style: TextStyle(color: Colors.white, fontSize: 14)),
+                      style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 14)),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Teacher Profile',
+          Text('Teacher Profile',
               style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white)),
+                  color: ThemedColors.fg(Colors.white))),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Manage your professional information and preferences',
-            style: TextStyle(fontSize: 13, color: Colors.white70),
+            style: TextStyle(fontSize: 13, color: ThemedColors.fg(Colors.white70)),
           ),
         ],
       ),
@@ -134,11 +135,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Profile Photo',
+          Text('Profile Photo',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -147,20 +148,20 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                 height: 96,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF6366F1), width: 3),
-                  color: const Color(0xFFE2E8F0),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 3),
+                  color: ThemedColors.bg(const Color(0xFFE2E8F0)),
                 ),
                 child: _profilePhoto != null
                     ? ClipOval(
                   child: Image.network(_profilePhoto!,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorBuilder: (_, __, ___) => Icon(
                           Icons.person,
                           size: 48,
-                          color: Color(0xFF94A3B8))),
+                          color: ThemedColors.fg(const Color(0xFF94A3B8)))),
                 )
-                    : const Icon(Icons.person,
-                    size: 48, color: Color(0xFF94A3B8)),
+                    : Icon(Icons.person,
+                    size: 48, color: ThemedColors.fg(const Color(0xFF94A3B8))),
               ),
               const SizedBox(width: 20),
               Expanded(
@@ -175,8 +176,8 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                           ? 'Change Photo'
                           : 'Add Photo'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
-                        foregroundColor: Colors.white,
+                        backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                        foregroundColor: ThemedColors.fg(Colors.white),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(
@@ -184,10 +185,10 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Upload a photo to personalize your account',
                       style: TextStyle(
-                          fontSize: 13, color: Color(0xFF6B7280)),
+                          fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
                     ),
                   ],
                 ),
@@ -205,11 +206,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Personal Information',
+          Text('Personal Information',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 20),
           _field('Full Name', _nameCtrl),
           const SizedBox(height: 16),
@@ -229,11 +230,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Professional Information',
+          Text('Professional Information',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 20),
           _field('School Name', _schoolCtrl),
           const SizedBox(height: 16),
@@ -255,24 +256,24 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                gradient: LinearGradient(
+                  colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                 ),
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF6366F1).withOpacity(0.3),
+                    color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: const Center(
+              child: Center(
                 child: Text('Save Changes',
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white)),
+                        color: ThemedColors.fg(Colors.white))),
               ),
             ),
           ),
@@ -284,16 +285,16 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
               ),
-              child: const Center(
+              child: Center(
                 child: Text('Cancel',
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF6B7280))),
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ),
             ),
           ),
@@ -307,7 +308,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     return GestureDetector(
       onTap: () => setState(() => _showPhotoOptions = false),
       child: Container(
-        color: Colors.black.withOpacity(0.5),
+        color: ThemedColors.bg(Colors.black).withOpacity(0.5),
         child: Center(
           child: GestureDetector(
             onTap: () {},
@@ -315,18 +316,18 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
               margin: const EdgeInsets.all(24),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Choose Photo Source',
+                  Text('Choose Photo Source',
                       style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF333333))),
+                          color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 20),
                   _photoOption(
                       Icons.photo_library_outlined, 'Choose from Gallery',
@@ -350,16 +351,16 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: const Color(0xFF6366F1)),
+            Icon(icon, size: 22, color: ThemedColors.fg(const Color(0xFF6366F1))),
             const SizedBox(width: 12),
             Text(label,
-                style: const TextStyle(
-                    fontSize: 16, color: Color(0xFF333333))),
+                style: TextStyle(
+                    fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333)))),
           ],
         ),
       ),
@@ -372,11 +373,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.06),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -392,32 +393,32 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF333333))),
+                color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 8),
         TextField(
           controller: ctrl,
           keyboardType: keyboardType,
-          style: const TextStyle(fontSize: 16, color: Color(0xFF333333)),
+          style: TextStyle(fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333))),
           decoration: InputDecoration(
             contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2),
             ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: ThemedColors.bg(Colors.white),
           ),
         ),
       ],

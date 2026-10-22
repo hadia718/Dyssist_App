@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 
+import '../../theme/themed_colors.dart';
 class _Message {
   final int id;
   final String type;
@@ -198,7 +199,7 @@ class _TeacherConsultationScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F1E8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F1E8)),
       body: SafeArea(
         child: Stack(
           children: [
@@ -206,7 +207,7 @@ class _TeacherConsultationScreenState
               children: [
                 // Header
                 Container(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 12),
                   child: Row(
@@ -214,15 +215,15 @@ class _TeacherConsultationScreenState
                       if (!widget.hideBackButton)
                         GestureDetector(
                           onTap: widget.onBack,
-                          child: const Icon(Icons.arrow_back,
-                              size: 24, color: Color(0xFF2D3748)),
+                          child: Icon(Icons.arrow_back,
+                              size: 24, color: ThemedColors.fg(const Color(0xFF2D3748))),
                         ),
                       if (!widget.hideBackButton) const SizedBox(width: 8),
                       Container(
                         width: 40,
                         height: 40,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE0E7FF),
+                        decoration: BoxDecoration(
+                          color: ThemedColors.bg(const Color(0xFFE0E7FF)),
                           shape: BoxShape.circle,
                         ),
                         child: const Center(
@@ -236,16 +237,16 @@ class _TeacherConsultationScreenState
                         children: [
                           Text(
                             widget.teacherName ?? 'Ms Sarah',
-                            style: const TextStyle(
-                              color: Color(0xFF333333),
+                            style: TextStyle(
+                              color: ThemedColors.fg(const Color(0xFF333333)),
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const Text(
+                          Text(
                             'Teacher Consultation',
                             style: TextStyle(
-                                fontSize: 14, color: Color(0xFF6B7280)),
+                                fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
                           ),
                         ],
                       ),
@@ -267,14 +268,14 @@ class _TeacherConsultationScreenState
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 24, vertical: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE2E8F0),
+                              color: ThemedColors.bg(const Color(0xFFE2E8F0)),
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Monday, Feb 16',
                               style: TextStyle(
                                 fontSize: 14,
-                                color: Color(0xFF718096),
+                                color: ThemedColors.fg(const Color(0xFF718096)),
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -316,9 +317,9 @@ class _TeacherConsultationScreenState
                               ),
                               child: Text(
                                 msg.time,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(0xFF9CA3AF),
+                                  color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                                 ),
                               ),
                             ),
@@ -334,32 +335,32 @@ class _TeacherConsultationScreenState
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 24, vertical: 12),
-                    color: const Color(0xFFFEF2F2),
+                    color: ThemedColors.bg(const Color(0xFFFEF2F2)),
                     child: Row(
                       children: [
                         Container(
                           width: 12,
                           height: 12,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEF4444),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFFEF4444)),
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text(
+                        Text(
                           'Recording',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF991B1B),
+                            color: ThemedColors.fg(const Color(0xFF991B1B)),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           _formatRecordingTime(_recordingDuration),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF991B1B),
+                            color: ThemedColors.fg(const Color(0xFF991B1B)),
                           ),
                         ),
                       ],
@@ -368,7 +369,7 @@ class _TeacherConsultationScreenState
 
                 // Input Bar
                 Container(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
@@ -378,15 +379,15 @@ class _TeacherConsultationScreenState
                         child: Container(
                           width: 40,
                           height: 40,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF3F4F6),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                             shape: BoxShape.circle,
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text('+',
                                 style: TextStyle(
                                     fontSize: 22,
-                                    color: Color(0xFF6B7280),
+                                    color: ThemedColors.fg(const Color(0xFF6B7280)),
                                     fontWeight: FontWeight.w300)),
                           ),
                         ),
@@ -395,10 +396,10 @@ class _TeacherConsultationScreenState
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF9FAFB),
+                            color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                             borderRadius: BorderRadius.circular(999),
                             border:
-                            Border.all(color: const Color(0xFFE2E8F0)),
+                            Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0))),
                           ),
                           child: Row(
                             children: [
@@ -418,11 +419,11 @@ class _TeacherConsultationScreenState
                               GestureDetector(
                                 onTap: () => setState(
                                         () => _showReportModal = true),
-                                child: const Padding(
-                                  padding: EdgeInsets.only(right: 12),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(right: 12),
                                   child: Icon(Icons.bar_chart,
                                       size: 20,
-                                      color: Color(0xFF9CA3AF)),
+                                      color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                                 ),
                               ),
                             ],
@@ -437,16 +438,16 @@ class _TeacherConsultationScreenState
                           height: 40,
                           decoration: BoxDecoration(
                             color: _isRecording
-                                ? const Color(0xFFFEE2E2)
-                                : const Color(0xFFF3F4F6),
+                                ? ThemedColors.bg(const Color(0xFFFEE2E2))
+                                : ThemedColors.bg(const Color(0xFFF3F4F6)),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.mic,
                             size: 20,
                             color: _isRecording
-                                ? const Color(0xFFEF4444)
-                                : const Color(0xFF6B7280),
+                                ? ThemedColors.fg(const Color(0xFFEF4444))
+                                : ThemedColors.fg(const Color(0xFF6B7280)),
                           ),
                         ),
                       ),
@@ -458,12 +459,12 @@ class _TeacherConsultationScreenState
                         child: Container(
                           width: 44,
                           height: 44,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF6366F1),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFF6366F1)),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.send,
-                              size: 20, color: Colors.white),
+                          child: Icon(Icons.send,
+                              size: 20, color: ThemedColors.fg(Colors.white)),
                         ),
                       ),
                     ],
@@ -478,14 +479,14 @@ class _TeacherConsultationScreenState
                 onTap: () =>
                     setState(() => _showAttachmentMenu = false),
                 child: Container(
-                    color: Colors.black.withValues(alpha: 0.4)),
+                    color: ThemedColors.bg(Colors.black).withValues(alpha: 0.4)),
               ),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.vertical(
+                  decoration: BoxDecoration(
+                    color: ThemedColors.bg(Colors.white),
+                    borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(24)),
                   ),
                   padding: const EdgeInsets.all(24),
@@ -496,15 +497,15 @@ class _TeacherConsultationScreenState
                         width: 48,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
+                          color: ThemedColors.bg(const Color(0xFFE2E8F0)),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                       const SizedBox(height: 24),
                       _buildAttachOption(
                         icon: Icons.camera_alt_outlined,
-                        iconBg: const Color(0xFFE3F2FD),
-                        iconColor: const Color(0xFF6366F1),
+                        iconBg: ThemedColors.bg(const Color(0xFFE3F2FD)),
+                        iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
                         title: 'Camera',
                         subtitle: 'Take a photo',
                         onTap: () => setState(
@@ -513,8 +514,8 @@ class _TeacherConsultationScreenState
                       const SizedBox(height: 12),
                       _buildAttachOption(
                         icon: Icons.image_outlined,
-                        iconBg: const Color(0xFFFEF3C7),
-                        iconColor: const Color(0xFFF59E0B),
+                        iconBg: ThemedColors.bg(const Color(0xFFFEF3C7)),
+                        iconColor: ThemedColors.bg(const Color(0xFFF59E0B)),
                         title: 'Photo Library',
                         subtitle: 'Choose from gallery',
                         onTap: () => setState(
@@ -529,15 +530,15 @@ class _TeacherConsultationScreenState
                           padding:
                           const EdgeInsets.symmetric(vertical: 16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
+                            color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text('Cancel',
                                 style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF6B7280))),
+                                    color: ThemedColors.fg(const Color(0xFF6B7280)))),
                           ),
                         ),
                       ),
@@ -553,7 +554,7 @@ class _TeacherConsultationScreenState
                 onTap: () =>
                     setState(() => _showReportModal = false),
                 child: Container(
-                  color: Colors.black.withValues(alpha: 0.5),
+                  color: ThemedColors.bg(Colors.black).withValues(alpha: 0.5),
                   child: Center(
                     child: GestureDetector(
                       onTap: () {},
@@ -561,7 +562,7 @@ class _TeacherConsultationScreenState
                         margin: const EdgeInsets.all(24),
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: ThemedColors.bg(Colors.white),
                           borderRadius: BorderRadius.circular(24),
                         ),
                         child: Column(
@@ -570,31 +571,31 @@ class _TeacherConsultationScreenState
                             Container(
                               width: 64,
                               height: 64,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFE3F2FD),
+                              decoration: BoxDecoration(
+                                color: ThemedColors.bg(const Color(0xFFE3F2FD)),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.bar_chart,
+                              child: Icon(Icons.bar_chart,
                                   size: 32,
-                                  color: Color(0xFF6366F1)),
+                                  color: ThemedColors.fg(const Color(0xFF6366F1))),
                             ),
                             const SizedBox(height: 16),
-                            const Text(
+                            Text(
                               'Share Progress Report?',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF333333),
+                                color: ThemedColors.fg(const Color(0xFF333333)),
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               "Attach Alex's latest progress report to this conversation?",
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 15,
-                                color: Color(0xFF6B7280),
+                                color: ThemedColors.fg(const Color(0xFF6B7280)),
                                 height: 1.5,
                               ),
                             ),
@@ -609,17 +610,17 @@ class _TeacherConsultationScreenState
                                       padding: const EdgeInsets.symmetric(
                                           vertical: 12),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF3F4F6),
+                                        color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                                         borderRadius:
                                         BorderRadius.circular(12),
                                       ),
-                                      child: const Center(
+                                      child: Center(
                                         child: Text('Cancel',
                                             style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w600,
                                                 color:
-                                                Color(0xFF6B7280))),
+                                                ThemedColors.fg(const Color(0xFF6B7280)))),
                                       ),
                                     ),
                                   ),
@@ -632,16 +633,16 @@ class _TeacherConsultationScreenState
                                       padding: const EdgeInsets.symmetric(
                                           vertical: 12),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF6366F1),
+                                        color: ThemedColors.bg(const Color(0xFF6366F1)),
                                         borderRadius:
                                         BorderRadius.circular(12),
                                       ),
-                                      child: const Center(
+                                      child: Center(
                                         child: Text('Send',
                                             style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w600,
-                                                color: Colors.white)),
+                                                color: ThemedColors.fg(Colors.white))),
                                       ),
                                     ),
                                   ),
@@ -667,8 +668,8 @@ class _TeacherConsultationScreenState
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isParent
-              ? const Color(0xFF6366F1)
-              : const Color(0xFFE8E8E8),
+              ? ThemedColors.bg(const Color(0xFF6366F1))
+              : ThemedColors.bg(const Color(0xFFE8E8E8)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -677,8 +678,8 @@ class _TeacherConsultationScreenState
             Icon(Icons.play_arrow,
                 size: 24,
                 color: isParent
-                    ? Colors.white
-                    : const Color(0xFF6366F1)),
+                    ? ThemedColors.fg(Colors.white)
+                    : ThemedColors.fg(const Color(0xFF6366F1))),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -689,8 +690,8 @@ class _TeacherConsultationScreenState
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: isParent
-                        ? Colors.white
-                        : const Color(0xFF333333),
+                        ? ThemedColors.fg(Colors.white)
+                        : ThemedColors.fg(const Color(0xFF333333)),
                   ),
                 ),
                 Text(
@@ -698,8 +699,8 @@ class _TeacherConsultationScreenState
                   style: TextStyle(
                     fontSize: 12,
                     color: isParent
-                        ? Colors.white.withValues(alpha: 0.7)
-                        : const Color(0xFF6B7280),
+                        ? ThemedColors.fg(Colors.white).withValues(alpha: 0.7)
+                        : ThemedColors.fg(const Color(0xFF6B7280)),
                   ),
                 ),
               ],
@@ -721,24 +722,24 @@ class _TeacherConsultationScreenState
           width: 160,
           height: 100,
           decoration: BoxDecoration(
-            color: const Color(0xFFF7FAFC),
+            color: ThemedColors.bg(const Color(0xFFF7FAFC)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: const Color(0xFFCBD5E0),
+                color: ThemedColors.line(const Color(0xFFCBD5E0)),
                 style: BorderStyle.solid),
           ),
-          child: const Center(
+          child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Handwriting',
                     style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF718096))),
+                        color: ThemedColors.fg(const Color(0xFF718096)))),
                 Text('Sample',
                     style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF718096))),
+                        color: ThemedColors.fg(const Color(0xFF718096)))),
               ],
             ),
           ),
@@ -750,8 +751,8 @@ class _TeacherConsultationScreenState
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isParent
-            ? const Color(0xFF6366F1)
-            : const Color(0xFFE8E8E8),
+            ? ThemedColors.bg(const Color(0xFF6366F1))
+            : ThemedColors.bg(const Color(0xFFE8E8E8)),
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(20),
           topRight: const Radius.circular(20),
@@ -769,7 +770,7 @@ class _TeacherConsultationScreenState
           fontSize: 15,
           height: 1.5,
           color:
-          isParent ? Colors.white : const Color(0xFF333333),
+          isParent ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF333333)),
         ),
       ),
     );
@@ -788,7 +789,7 @@ class _TeacherConsultationScreenState
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFF9FAFB),
+          color: ThemedColors.bg(const Color(0xFFF9FAFB)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -807,13 +808,13 @@ class _TeacherConsultationScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333))),
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
                 Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF6B7280))),
+                    style: TextStyle(
+                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           ],

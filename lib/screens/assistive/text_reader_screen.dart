@@ -6,6 +6,7 @@ import '../../services/ocr_service.dart';
 import '../../services/tts_service.dart';
 import '../../services/text_reader_pdf_service.dart';
 
+import '../../theme/themed_colors.dart';
 class TextReaderScreen extends StatefulWidget {
   const TextReaderScreen({super.key});
 
@@ -55,9 +56,9 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
         padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: ThemedColors.bg(Colors.white),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -68,18 +69,18 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'Change Extracted Text Font 🔤',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF333333),
+                color: ThemedColors.fg(const Color(0xFF333333)),
               ),
             ),
             const SizedBox(height: 16),
@@ -94,12 +95,12 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                     fontSize: 16,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? const Color(0xFF6366F1)
-                        : const Color(0xFF333333),
+                        ? ThemedColors.fg(const Color(0xFF6366F1))
+                        : ThemedColors.fg(const Color(0xFF333333)),
                   ),
                 ),
                 trailing: isSelected
-                    ? const Icon(Icons.check_circle, color: Color(0xFF6366F1))
+                    ? Icon(Icons.check_circle, color: ThemedColors.fg(const Color(0xFF6366F1)))
                     : null,
                 onTap: () {
                   setState(() => _extractedTextFont = entry.key);
@@ -144,9 +145,9 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not create PDF, please try again.'),
-            backgroundColor: Colors.redAccent,
+          SnackBar(
+            content: const Text('Could not create PDF, please try again.'),
+            backgroundColor: ThemedColors.bg(Colors.redAccent),
           ),
         );
       }
@@ -235,7 +236,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF8F9FC)),
       body: SafeArea(
         child: Column(
           children: [
@@ -264,27 +265,27 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     return Container(
       height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back,
-                color: Color(0xFF6366F1), size: 26),
+            icon: Icon(Icons.arrow_back,
+                color: ThemedColors.fg(const Color(0xFF6366F1)), size: 26),
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          const Text('Text Reader 📖',
+          Text('Text Reader 📖',
               style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const Spacer(),
           IconButton(
-            icon: const Icon(Icons.font_download_outlined,
-                color: Color(0xFF6366F1), size: 24),
+            icon: Icon(Icons.font_download_outlined,
+                color: ThemedColors.fg(const Color(0xFF6366F1)), size: 24),
             tooltip: 'Change Extracted Text Font',
             onPressed: _showLocalFontSelector,
           ),
@@ -298,32 +299,32 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEE2E2),
+        color: ThemedColors.bg(const Color(0xFFFEE2E2)),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFCA5A5), width: 1.5),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFFCA5A5)), width: 1.5),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.04),
               blurRadius: 8,
               offset: const Offset(0, 2))
         ],
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 22),
+          Icon(Icons.error_outline, color: ThemedColors.fg(const Color(0xFFDC2626)), size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF991B1B),
+                  color: ThemedColors.fg(const Color(0xFF991B1B)),
                   height: 1.5),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close, color: Color(0xFF991B1B), size: 18),
+            icon: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF991B1B)), size: 18),
             onPressed: () => setState(() => _errorMessage = null),
           ),
         ],
@@ -335,17 +336,17 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Take a picture or upload text to read aloud.',
+        Text('Take a picture or upload text to read aloud.',
             style: TextStyle(
-                fontSize: 16, color: Color(0xFF6B7280), height: 1.6)),
+                fontSize: 16, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.6)),
         const SizedBox(height: 24),
         _optionCard(
           title: 'Take a Picture 📷',
           subtitle: 'Capture text from a book or page',
           icon: Icons.camera_alt_outlined,
-          iconBg: const Color(0xFFEEF2FF),
-          iconColor: const Color(0xFF6366F1),
-          border: const Color(0xFFEEF2FF),
+          iconBg: ThemedColors.bg(const Color(0xFFEEF2FF)),
+          iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
+          border: ThemedColors.bg(const Color(0xFFEEF2FF)),
           onTap: _handleCapture,
         ),
         const SizedBox(height: 16),
@@ -353,9 +354,9 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           title: 'Upload from Device 📁',
           subtitle: 'Choose from files or gallery',
           icon: Icons.upload_outlined,
-          iconBg: const Color(0xFFD1FAE5),
-          iconColor: const Color(0xFF10B981),
-          border: const Color(0xFFD1FAE5),
+          iconBg: ThemedColors.bg(const Color(0xFFD1FAE5)),
+          iconColor: ThemedColors.bg(const Color(0xFF10B981)),
+          border: ThemedColors.bg(const Color(0xFFD1FAE5)),
           onTap: _handleUpload,
         ),
       ],
@@ -377,12 +378,12 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: border, width: 2),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.08),
+                color: ThemedColors.bg(Colors.black).withOpacity(0.08),
                 blurRadius: 12,
                 offset: const Offset(0, 4))
           ],
@@ -401,15 +402,15 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
             const SizedBox(height: 16),
             Text(title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333))),
+                    color: ThemedColors.fg(const Color(0xFF333333)))),
             const SizedBox(height: 8),
             Text(subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 14, color: Color(0xFF6B7280), height: 1.6)),
+                style: TextStyle(
+                    fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.6)),
           ],
         ),
       ),
@@ -423,11 +424,11 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           width: double.infinity,
           height: 180,
           decoration: BoxDecoration(
-            color: const Color(0xFFE5E7EB),
+            color: ThemedColors.bg(const Color(0xFFE5E7EB)),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
+                  color: ThemedColors.bg(Colors.black).withOpacity(0.08),
                   blurRadius: 12,
                   offset: const Offset(0, 4))
             ],
@@ -438,9 +439,9 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                 ? (kIsWeb
                 ? Image.network(_imageFile!.path, fit: BoxFit.cover)
                 : Image.file(_imageFile!, fit: BoxFit.cover))
-                : const Center(
+                : Center(
               child: Icon(Icons.image_outlined,
-                  color: Color(0xFF9CA3AF), size: 64),
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 64),
             ),
           ),
         ),
@@ -449,11 +450,11 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
+                  color: ThemedColors.bg(Colors.black).withOpacity(0.08),
                   blurRadius: 12,
                   offset: const Offset(0, 4))
             ],
@@ -461,25 +462,25 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Extracted Text:',
+              Text('Extracted Text:',
                   style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8F9FC),
+                  color: ThemedColors.bg(const Color(0xFFF8F9FC)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: _isLoading
-                    ? const Center(
+                    ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(12.0),
+                    padding: const EdgeInsets.all(12.0),
                     child: CircularProgressIndicator(
-                        color: Color(0xFF6366F1)),
+                        color: ThemedColors.bg(const Color(0xFF6366F1))),
                   ),
                 )
                     : Text(
@@ -487,7 +488,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                   style: TextStyle(
                     fontFamily: _extractedTextFont, // Applies ONLY here!
                     fontSize: 16,
-                    color: const Color(0xFF333333),
+                    color: ThemedColors.fg(const Color(0xFF333333)),
                     height: 1.8,
                   ),
                 ),
@@ -503,10 +504,10 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
               color: _isReading
-                  ? const Color(0xFFEF4444)
+                  ? ThemedColors.bg(const Color(0xFFEF4444))
                   : (_isLoading
-                  ? const Color(0xFF9CA3AF)
-                  : const Color(0xFF6366F1)),
+                  ? ThemedColors.fg(const Color(0xFF9CA3AF))
+                  : ThemedColors.bg(const Color(0xFF6366F1))),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -514,16 +515,16 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
               children: [
                 Icon(
                   _isReading ? Icons.stop : Icons.play_arrow,
-                  color: Colors.white,
+                  color: ThemedColors.fg(Colors.white),
                   size: 22,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   _isReading ? 'Stop Reading' : 'Read Text',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white),
+                      color: ThemedColors.fg(Colors.white)),
                 ),
               ],
             ),
@@ -537,35 +538,35 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
               color: (_extractedText.isNotEmpty && !_isPdfGenerating)
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFF9CA3AF),
+                  ? ThemedColors.bg(const Color(0xFF10B981))
+                  : ThemedColors.fg(const Color(0xFF9CA3AF)),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (_isPdfGenerating)
-                  const SizedBox(
+                  SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                      color: Colors.white,
+                      color: ThemedColors.bg(Colors.white),
                       strokeWidth: 2,
                     ),
                   )
                 else
-                  const Icon(
+                  Icon(
                     Icons.picture_as_pdf_outlined,
-                    color: Colors.white,
+                    color: ThemedColors.fg(Colors.white),
                     size: 22,
                   ),
                 const SizedBox(width: 8),
                 Text(
                   _isPdfGenerating ? 'Generating PDF...' : 'Download as PDF',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: ThemedColors.fg(Colors.white),
                   ),
                 ),
               ],
@@ -579,15 +580,15 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
+              color: ThemedColors.bg(const Color(0xFFF3F4F6)),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Center(
+            child: Center(
               child: Text('Try Again',
                   style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF6B7280))),
+                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ),
           ),
         ),

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../screens/child/games/word_vines_screen.dart';
 import '../theme/app_theme.dart';
+import '../theme/themed_colors.dart';
 // import 'activity_player_screen_overlay.dart'; // TODO: uncomment when ActivityPlayerOverlay.tsx is converted
 
 // ─── Data Models ────────────────────────────────────────────────────────────
@@ -117,9 +118,9 @@ class _LearnTabViewState extends State<LearnTabView>
 
   Color _difficultyColor(Difficulty d) {
     switch (d) {
-      case Difficulty.easy:   return const Color(0xFF10B981);
-      case Difficulty.medium: return const Color(0xFFF59E0B);
-      case Difficulty.hard:   return const Color(0xFFEF4444);
+      case Difficulty.easy:   return ThemedColors.bg(const Color(0xFF10B981));
+      case Difficulty.medium: return ThemedColors.bg(const Color(0xFFF59E0B));
+      case Difficulty.hard:   return ThemedColors.bg(const Color(0xFFEF4444));
     }
   }
 
@@ -136,7 +137,7 @@ class _LearnTabViewState extends State<LearnTabView>
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFF8F9FC),
+      color: ThemedColors.bg(const Color(0xFFF8F9FC)),
       child: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -194,14 +195,14 @@ class _BackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: onBack,
-      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-          size: 18, color: Color(0xFF6366F1)),
-      label: const Text(
+      icon: Icon(Icons.arrow_back_ios_new_rounded,
+          size: 18, color: ThemedColors.fg(const Color(0xFF6366F1))),
+      label: Text(
         'Back',
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF6366F1),
+          color: ThemedColors.fg(const Color(0xFF6366F1)),
         ),
       ),
       style: TextButton.styleFrom(
@@ -218,19 +219,19 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: const [
+      children: [
         Text(
           '🎮 All Activities',
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF333333),
+            color: ThemedColors.fg(const Color(0xFF333333)),
           ),
         ),
-        SizedBox(height: 8),
+        const SizedBox(height: 8),
         Text(
           'Choose an activity to start learning!',
-          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
         ),
       ],
     );
@@ -265,11 +266,11 @@ class _CategoryFilter extends StatelessWidget {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: isActive ? cat.color : const Color(0xFFF3F4F6),
+                color: isActive ? ThemedColors.bg(cat.color) : ThemedColors.bg(const Color(0xFFF3F4F6)),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: isActive
-                      ? const Color(0xFF6366F1)
+                      ? ThemedColors.line(const Color(0xFF6366F1))
                       : Colors.transparent,
                   width: 2,
                 ),
@@ -280,7 +281,7 @@ class _CategoryFilter extends StatelessWidget {
                   fontSize: 14,
                   fontWeight:
                   isActive ? FontWeight.w600 : FontWeight.w500,
-                  color: const Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                 ),
               ),
             ),
@@ -355,14 +356,14 @@ class _ActivityCardState extends State<_ActivityCard>
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-                boxShadow: const [
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x14000000),
+                    color: ThemedColors.bg(const Color(0x14000000)),
                     blurRadius: 8,
-                    offset: Offset(0, 2),
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
@@ -374,7 +375,7 @@ class _ActivityCardState extends State<_ActivityCard>
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: activity.color,
+                      color: ThemedColors.bg(activity.color),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
@@ -394,27 +395,27 @@ class _ActivityCardState extends State<_ActivityCard>
                             Expanded(
                               child: Text(
                                 activity.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF333333),
+                                  color: ThemedColors.fg(const Color(0xFF333333)),
                                 ),
                               ),
                             ),
                             if (activity.isLocked)
                               Container(
                                 padding: const EdgeInsets.all(6),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
+                                decoration: BoxDecoration(
+                                  color: ThemedColors.bg(Colors.white),
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
-                                        color: Color(0x1A000000),
+                                        color: ThemedColors.bg(const Color(0x1A000000)),
                                         blurRadius: 4)
                                   ],
                                 ),
-                                child: const Icon(Icons.lock_rounded,
-                                    size: 18, color: Color(0xFF9CA3AF)),
+                                child: Icon(Icons.lock_rounded,
+                                    size: 18, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                               ),
                           ],
                         ),
@@ -423,26 +424,26 @@ class _ActivityCardState extends State<_ActivityCard>
                         // Duration + Points
                         Row(
                           children: [
-                            const Icon(Icons.access_time_rounded,
-                                size: 16, color: Color(0xFF6B7280)),
+                            Icon(Icons.access_time_rounded,
+                                size: 16, color: ThemedColors.fg(const Color(0xFF6B7280))),
                             const SizedBox(width: 4),
                             Text(activity.duration,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF6B7280))),
+                                    color: ThemedColors.fg(const Color(0xFF6B7280)))),
                             // Reading Time is deliberately unscored (see
                             // Reading Time design doc §5) — hide the points
                             // chip entirely rather than show a misleading
                             // "0 pts".
                             if (activity.points > 0) ...[
                               const SizedBox(width: 12),
-                              const Icon(Icons.emoji_events_rounded,
-                                  size: 16, color: Color(0xFFF59E0B)),
+                              Icon(Icons.emoji_events_rounded,
+                                  size: 16, color: ThemedColors.fg(const Color(0xFFF59E0B))),
                               const SizedBox(width: 4),
                               Text('${activity.points} pts',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12,
-                                      color: Color(0xFF6B7280))),
+                                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
                             ],
                           ],
                         ),
@@ -461,8 +462,8 @@ class _ActivityCardState extends State<_ActivityCard>
                             const SizedBox(width: 8),
                             _Badge(
                               label: activity.category,
-                              textColor: const Color(0xFF333333),
-                              bgColor: activity.color,
+                              textColor: ThemedColors.fg(const Color(0xFF333333)),
+                              bgColor: ThemedColors.bg(activity.color),
                               fontWeight: FontWeight.w500,
                             ),
                           ],
@@ -566,15 +567,15 @@ class _PlayButtonState extends State<_PlayButton>
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+            gradient: LinearGradient(
+              colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(24),
           ),
-          child: const Icon(Icons.play_arrow_rounded,
-              color: Colors.white, size: 26),
+          child: Icon(Icons.play_arrow_rounded,
+              color: ThemedColors.fg(Colors.white), size: 26),
         ),
       ),
     );

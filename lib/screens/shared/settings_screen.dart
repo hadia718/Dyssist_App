@@ -2,7 +2,9 @@
 
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../providers/accessibility_provider.dart';
 
+import '../../theme/themed_colors.dart';
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onBack;
   final String role;
@@ -14,7 +16,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _isDarkMode = false;
+  bool get _isDarkMode =>
+      AccessibilityProvider.instance.adultPrefs.theme == AppColorTheme.dark;
   bool _showAddAccountModal = false;
   bool _showPassword = false;
   Map<String, String> get _accountData {
@@ -80,7 +83,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3F0),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F3F0)),
       body: Column(
         children: [
           _buildHeader(),
@@ -107,16 +110,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildHeader() {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF667eea),
-            Color(0xFF764ba2),
-            Color(0xFFf093fb),
+            ThemedColors.bg(const Color(0xFF667eea)),
+            ThemedColors.bg(const Color(0xFF764ba2)),
+            ThemedColors.bg(const Color(0xFFf093fb)),
           ],
-          stops: [0.0, 0.5, 1.0],
+          stops: const [0.0, 0.5, 1.0],
         ),
       ),
       child: SafeArea(
@@ -132,43 +135,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: ThemedColors.bg(Colors.white).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.arrow_back,
-                          color: Colors.white, size: 16),
-                      SizedBox(width: 6),
+                          color: ThemedColors.fg(Colors.white), size: 16),
+                      const SizedBox(width: 6),
                       Text('Back',
                           style: TextStyle(
-                              color: Colors.white, fontSize: 13)),
+                              color: ThemedColors.fg(Colors.white), fontSize: 13)),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Settings',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: ThemedColors.fg(Colors.white),
                   shadows: [
                     Shadow(
-                        color: Colors.black26,
-                        offset: Offset(0, 2),
+                        color: ThemedColors.bg(Colors.black26),
+                        offset: const Offset(0, 2),
                         blurRadius: 4)
                   ],
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Customize your experience and manage your account',
                 style: TextStyle(
                     fontSize: 13,
-                    color: Colors.white),
+                    color: ThemedColors.fg(Colors.white)),
               ),
             ],
           ),
@@ -184,11 +187,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: ThemedColors.bg(Colors.black).withValues(alpha: 0.06),
               blurRadius: 8,
               offset: const Offset(0, 2))
         ],
@@ -202,18 +205,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 width: 44,
                 height: 44,
-                decoration: const BoxDecoration(
-                    color: Color(0xFFEFF6FF), shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                    color: ThemedColors.bg(const Color(0xFFEFF6FF)), shape: BoxShape.circle),
                 child: Icon(
                   _isDarkMode ? Icons.dark_mode : Icons.light_mode,
                   color: _isDarkMode
-                      ? const Color(0xFF4A90E2)
-                      : const Color(0xFFF59E0B),
+                      ? ThemedColors.fg(const Color(0xFF4A90E2))
+                      : ThemedColors.fg(const Color(0xFFF59E0B)),
                   size: 22,
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -221,12 +224,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF333333))),
-                    SizedBox(height: 2),
+                            color: ThemedColors.fg(const Color(0xFF333333)))),
+                    const SizedBox(height: 2),
                     Text(
                         'Customize the visual appearance of your dashboard',
                         style: TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
+                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
@@ -237,7 +240,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: ThemedColors.bg(const Color(0xFFF9FAFB)),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -245,24 +248,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
+                    children: [
                       Text('Dark Mode',
                           style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF333333))),
-                      SizedBox(height: 4),
+                              color: ThemedColors.fg(const Color(0xFF333333)))),
+                      const SizedBox(height: 4),
                       Text(
                           'Switch between light and dark themes for better comfort',
                           style: TextStyle(
-                              fontSize: 13, color: Color(0xFF6B7280))),
+                              fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                 ),
                 Switch(
                   value: _isDarkMode,
-                  onChanged: (v) => setState(() => _isDarkMode = v),
-                  activeColor: const Color(0xFF667eea),
+                  onChanged: (v) async {
+                    final a11y = AccessibilityProvider.instance;
+                    await a11y.saveAdultDisplay(a11y.adultPrefs.copyWith(
+                        theme: v ? AppColorTheme.dark : AppColorTheme.light));
+                    if (mounted) setState(() {});
+                  },
+                  activeColor: ThemedColors.bg(const Color(0xFF667eea)),
                 ),
               ],
             ),
@@ -279,11 +287,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: ThemedColors.bg(Colors.black).withValues(alpha: 0.06),
               blurRadius: 8,
               offset: const Offset(0, 2))
         ],
@@ -297,13 +305,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 width: 44,
                 height: 44,
-                decoration: const BoxDecoration(
-                    color: Color(0xFFF3E8FF), shape: BoxShape.circle),
-                child: const Icon(Icons.group,
-                    color: Color(0xFF8B5CF6), size: 22),
+                decoration: BoxDecoration(
+                    color: ThemedColors.bg(const Color(0xFFF3E8FF)), shape: BoxShape.circle),
+                child: Icon(Icons.group,
+                    color: ThemedColors.fg(const Color(0xFF8B5CF6)), size: 22),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -311,12 +319,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF333333))),
-                    SizedBox(height: 2),
+                            color: ThemedColors.fg(const Color(0xFF333333)))),
+                    const SizedBox(height: 2),
                     Text(
                         'Manage multiple accounts and switch between them',
                         style: TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
+                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
@@ -327,21 +335,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: ThemedColors.bg(const Color(0xFFF9FAFB)),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             child: Row(
               children: [
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFF667eea), shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                      color: ThemedColors.bg(const Color(0xFF667eea)), shape: BoxShape.circle),
                   child: Center(
                     child: Text(_accountData['initials']!,
                         style: TextStyle(
-                            color: Colors.white,
+                            color: ThemedColors.fg(Colors.white),
                             fontWeight: FontWeight.w600,
                             fontSize: 14)),
                   ),
@@ -352,13 +360,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(_accountData['name']!,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF333333))),
+                              color: ThemedColors.fg(const Color(0xFF333333)))),
                       Text(_accountData['email']!,
-                          style: const TextStyle(
-                              fontSize: 13, color: Color(0xFF6B7280))),
+                          style: TextStyle(
+                              fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                 ),
@@ -366,12 +374,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
+                    color: ThemedColors.bg(const Color(0xFF10B981)),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text('Active',
+                  child: Text('Active',
                       style: TextStyle(
-                          color: Colors.white,
+                          color: ThemedColors.fg(Colors.white),
                           fontSize: 11,
                           fontWeight: FontWeight.w600)),
                 ),
@@ -387,8 +395,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               icon: const Icon(Icons.group_add, size: 20),
               label: const Text('Add Another Account'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF667eea),
-                foregroundColor: Colors.white,
+                backgroundColor: ThemedColors.bg(const Color(0xFF667eea)),
+                foregroundColor: ThemedColors.fg(Colors.white),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -415,23 +423,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Add Account',
+              Text('Add Account',
                   style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                   'Sign in to add another account to your dashboard',
                   style: TextStyle(
-                      fontSize: 13, color: Color(0xFF6B7280))),
+                      fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               const SizedBox(height: 24),
               // Email field
-              const Text('Email or Phone Number',
+              Text('Email or Phone Number',
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 8),
               TextField(
                 controller: _emailController,
@@ -440,11 +448,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 16),
               // Password field
-              const Text('Password',
+              Text('Password',
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 8),
               TextField(
                 controller: _passwordController,
@@ -456,7 +464,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _showPassword
                           ? Icons.visibility_off
                           : Icons.visibility,
-                      color: const Color(0xFF6B7280),
+                      color: ThemedColors.fg(const Color(0xFF6B7280)),
                     ),
                     onPressed: () => setDialogState(
                             () => _showPassword = !_showPassword),
@@ -474,8 +482,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _handleAddAccount();
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
+                        backgroundColor: ThemedColors.bg(const Color(0xFF10B981)),
+                        foregroundColor: ThemedColors.fg(Colors.white),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                         padding:
@@ -497,9 +505,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Navigator.pop(context);
                       },
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF6B7280),
-                        side: const BorderSide(
-                            color: Color(0xFFE2E8F0), width: 2),
+                        foregroundColor: ThemedColors.fg(const Color(0xFF6B7280)),
+                        side: BorderSide(
+                            color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                         padding:
@@ -524,26 +532,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return InputDecoration(
       hintText: hint,
       hintStyle:
-      const TextStyle(color: Color(0xFFB0B0B0), fontSize: 14),
+      TextStyle(color: ThemedColors.fg(const Color(0xFFB0B0B0)), fontSize: 14),
       contentPadding:
       const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide:
-        const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+        BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide:
-        const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+        BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide:
-        const BorderSide(color: Color(0xFF667eea), width: 2),
+        BorderSide(color: ThemedColors.line(const Color(0xFF667eea)), width: 2),
       ),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: ThemedColors.bg(Colors.white),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:ui' as ui;
 
+import '../../theme/themed_colors.dart';
 class AdminAIModelsTab extends StatefulWidget {
   const AdminAIModelsTab({super.key});
 
@@ -31,11 +32,12 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
     {'profile': 'Double Deficit', 'engagement': 81},
   ];
 
-  final List<Map<String, dynamic>> _accuracySegments = [
-    {'label': 'Speech Recognition', 'percentage': 96.8, 'color': Color(0xFF10B981)},
-    {'label': 'Recommender', 'percentage': 84.2, 'color': Color(0xFFF59E0B)},
-    {'label': 'Classifier', 'percentage': 92.5, 'color': Color(0xFF6366F1)},
-    {'label': 'TTS', 'percentage': 98.1, 'color': Color(0xFF8B5CF6)},
+  // A getter so the colours follow the current theme.
+  List<Map<String, dynamic>> get _accuracySegments => [
+    {'label': 'Speech Recognition', 'percentage': 96.8, 'color': ThemedColors.bg(const Color(0xFF10B981))},
+    {'label': 'Recommender', 'percentage': 84.2, 'color': ThemedColors.bg(const Color(0xFFF59E0B))},
+    {'label': 'Classifier', 'percentage': 92.5, 'color': ThemedColors.bg(const Color(0xFF6366F1))},
+    {'label': 'TTS', 'percentage': 98.1, 'color': ThemedColors.bg(const Color(0xFF8B5CF6))},
   ];
 
   final List<Map<String, dynamic>> _biasData = [
@@ -110,9 +112,9 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
   }
 
   Color _engagementColor(int e) {
-    if (e >= 85) return const Color(0xFF10B981);
-    if (e >= 70) return const Color(0xFFF59E0B);
-    return const Color(0xFFEF4444);
+    if (e >= 85) return ThemedColors.bg(const Color(0xFF10B981));
+    if (e >= 70) return ThemedColors.bg(const Color(0xFFF59E0B));
+    return ThemedColors.bg(const Color(0xFFEF4444));
   }
 
   String _engagementLabel(int e) {
@@ -125,23 +127,23 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
     switch (severity) {
       case 'critical':
         return {
-          'bg': const Color(0xFFFEE2E2),
-          'border': const Color(0xFFFCA5A5),
-          'color': const Color(0xFFDC2626),
+          'bg': ThemedColors.bg(const Color(0xFFFEE2E2)),
+          'border': ThemedColors.bg(const Color(0xFFFCA5A5)),
+          'color': ThemedColors.bg(const Color(0xFFDC2626)),
           'icon': Icons.cancel,
         };
       case 'warning':
         return {
-          'bg': const Color(0xFFFEF3C7),
-          'border': const Color(0xFFFCD34D),
-          'color': const Color(0xFFD97706),
+          'bg': ThemedColors.bg(const Color(0xFFFEF3C7)),
+          'border': ThemedColors.bg(const Color(0xFFFCD34D)),
+          'color': ThemedColors.bg(const Color(0xFFD97706)),
           'icon': Icons.error,
         };
       default:
         return {
-          'bg': const Color(0xFFDBEAFE),
-          'border': const Color(0xFF93C5FD),
-          'color': const Color(0xFF2563EB),
+          'bg': ThemedColors.bg(const Color(0xFFDBEAFE)),
+          'border': ThemedColors.bg(const Color(0xFF93C5FD)),
+          'color': ThemedColors.bg(const Color(0xFF2563EB)),
           'icon': Icons.check_circle,
         };
     }
@@ -160,7 +162,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
     _dyslexiaProfiles.any((p) => (p['engagement'] as num).toInt() < 70);
 
     return Container(
-      color: const Color(0xFFF1F3F9),
+      color: ThemedColors.bg(const Color(0xFFF1F3F9)),
       child: SingleChildScrollView(
         padding: EdgeInsets.all(isWide ? 24 : 16),
         child: Column(
@@ -169,8 +171,8 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
             // ── Header ──────────────────────────────────────
             Row(
               children: [
-                const Icon(Icons.psychology,
-                    color: Color(0xFF6366F1), size: 28),
+                Icon(Icons.psychology,
+                    color: ThemedColors.fg(const Color(0xFF6366F1)), size: 28),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -178,16 +180,16 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                     style: TextStyle(
                       fontSize: isWide ? 22 : 18,
                       fontWeight: FontWeight.w900,
-                      color: const Color(0xFF333333),
+                      color: ThemedColors.fg(const Color(0xFF333333)),
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Real-time monitoring of core AI systems',
-              style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+              style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
             ),
             const SizedBox(height: 20),
 
@@ -208,7 +210,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                               style: TextStyle(
                                 fontSize: isWide ? 15 : 13,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF333333),
+                                color: ThemedColors.fg(const Color(0xFF333333)),
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -216,7 +218,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                               'Aggregated across all AI models',
                               style: TextStyle(
                                 fontSize: isWide ? 13 : 11,
-                                color: const Color(0xFF6B7280),
+                                color: ThemedColors.fg(const Color(0xFF6B7280)),
                               ),
                             ),
                           ],
@@ -230,13 +232,13 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                             style: TextStyle(
                               fontSize: isWide ? 32 : 26,
                               fontWeight: FontWeight.w900,
-                              color: const Color(0xFF10B981),
+                              color: ThemedColors.fg(const Color(0xFF10B981)),
                               height: 1,
                             ),
                           ),
                           Text('Class Average',
                               style: TextStyle(
-                                  fontSize: 11, color: Colors.grey[500])),
+                                  fontSize: 11, color: ThemedColors.fg(Colors.grey[500]!))),
                         ],
                       ),
                     ],
@@ -262,10 +264,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     '${seg['percentage']}%',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                                      color: ThemedColors.fg(Colors.white),
                                     ),
                                   ),
                                 ),
@@ -295,10 +297,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                           const SizedBox(width: 5),
                           Text(
                             seg['label'] as String,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF333333),
+                              color: ThemedColors.fg(const Color(0xFF333333)),
                             ),
                           ),
                         ],
@@ -317,12 +319,12 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                 children: [
                   _cardHeader(
                     icon: Icons.mic,
-                    iconColor: const Color(0xFF6366F1),
-                    iconBg: const Color(0xFFEEF2FF),
+                    iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                    iconBg: ThemedColors.bg(const Color(0xFFEEF2FF)),
                     title: 'Speech-to-Text Performance',
                     subtitle: '7-day accuracy trend',
                     value: '96.8%',
-                    valueColor: const Color(0xFF10B981),
+                    valueColor: ThemedColors.bg(const Color(0xFF10B981)),
                     valueLabel: 'Current',
                     isWide: isWide,
                   ),
@@ -337,19 +339,19 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                   // Legend
                   Row(
                     children: [
-                      _legendDot(const Color(0xFF10B981), 'Accuracy'),
+                      _legendDot(ThemedColors.bg(const Color(0xFF10B981)), 'Accuracy'),
                       const SizedBox(width: 16),
                       _legendDot(
-                          const Color(0xFFF59E0B), 'Noise/Accent Failures'),
+                          ThemedColors.bg(const Color(0xFFF59E0B)), 'Noise/Accent Failures'),
                     ],
                   ),
                   const SizedBox(height: 12),
                   _infoBox(
                     label: 'Voice notes processed today',
                     value: '8,437',
-                    bg: const Color(0xFFF0F9FF),
-                    border: const Color(0xFFBAE6FD),
-                    valueColor: const Color(0xFF0284C7),
+                    bg: ThemedColors.bg(const Color(0xFFF0F9FF)),
+                    border: ThemedColors.bg(const Color(0xFFBAE6FD)),
+                    valueColor: ThemedColors.bg(const Color(0xFF0284C7)),
                   ),
                 ],
               ),
@@ -363,12 +365,12 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                 children: [
                   _cardHeader(
                     icon: Icons.track_changes,
-                    iconColor: const Color(0xFF8B5CF6),
-                    iconBg: const Color(0xFFF3E8FF),
+                    iconColor: ThemedColors.bg(const Color(0xFF8B5CF6)),
+                    iconBg: ThemedColors.bg(const Color(0xFFF3E8FF)),
                     title: 'Recommender Model Accuracy',
                     subtitle: 'Engagement by dyslexia profile',
                     value: '82.5%',
-                    valueColor: const Color(0xFF8B5CF6),
+                    valueColor: ThemedColors.bg(const Color(0xFF8B5CF6)),
                     valueLabel: 'Avg Engagement',
                     isWide: isWide,
                   ),
@@ -385,10 +387,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                             MainAxisAlignment.spaceBetween,
                             children: [
                               Text(profile['profile'] as String,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF333333))),
+                                      color: ThemedColors.fg(const Color(0xFF333333)))),
                               Text('$eng%',
                                   style: TextStyle(
                                       fontSize: 13,
@@ -404,7 +406,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                               child: Stack(
                                 children: [
                                   Container(
-                                      color: const Color(0xFFF3F4F6)),
+                                      color: ThemedColors.bg(const Color(0xFFF3F4F6))),
                                   FractionallySizedBox(
                                     widthFactor: eng / 100,
                                     child: Container(
@@ -412,8 +414,8 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                                         gradient: LinearGradient(
                                           colors: eng >= 85
                                               ? [
-                                            const Color(0xFF10B981),
-                                            const Color(0xFF34D399)
+                                            ThemedColors.bg(const Color(0xFF10B981)),
+                                            ThemedColors.bg(const Color(0xFF34D399))
                                           ]
                                               : eng >= 70
                                               ? [
@@ -435,10 +437,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                                   Center(
                                     child: Text(
                                       _engagementLabel(eng),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: Colors.white),
+                                          color: ThemedColors.fg(Colors.white)),
                                     ),
                                   ),
                                 ],
@@ -454,22 +456,22 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: hasLowEngagement
-                          ? const Color(0xFFFEF2F2)
-                          : const Color(0xFFF0FDF4),
+                          ? ThemedColors.bg(const Color(0xFFFEF2F2))
+                          : ThemedColors.bg(const Color(0xFFF0FDF4)),
                       border: Border.all(
                           color: hasLowEngagement
-                              ? const Color(0xFFFCA5A5)
-                              : const Color(0xFFBBF7D0)),
+                              ? ThemedColors.line(const Color(0xFFFCA5A5))
+                              : ThemedColors.line(const Color(0xFFBBF7D0))),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       hasLowEngagement
                           ? '⚠️ Action Required: Low engagement profiles need model retraining'
                           : '✓ All profiles performing within acceptable range',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF6B7280)),
+                          color: ThemedColors.fg(const Color(0xFF6B7280))),
                     ),
                   ),
                 ],
@@ -484,19 +486,19 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                 children: [
                   _cardHeader(
                     icon: Icons.access_time,
-                    iconColor: const Color(0xFFF59E0B),
-                    iconBg: const Color(0xFFFEF3C7),
+                    iconColor: ThemedColors.bg(const Color(0xFFF59E0B)),
+                    iconBg: ThemedColors.bg(const Color(0xFFFEF3C7)),
                     title: 'Latency & Cost Metrics',
                     subtitle: 'Operational efficiency',
                     isWide: isWide,
                   ),
                   const SizedBox(height: 16),
                   _latencyRow('API Response Time', 145, 500, 'ms',
-                      const Color(0xFF6366F1)),
+                      ThemedColors.bg(const Color(0xFF6366F1))),
                   _latencyRow('Database Query', 42, 200, 'ms',
-                      const Color(0xFF8B5CF6)),
+                      ThemedColors.bg(const Color(0xFF8B5CF6))),
                   _latencyRow('Daily Cost', 127, 200, '\$',
-                      const Color(0xFF10B981)),
+                      ThemedColors.bg(const Color(0xFF10B981))),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -504,9 +506,9 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                         child: _infoBox(
                           label: 'Avg Response',
                           value: '145ms',
-                          bg: const Color(0xFFF0F9FF),
-                          border: const Color(0xFFBAE6FD),
-                          valueColor: const Color(0xFF0284C7),
+                          bg: ThemedColors.bg(const Color(0xFFF0F9FF)),
+                          border: ThemedColors.bg(const Color(0xFFBAE6FD)),
+                          valueColor: ThemedColors.bg(const Color(0xFF0284C7)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -514,9 +516,9 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                         child: _infoBox(
                           label: 'Daily Cost',
                           value: '\$127/day',
-                          bg: const Color(0xFFF0FDF4),
-                          border: const Color(0xFFBBF7D0),
-                          valueColor: const Color(0xFF059669),
+                          bg: ThemedColors.bg(const Color(0xFFF0FDF4)),
+                          border: ThemedColors.bg(const Color(0xFFBBF7D0)),
+                          valueColor: ThemedColors.bg(const Color(0xFF059669)),
                         ),
                       ),
                     ],
@@ -533,12 +535,12 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                 children: [
                   _cardHeader(
                     icon: Icons.shield,
-                    iconColor: const Color(0xFF3B82F6),
-                    iconBg: const Color(0xFFDBEAFE),
+                    iconColor: ThemedColors.bg(const Color(0xFF3B82F6)),
+                    iconBg: ThemedColors.bg(const Color(0xFFDBEAFE)),
                     title: 'Bias Indicator (Safety)',
                     subtitle: 'Demographic fairness analysis',
                     value: 'Safe',
-                    valueColor: const Color(0xFF10B981),
+                    valueColor: ThemedColors.bg(const Color(0xFF10B981)),
                     valueLabel: 'Status',
                     isWide: isWide,
                   ),
@@ -553,10 +555,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                             width: 90,
                             child: Text(
                               d['demographic'] as String,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF333333)),
+                                  color: ThemedColors.fg(const Color(0xFF333333))),
                             ),
                           ),
                           Expanded(
@@ -565,19 +567,19 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                               child: LinearProgressIndicator(
                                 value: score / 100,
                                 minHeight: 12,
-                                backgroundColor: const Color(0xFFF3F4F6),
+                                backgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
                                 valueColor:
-                                const AlwaysStoppedAnimation<Color>(
-                                    Color(0xFF6366F1)),
+                                AlwaysStoppedAnimation<Color>(
+                                    ThemedColors.bg(const Color(0xFF6366F1))),
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text('$score%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF6366F1))),
+                                  color: ThemedColors.fg(const Color(0xFF6366F1)))),
                         ],
                       ),
                     );
@@ -587,22 +589,22 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: minBiasScore < 85
-                          ? const Color(0xFFFEF2F2)
-                          : const Color(0xFFF0FDF4),
+                          ? ThemedColors.bg(const Color(0xFFFEF2F2))
+                          : ThemedColors.bg(const Color(0xFFF0FDF4)),
                       border: Border.all(
                           color: minBiasScore < 85
-                              ? const Color(0xFFFCA5A5)
-                              : const Color(0xFFBBF7D0)),
+                              ? ThemedColors.line(const Color(0xFFFCA5A5))
+                              : ThemedColors.line(const Color(0xFFBBF7D0))),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       minBiasScore < 85
                           ? '⚠️ Bias detected: Non-Native accent performance needs attention'
                           : '✓ No significant bias detected across demographics',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF6B7280)),
+                          color: ThemedColors.fg(const Color(0xFF6B7280))),
                     ),
                   ),
                 ],
@@ -617,9 +619,9 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
               icon: _isRunningTest ? Icons.refresh : Icons.play_arrow,
               spinning: _isRunningTest,
               gradientColors: _isRunningTest
-                  ? [const Color(0xFF9CA3AF), const Color(0xFF6B7280)]
-                  : [const Color(0xFF6366F1), const Color(0xFF8B5CF6)],
-              shadowColor: const Color(0xFF6366F1),
+                  ? [ThemedColors.fg(const Color(0xFF9CA3AF)), ThemedColors.fg(const Color(0xFF6B7280))]
+                  : [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
+              shadowColor: ThemedColors.bg(const Color(0xFF6366F1)),
               onTap: _isRunningTest ? null : _handleRunTest,
             ),
             const SizedBox(height: 12),
@@ -630,9 +632,9 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
               icon: _isRetraining ? Icons.refresh : Icons.psychology,
               spinning: _isRetraining,
               gradientColors: _isRetraining
-                  ? [const Color(0xFF9CA3AF), const Color(0xFF6B7280)]
-                  : [const Color(0xFFF59E0B), const Color(0xFFEF4444)],
-              shadowColor: const Color(0xFFF59E0B),
+                  ? [ThemedColors.fg(const Color(0xFF9CA3AF)), ThemedColors.fg(const Color(0xFF6B7280))]
+                  : [ThemedColors.bg(const Color(0xFFF59E0B)), ThemedColors.bg(const Color(0xFFEF4444))],
+              shadowColor: ThemedColors.bg(const Color(0xFFF59E0B)),
               onTap: _isRetraining ? null : _handleRetrain,
             ),
             const SizedBox(height: 20),
@@ -642,17 +644,17 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('📊 Quick Stats',
+                  Text('📊 Quick Stats',
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF333333))),
+                          color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 12),
-                  _statRow('Models Active', '12', const Color(0xFF10B981)),
+                  _statRow('Models Active', '12', ThemedColors.bg(const Color(0xFF10B981))),
                   _statRow(
-                      'API Calls Today', '247K', const Color(0xFF6366F1)),
-                  _statRow('Error Rate', '0.3%', const Color(0xFFEF4444)),
-                  _statRow('Uptime', '99.9%', const Color(0xFF10B981)),
+                      'API Calls Today', '247K', ThemedColors.bg(const Color(0xFF6366F1))),
+                  _statRow('Error Rate', '0.3%', ThemedColors.bg(const Color(0xFFEF4444))),
+                  _statRow('Uptime', '99.9%', ThemedColors.bg(const Color(0xFF10B981))),
                 ],
               ),
             ),
@@ -666,26 +668,26 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text('🚨 AI Alerts & Events',
                             style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF333333))),
+                                color: ThemedColors.fg(const Color(0xFF333333)))),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
+                          color: ThemedColors.bg(const Color(0xFFFEE2E2)),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           '${_aiAlerts.where((a) => a['severity'] == 'critical').length} Critical',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFFDC2626)),
+                              color: ThemedColors.fg(const Color(0xFFDC2626))),
                         ),
                       ),
                     ],
@@ -720,10 +722,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                                       Expanded(
                                         child: Text(
                                           alert['model'] as String,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
-                                              color: Color(0xFF333333)),
+                                              color: ThemedColors.fg(const Color(0xFF333333))),
                                         ),
                                       ),
                                       Container(
@@ -738,28 +740,28 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                                         ),
                                         child: Text(
                                           alert['change'] as String,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
-                                              color: Colors.white),
+                                              color: ThemedColors.fg(Colors.white)),
                                         ),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 3),
                                   Text(alert['message'] as String,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 12,
-                                          color: Color(0xFF6B7280))),
+                                          color: ThemedColors.fg(const Color(0xFF6B7280)))),
                                   const SizedBox(height: 6),
                                   Row(
                                     mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(alert['timestamp'] as String,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 11,
-                                              color: Color(0xFF9CA3AF),
+                                              color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                                               fontWeight:
                                               FontWeight.w600)),
                                       Container(
@@ -768,7 +770,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                                             horizontal: 6,
                                             vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: Colors.white,
+                                          color: ThemedColors.bg(Colors.white),
                                           borderRadius:
                                           BorderRadius.circular(4),
                                         ),
@@ -809,14 +811,14 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
       padding: const EdgeInsets.all(18),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         border: border,
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-              color: Color(0x14000000),
+              color: ThemedColors.bg(const Color(0x14000000)),
               blurRadius: 16,
-              offset: Offset(0, 4)),
+              offset: const Offset(0, 4)),
         ],
       ),
       child: child,
@@ -852,10 +854,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                   style: TextStyle(
                       fontSize: isWide ? 16 : 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               Text(subtitle,
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF6B7280))),
+                  style: TextStyle(
+                      fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
         ),
@@ -867,11 +869,11 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
                   style: TextStyle(
                       fontSize: isWide ? 20 : 17,
                       fontWeight: FontWeight.w800,
-                      color: valueColor ?? const Color(0xFF333333))),
+                      color: valueColor ?? ThemedColors.fg(const Color(0xFF333333)))),
               if (valueLabel != null)
                 Text(valueLabel,
-                    style: const TextStyle(
-                        fontSize: 10, color: Color(0xFF6B7280))),
+                    style: TextStyle(
+                        fontSize: 10, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
       ],
@@ -888,10 +890,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
           BoxDecoration(color: color, shape: BoxShape.circle)),
       const SizedBox(width: 5),
       Text(label,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF333333))),
+              color: ThemedColors.fg(const Color(0xFF333333)))),
     ],
   );
 
@@ -914,10 +916,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
         children: [
           Expanded(
             child: Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF6B7280))),
+                    color: ThemedColors.fg(const Color(0xFF6B7280)))),
           ),
           Text(value,
               style: TextStyle(
@@ -940,10 +942,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               Text('$value$unit',
                   style: TextStyle(
                       fontSize: 13,
@@ -957,7 +959,7 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
             child: LinearProgressIndicator(
               value: value / max,
               minHeight: 10,
-              backgroundColor: const Color(0xFFF3F4F6),
+              backgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
               valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           ),
@@ -973,10 +975,10 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B7280))),
+                  color: ThemedColors.fg(const Color(0xFF6B7280)))),
           Text(value,
               style: TextStyle(
                   fontSize: 15,
@@ -1015,13 +1017,13 @@ class _AdminAIModelsTabState extends State<AdminAIModelsTab> {
           children: [
             spinning
                 ? _SpinningIcon(icon: icon)
-                : Icon(icon, color: Colors.white, size: 20),
+                : Icon(icon, color: ThemedColors.fg(Colors.white), size: 20),
             const SizedBox(width: 10),
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white)),
+                    color: ThemedColors.fg(Colors.white))),
           ],
         ),
       ),
@@ -1049,7 +1051,7 @@ class _SpeechLineChartState extends State<_SpeechLineChart> {
     const padL = 36.0;
     const padB = 24.0;
     const padT = 10.0;
-    final totalH = chartH + padB + padT;
+    const totalH = chartH + padB + padT;
 
     return GestureDetector(
       onTapUp: (d) {
@@ -1103,14 +1105,14 @@ class _SpeechLineChartState extends State<_SpeechLineChart> {
         width: 155,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
-          boxShadow: const [
+          border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
+          boxShadow: [
             BoxShadow(
-                color: Color(0x18000000),
+                color: ThemedColors.bg(const Color(0x18000000)),
                 blurRadius: 12,
-                offset: Offset(0, 4))
+                offset: const Offset(0, 4))
           ],
         ),
         child: Column(
@@ -1118,21 +1120,21 @@ class _SpeechLineChartState extends State<_SpeechLineChart> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(d['day'] as String,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF333333))),
+                    color: ThemedColors.fg(const Color(0xFF333333)))),
             const SizedBox(height: 6),
             Row(children: [
               Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFF10B981), shape: BoxShape.circle)),
+                  decoration: BoxDecoration(
+                      color: ThemedColors.bg(const Color(0xFF10B981)), shape: BoxShape.circle)),
               const SizedBox(width: 5),
               Text('Accuracy : ${acc.toStringAsFixed(1)}%',
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF10B981),
+                  style: TextStyle(
+                      fontSize: 12, color: ThemedColors.fg(const Color(0xFF10B981)),
                       fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 4),
@@ -1140,14 +1142,14 @@ class _SpeechLineChartState extends State<_SpeechLineChart> {
               Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFFF59E0B), shape: BoxShape.circle)),
+                  decoration: BoxDecoration(
+                      color: ThemedColors.bg(const Color(0xFFF59E0B)), shape: BoxShape.circle)),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
                     'Noise/Accent Failures : ${fail.toStringAsFixed(1)}%',
-                    style: const TextStyle(
-                        fontSize: 11, color: Color(0xFFF59E0B),
+                    style: TextStyle(
+                        fontSize: 11, color: ThemedColors.fg(const Color(0xFFF59E0B)),
                         fontWeight: FontWeight.w600)),
               ),
             ]),
@@ -1191,7 +1193,7 @@ class _SpeechChartPainter extends CustomPainter {
 
     // Grid
     final gridPaint = Paint()
-      ..color = const Color(0xFFE5E7EB)
+      ..color = ThemedColors.bg(const Color(0xFFE5E7EB))
       ..strokeWidth = 1;
     for (int i = 0; i <= 4; i++) {
       final y = padT + (chartH / 4) * i;
@@ -1199,19 +1201,19 @@ class _SpeechChartPainter extends CustomPainter {
       // Y label
       final val = (maxAcc - (maxAcc - minAcc) / 4 * i).round();
       _drawText(canvas, '$val', Offset(0, y - 6),
-          const Color(0xFF9CA3AF), 9);
+          ThemedColors.fg(const Color(0xFF9CA3AF)), 9);
     }
 
     // X labels
     for (int i = 0; i < data.length; i++) {
       _drawText(canvas, data[i]['day'] as String,
           Offset(xOf(i) - 10, padT + chartH + 6),
-          const Color(0xFF6B7280), 10);
+          ThemedColors.fg(const Color(0xFF6B7280)), 10);
     }
 
     // Accuracy line
     final accPaint = Paint()
-      ..color = const Color(0xFF10B981)
+      ..color = ThemedColors.bg(const Color(0xFF10B981))
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -1224,7 +1226,7 @@ class _SpeechChartPainter extends CustomPainter {
 
     // Failures line
     final failPaint = Paint()
-      ..color = const Color(0xFFF59E0B)
+      ..color = ThemedColors.bg(const Color(0xFFF59E0B))
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -1244,13 +1246,13 @@ class _SpeechChartPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(xOf(i), accY(data[i]['accuracy'] as double)),
         r,
-        Paint()..color = const Color(0xFF10B981),
+        Paint()..color = ThemedColors.bg(const Color(0xFF10B981)),
       );
       // Failures dot
       canvas.drawCircle(
         Offset(xOf(i), failY(data[i]['failures'] as double)),
         r,
-        Paint()..color = const Color(0xFFF59E0B),
+        Paint()..color = ThemedColors.bg(const Color(0xFFF59E0B)),
       );
 
       // Vertical tap line
@@ -1259,7 +1261,7 @@ class _SpeechChartPainter extends CustomPainter {
           Offset(xOf(i), padT),
           Offset(xOf(i), padT + chartH),
           Paint()
-            ..color = const Color(0xFF6366F1).withOpacity(0.3)
+            ..color = ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3)
             ..strokeWidth = 1.5
             ..style = PaintingStyle.stroke,
         );
@@ -1318,7 +1320,7 @@ class _SpinningIconState extends State<_SpinningIcon>
   Widget build(BuildContext context) {
     return RotationTransition(
       turns: _ctrl,
-      child: Icon(widget.icon, color: Colors.white, size: 20),
+      child: Icon(widget.icon, color: ThemedColors.fg(Colors.white), size: 20),
     );
   }
 }

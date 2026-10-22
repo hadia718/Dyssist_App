@@ -3,6 +3,7 @@ import '../../services/child_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/assignments_detail_view.dart';
 
+import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
 // Data model
 // ─────────────────────────────────────────
@@ -140,36 +141,36 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
   Color _statusBg(String status) {
     switch (status) {
       case 'complete':
-        return const Color(0xFFE6F9F0);
+        return ThemedColors.bg(const Color(0xFFE6F9F0));
       case 'in-progress':
-        return const Color(0xFFEEF2FF);
+        return ThemedColors.bg(const Color(0xFFEEF2FF));
       default:
-        return const Color(0xFFF7FAFC);
+        return ThemedColors.bg(const Color(0xFFF7FAFC));
     }
   }
 
   Color _statusFg(String status) {
     switch (status) {
       case 'complete':
-        return const Color(0xFF48BB78);
+        return ThemedColors.bg(const Color(0xFF48BB78));
       case 'in-progress':
-        return const Color(0xFF6366F1);
+        return ThemedColors.bg(const Color(0xFF6366F1));
       default:
-        return const Color(0xFF718096);
+        return ThemedColors.fg(const Color(0xFF718096));
     }
   }
 
   Icon _statusIcon(String status) {
     switch (status) {
       case 'complete':
-        return const Icon(Icons.check_circle,
-            color: Color(0xFF48BB78), size: 24);
+        return Icon(Icons.check_circle,
+            color: ThemedColors.fg(const Color(0xFF48BB78)), size: 24);
       case 'in-progress':
-        return const Icon(Icons.play_circle_filled,
-            color: Color(0xFF6366F1), size: 24);
+        return Icon(Icons.play_circle_filled,
+            color: ThemedColors.fg(const Color(0xFF6366F1)), size: 24);
       default:
-        return const Icon(Icons.access_time,
-            color: Color(0xFFCBD5E0), size: 24);
+        return Icon(Icons.access_time,
+            color: ThemedColors.fg(const Color(0xFFCBD5E0)), size: 24);
     }
   }
 
@@ -190,7 +191,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F1E8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F1E8)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
@@ -220,11 +221,11 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
       children: [
         TextButton.icon(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back,
-              color: Color(0xFF2D3748), size: 22),
-          label: const Text('Back to Dashboard',
+          icon: Icon(Icons.arrow_back,
+              color: ThemedColors.fg(const Color(0xFF2D3748)), size: 22),
+          label: Text('Back to Dashboard',
               style: TextStyle(
-                  color: Color(0xFF2D3748),
+                  color: ThemedColors.fg(const Color(0xFF2D3748)),
                   fontSize: 17,
                   fontWeight: FontWeight.w500)),
           style: TextButton.styleFrom(
@@ -232,15 +233,15 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                   horizontal: 8, vertical: 6)),
         ),
         const SizedBox(height: 16),
-        const Text('Activities Report',
+        Text('Activities Report',
             style: TextStyle(
                 fontSize: 30,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF2D3748))),
+                color: ThemedColors.fg(const Color(0xFF2D3748)))),
         const SizedBox(height: 4),
-        const Text('Complete overview of all learning activities',
+        Text('Complete overview of all learning activities',
             style: TextStyle(
-                fontSize: 14, color: Color(0xFF718096))),
+                fontSize: 14, color: ThemedColors.fg(const Color(0xFF718096)))),
         const SizedBox(height: 12),
         ElevatedButton(
           onPressed: () => Navigator.push(
@@ -254,14 +255,14 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF6366F1),
+            backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
             padding: const EdgeInsets.symmetric(
                 horizontal: 20, vertical: 12),
           ),
-          child: const Text('View All Assignments',
-              style: TextStyle(color: Colors.white, fontSize: 14)),
+          child: Text('View All Assignments',
+              style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 14)),
         ),
       ],
     );
@@ -276,11 +277,11 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
         Row(
           children: [
             Expanded(child: _statCard('Total Activities',
-                '$_total', Colors.white, const Color(0xFF2D3748))),
+                '$_total', ThemedColors.bg(Colors.white), ThemedColors.fg(const Color(0xFF2D3748)))),
             const SizedBox(width: 12),
             Expanded(
                 child: _statCard('Complete', '$_complete',
-                    const Color(0xFFE6F9F0), const Color(0xFF48BB78))),
+                    ThemedColors.bg(const Color(0xFFE6F9F0)), ThemedColors.bg(const Color(0xFF48BB78)))),
           ],
         ),
         const SizedBox(height: 12),
@@ -288,16 +289,16 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
           children: [
             Expanded(
                 child: _statCard('Incomplete', '$_incomplete',
-                    const Color(0xFFF7FAFC), const Color(0xFF718096))),
+                    ThemedColors.bg(const Color(0xFFF7FAFC)), ThemedColors.fg(const Color(0xFF718096)))),
             const SizedBox(width: 12),
             Expanded(
                 child: _statCard('In Progress', '$_inProgress',
-                    const Color(0xFFEEF2FF), const Color(0xFF6366F1))),
+                    ThemedColors.bg(const Color(0xFFEEF2FF)), ThemedColors.bg(const Color(0xFF6366F1)))),
           ],
         ),
         const SizedBox(height: 12),
         _statCard('Total Points Earned', '$_totalPoints',
-            const Color(0xFFFEF3C7), const Color(0xFFF59E0B),
+            ThemedColors.bg(const Color(0xFFFEF3C7)), ThemedColors.bg(const Color(0xFFF59E0B)),
             fullWidth: true),
       ],
     );
@@ -334,10 +335,10 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
   // ─────────────────────────────────────────
   Widget _buildTabBar() {
     final tabs = [
-      ('all', 'All Activities', const Color(0xFF6366F1), const Color(0xFFEEF2FF)),
-      ('complete', 'Complete', const Color(0xFF48BB78), const Color(0xFFE6F9F0)),
-      ('in-progress', 'In Progress', const Color(0xFF6366F1), const Color(0xFFEEF2FF)),
-      ('incomplete', 'Incomplete', const Color(0xFF718096), const Color(0xFFF7FAFC)),
+      ('all', 'All Activities', ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFFEEF2FF))),
+      ('complete', 'Complete', ThemedColors.bg(const Color(0xFF48BB78)), ThemedColors.bg(const Color(0xFFE6F9F0))),
+      ('in-progress', 'In Progress', ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFFEEF2FF))),
+      ('incomplete', 'Incomplete', ThemedColors.fg(const Color(0xFF718096)), ThemedColors.bg(const Color(0xFFF7FAFC))),
     ];
 
     return SingleChildScrollView(
@@ -361,7 +362,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                   fontSize: 14,
                   fontWeight:
                   isActive ? FontWeight.w600 : FontWeight.w400,
-                  color: isActive ? tab.$3 : const Color(0xFF718096),
+                  color: isActive ? tab.$3 : ThemedColors.fg(const Color(0xFF718096)),
                 ),
               ),
             ),
@@ -382,14 +383,14 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(48),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Text(
+        child: Text(
           'No activities found in this category',
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 17, color: Color(0xFF718096)),
+              fontSize: 17, color: ThemedColors.fg(const Color(0xFF718096))),
         ),
       );
     }
@@ -409,7 +410,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -426,10 +427,10 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(a.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF2D3748))),
+                            color: ThemedColors.fg(const Color(0xFF2D3748)))),
                     const SizedBox(height: 8),
                     // Status + category badges
                     Wrap(
@@ -439,22 +440,22 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                         _badge(_statusLabel(a.status),
                             _statusBg(a.status), _statusFg(a.status)),
                         _badge(a.category,
-                            const Color(0xFFF7FAFC),
-                            const Color(0xFF718096),
+                            ThemedColors.bg(const Color(0xFFF7FAFC)),
+                            ThemedColors.fg(const Color(0xFF718096)),
                             outlined: true),
                       ],
                     ),
                     const SizedBox(height: 10),
                     // Date + duration
                     Text('📅  ${a.date}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF718096))),
+                            color: ThemedColors.fg(const Color(0xFF718096)))),
                     const SizedBox(height: 4),
                     Text('⏱️  ${a.duration}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF718096))),
+                            color: ThemedColors.fg(const Color(0xFF718096)))),
                     // Progress bar (not shown for incomplete)
                     if (a.status != 'incomplete') ...[
                       const SizedBox(height: 12),
@@ -462,15 +463,15 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                         mainAxisAlignment:
                         MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Progress',
+                          Text('Progress',
                               style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF718096))),
+                                  color: ThemedColors.fg(const Color(0xFF718096)))),
                           Text('${a.progress}%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2D3748))),
+                                  color: ThemedColors.fg(const Color(0xFF2D3748)))),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -480,7 +481,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                           value: a.progress / 100,
                           minHeight: 8,
                           backgroundColor:
-                          const Color(0xFFE2E8F0),
+                          ThemedColors.bg(const Color(0xFFE2E8F0)),
                           valueColor:
                           AlwaysStoppedAnimation<Color>(
                               _statusFg(a.status)),
@@ -494,7 +495,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
           ),
           const SizedBox(height: 14),
           // Divider + points
-          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          Divider(height: 1, color: ThemedColors.line(const Color(0xFFE2E8F0))),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -502,14 +503,14 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
               const Text('⭐', style: TextStyle(fontSize: 22)),
               const SizedBox(width: 6),
               Text('${a.points}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFFF59E0B))),
+                      color: ThemedColors.fg(const Color(0xFFF59E0B)))),
               const SizedBox(width: 6),
-              const Text('points',
+              Text('points',
                   style: TextStyle(
-                      fontSize: 13, color: Color(0xFF718096))),
+                      fontSize: 13, color: ThemedColors.fg(const Color(0xFF718096)))),
             ],
           ),
         ],
@@ -526,7 +527,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
         color: outlined ? Colors.transparent : bg,
         borderRadius: BorderRadius.circular(20),
         border: outlined
-            ? Border.all(color: const Color(0xFFE2E8F0))
+            ? Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)))
             : null,
       ),
       child: Text(label,

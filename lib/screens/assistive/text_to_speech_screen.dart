@@ -18,8 +18,10 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../providers/accessibility_provider.dart';
 import '../../services/tts_service.dart';
 
+import '../../theme/themed_colors.dart';
 enum _Mode { idle, playing, paused }
 
 /// One spoken word, with where it sits in the full text so engine progress
@@ -50,7 +52,15 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
 
   _Mode _mode = _Mode.idle;
   TtsGender _gender = TtsGender.female;
-  String _selectedSpeed = 'normal';
+  /// Starts from the reading speed saved in Audio Settings.
+  String _selectedSpeed = _speedFromPrefs();
+
+  static String _speedFromPrefs() {
+    final speed = AccessibilityProvider.instance.active.readingSpeed;
+    if (speed < 0.33) return 'slow';
+    if (speed > 0.66) return 'fast';
+    return 'normal';
+  }
 
   /// Words of [_sourceText], and the one being spoken right now (-1 = none).
   List<_Word> _words = const [];
@@ -351,14 +361,14 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFFCE7F3),
-              Color(0xFFE8F4FD),
-              Color(0xFFF3E8FF),
+              ThemedColors.bg(const Color(0xFFFCE7F3)),
+              ThemedColors.bg(const Color(0xFFE8F4FD)),
+              ThemedColors.bg(const Color(0xFFF3E8FF)),
             ],
           ),
         ),
@@ -394,9 +404,9 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                               ? '💡 Tip: You can change the voice and speed anytime!'
                               : '💡 Follow the highlighted word as you listen!',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 14,
-                              color: Color(0xFF6B7280),
+                              color: ThemedColors.fg(const Color(0xFF6B7280)),
                               height: 1.6),
                         ),
                       ),
@@ -419,24 +429,24 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.95),
+        color: ThemedColors.bg(Colors.white).withOpacity(0.95),
         border: Border(
             bottom: BorderSide(
-                color: const Color(0xFFE2E8F0).withOpacity(0.6))),
+                color: ThemedColors.line(const Color(0xFFE2E8F0)).withOpacity(0.6))),
       ),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back,
-                color: Color(0xFFEC4899), size: 26),
+            icon: Icon(Icons.arrow_back,
+                color: ThemedColors.fg(const Color(0xFFEC4899)), size: 26),
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          const Text('Text to Speech 🔊',
+          Text('Text to Speech 🔊',
               style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
         ],
       ),
     );
@@ -446,16 +456,16 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   // TEXT INPUT
   // ─────────────────────────────────────────
   BoxDecoration get _cardDecoration => BoxDecoration(
-    color: Colors.white,
+    color: ThemedColors.bg(Colors.white),
     borderRadius: BorderRadius.circular(20),
-    border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+    border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
     boxShadow: [
       BoxShadow(
-          color: const Color(0xFFEC4899).withOpacity(0.2),
+          color: ThemedColors.bg(const Color(0xFFEC4899)).withOpacity(0.2),
           blurRadius: 24,
           offset: const Offset(0, 8)),
       BoxShadow(
-          color: Colors.black.withOpacity(0.08),
+          color: ThemedColors.bg(Colors.black).withOpacity(0.08),
           blurRadius: 12,
           offset: const Offset(0, 4)),
     ],
@@ -469,16 +479,16 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
         controller: _controller,
         maxLines: null,
         minLines: 8,
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 18,
-            color: Color(0xFF333333),
+            color: ThemedColors.fg(const Color(0xFF333333)),
             height: 1.8),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           hintText:
           'Type or paste text here to hear it read out loud! 📝',
           hintStyle:
-          TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
-          contentPadding: EdgeInsets.all(16),
+          TextStyle(color: ThemedColors.fg(const Color(0xFF9CA3AF)), fontSize: 16),
+          contentPadding: const EdgeInsets.all(16),
           border: InputBorder.none,
         ),
       ),
@@ -504,15 +514,15 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                 Icon(
                   _mode == _Mode.playing ? Icons.volume_up : Icons.pause_circle,
                   size: 18,
-                  color: const Color(0xFFEC4899),
+                  color: ThemedColors.fg(const Color(0xFFEC4899)),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   _mode == _Mode.playing ? 'Reading…' : 'Paused',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFFEC4899)),
+                      color: ThemedColors.fg(const Color(0xFFEC4899))),
                 ),
               ],
             ),
@@ -544,7 +554,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
       decoration: isCurrent
           ? BoxDecoration(
-        color: const Color(0xFFFDE047),
+        color: ThemedColors.bg(const Color(0xFFFDE047)),
         borderRadius: BorderRadius.circular(6),
       )
           : null,
@@ -555,10 +565,10 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
           height: 1.5,
           fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
           color: isCurrent
-              ? const Color(0xFF1F2937)
+              ? ThemedColors.fg(const Color(0xFF1F2937))
               : isRead
-              ? const Color(0xFF9CA3AF)
-              : const Color(0xFF333333),
+              ? ThemedColors.fg(const Color(0xFF9CA3AF))
+              : ThemedColors.fg(const Color(0xFF333333)),
         ),
       ),
     );
@@ -575,7 +585,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
           child: _smallButton(
             icon: Icons.upload_file_outlined,
             label: 'Upload text file',
-            color: const Color(0xFF6366F1),
+            color: ThemedColors.bg(const Color(0xFF6366F1)),
             onTap: enabled ? _handleUpload : null,
           ),
         ),
@@ -583,7 +593,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
         _smallButton(
           icon: Icons.backspace_outlined,
           label: 'Clear',
-          color: const Color(0xFF9CA3AF),
+          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
           onTap: enabled ? _handleClear : null,
         ),
       ],
@@ -602,10 +612,10 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(active ? 1 : 0.5),
+          color: ThemedColors.bg(Colors.white).withOpacity(active ? 1 : 0.5),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: active ? color.withOpacity(0.4) : const Color(0xFFE5E7EB),
+              color: active ? color.withOpacity(0.4) : ThemedColors.line(const Color(0xFFE5E7EB)),
               width: 2),
         ),
         child: Row(
@@ -613,7 +623,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon,
-                size: 20, color: active ? color : const Color(0xFFD1D5DB)),
+                size: 20, color: active ? color : ThemedColors.fg(const Color(0xFFD1D5DB))),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -623,7 +633,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color:
-                    active ? const Color(0xFF333333) : const Color(0xFF9CA3AF)),
+                    active ? ThemedColors.fg(const Color(0xFF333333)) : ThemedColors.fg(const Color(0xFF9CA3AF))),
               ),
             ),
           ],
@@ -639,11 +649,11 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('🎭 Voice',
+        Text('🎭 Voice',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF333333))),
+                color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -659,20 +669,20 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                         horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFFEC4899)
-                          : Colors.white,
+                          ? ThemedColors.bg(const Color(0xFFEC4899))
+                          : ThemedColors.bg(Colors.white),
                       borderRadius: BorderRadius.circular(12),
                       border: isSelected
                           ? null
                           : Border.all(
-                          color: const Color(0xFFE5E7EB),
+                          color: ThemedColors.line(const Color(0xFFE5E7EB)),
                           width: 2),
                       boxShadow: [
                         BoxShadow(
                           color: isSelected
-                              ? const Color(0xFFEC4899)
+                              ? ThemedColors.bg(const Color(0xFFEC4899))
                               .withOpacity(0.3)
-                              : Colors.black.withOpacity(0.05),
+                              : ThemedColors.bg(Colors.black).withOpacity(0.05),
                           blurRadius: isSelected ? 12 : 8,
                           offset: const Offset(0, 4),
                         ),
@@ -683,8 +693,8 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: isSelected
-                                ? Colors.white
-                                : const Color(0xFF333333))),
+                                ? ThemedColors.fg(Colors.white)
+                                : ThemedColors.fg(const Color(0xFF333333)))),
                   ),
                 ),
               );
@@ -727,11 +737,11 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('⚡ Speed',
+        Text('⚡ Speed',
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF333333))),
+                color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -747,20 +757,20 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                         horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF6366F1)
-                          : Colors.white,
+                          ? ThemedColors.bg(const Color(0xFF6366F1))
+                          : ThemedColors.bg(Colors.white),
                       borderRadius: BorderRadius.circular(12),
                       border: isSelected
                           ? null
                           : Border.all(
-                          color: const Color(0xFFE5E7EB),
+                          color: ThemedColors.line(const Color(0xFFE5E7EB)),
                           width: 2),
                       boxShadow: [
                         BoxShadow(
                           color: isSelected
-                              ? const Color(0xFF6366F1)
+                              ? ThemedColors.bg(const Color(0xFF6366F1))
                               .withOpacity(0.3)
-                              : Colors.black.withOpacity(0.05),
+                              : ThemedColors.bg(Colors.black).withOpacity(0.05),
                           blurRadius: isSelected ? 12 : 8,
                           offset: const Offset(0, 4),
                         ),
@@ -771,8 +781,8 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: isSelected
-                                ? Colors.white
-                                : const Color(0xFF333333))),
+                                ? ThemedColors.fg(Colors.white)
+                                : ThemedColors.fg(const Color(0xFF333333)))),
                   ),
                 ),
               );
@@ -796,10 +806,10 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: isPlaying
-                ? [const Color(0xFFF59E0B), const Color(0xFFD97706)]
+                ? [ThemedColors.bg(const Color(0xFFF59E0B)), ThemedColors.bg(const Color(0xFFD97706))]
                 : [
-              const Color(0xFFEC4899),
-              const Color(0xFFDB2777)
+              ThemedColors.bg(const Color(0xFFEC4899)),
+              ThemedColors.bg(const Color(0xFFDB2777))
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -808,8 +818,8 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
           boxShadow: [
             BoxShadow(
               color: isPlaying
-                  ? const Color(0xFFF59E0B).withOpacity(0.4)
-                  : const Color(0xFFEC4899).withOpacity(0.4),
+                  ? ThemedColors.bg(const Color(0xFFF59E0B)).withOpacity(0.4)
+                  : ThemedColors.bg(const Color(0xFFEC4899)).withOpacity(0.4),
               blurRadius: 32,
               offset: const Offset(0, 12),
             ),
@@ -820,7 +830,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
           children: [
             Icon(
               isPlaying ? Icons.pause : Icons.play_arrow,
-              color: Colors.white,
+              color: ThemedColors.fg(Colors.white),
               size: 32,
             ),
             const SizedBox(width: 10),
@@ -830,10 +840,10 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
                   : _mode == _Mode.paused
                   ? '▶️ RESUME AUDIO'
                   : '▶️ PLAY AUDIO',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white),
+                  color: ThemedColors.fg(Colors.white)),
             ),
           ],
         ),
@@ -848,21 +858,21 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.stop_circle_outlined,
-                color: Color(0xFF6B7280), size: 22),
-            SizedBox(width: 8),
+                color: ThemedColors.fg(const Color(0xFF6B7280)), size: 22),
+            const SizedBox(width: 8),
             Text('STOP & EDIT TEXT',
                 style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF6B7280))),
+                    color: ThemedColors.fg(const Color(0xFF6B7280)))),
           ],
         ),
       ),

@@ -5,6 +5,7 @@ import '../../services/recommendation_api_service.dart';
 import '../../widgets/recommendation_card.dart';
 import 'package:intl/intl.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Data Model ───────────────────────────────────────────────────────────────
 
 enum _AssignmentStatus { completed, pending, overdue }
@@ -123,25 +124,25 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
     switch (a.status) {
       case _AssignmentStatus.completed:
         return (
-        bg: const Color(0xFFD1FAE5),
-        border: const Color(0xFFBBF7D0),
-        text: const Color(0xFF065F46),
+        bg: ThemedColors.bg(const Color(0xFFD1FAE5)),
+        border: ThemedColors.bg(const Color(0xFFBBF7D0)),
+        text: ThemedColors.bg(const Color(0xFF065F46)),
         label: a.score != null && a.maxScore != null
             ? '${a.score}/${a.maxScore}'
             : 'Completed',
         );
       case _AssignmentStatus.pending:
         return (
-        bg: const Color(0xFFFEF3C7),
-        border: const Color(0xFFFDE68A),
-        text: const Color(0xFF92400E),
+        bg: ThemedColors.bg(const Color(0xFFFEF3C7)),
+        border: ThemedColors.bg(const Color(0xFFFDE68A)),
+        text: ThemedColors.bg(const Color(0xFF92400E)),
         label: 'Pending',
         );
       case _AssignmentStatus.overdue:
         return (
-        bg: const Color(0xFFFEE2E2),
-        border: const Color(0xFFFCA5A5),
-        text: const Color(0xFF991B1B),
+        bg: ThemedColors.bg(const Color(0xFFFEE2E2)),
+        border: ThemedColors.bg(const Color(0xFFFCA5A5)),
+        text: ThemedColors.bg(const Color(0xFF991B1B)),
         label: 'Overdue',
         );
     }
@@ -168,7 +169,7 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF9FAFB)),
       body: SafeArea(
         child: _isLoading 
           ? const Center(child: CircularProgressIndicator())
@@ -214,9 +215,9 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Column(
         children: [
@@ -225,20 +226,20 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
             children: [
               GestureDetector(
                 onTap: widget.onBack,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
                   child: Icon(Icons.arrow_back,
-                      size: 26, color: Color(0xFF6366F1)),
+                      size: 26, color: ThemedColors.fg(const Color(0xFF6366F1))),
                 ),
               ),
               Expanded(
                 child: Text(
                   "$_firstName's Assignments",
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333)),
+                      color: ThemedColors.fg(const Color(0xFF333333))),
                 ),
               ),
               // Spacer to balance back button
@@ -263,13 +264,13 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
                           horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
                         color: isActive
-                            ? const Color(0xFF6366F1)
-                            : Colors.white,
+                            ? ThemedColors.bg(const Color(0xFF6366F1))
+                            : ThemedColors.bg(Colors.white),
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(
                           color: isActive
-                              ? const Color(0xFF6366F1)
-                              : const Color(0xFFE5E7EB),
+                              ? ThemedColors.line(const Color(0xFF6366F1))
+                              : ThemedColors.line(const Color(0xFFE5E7EB)),
                           width: 2,
                         ),
                       ),
@@ -279,8 +280,8 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: isActive
-                              ? Colors.white
-                              : const Color(0xFF6B7280),
+                              ? ThemedColors.fg(Colors.white)
+                              : ThemedColors.fg(const Color(0xFF6B7280)),
                         ),
                       ),
                     ),
@@ -315,10 +316,10 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: const Color(0xFFE5E7EB), width: 2),
+                    color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,16 +330,16 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(a.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF333333))),
+                                color: ThemedColors.fg(const Color(0xFF333333)))),
                         const SizedBox(height: 6),
                         Text('Due: ${a.dueDate}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF6B7280))),
+                                color: ThemedColors.fg(const Color(0xFF6B7280)))),
                       ],
                     ),
                   ),
@@ -380,10 +381,10 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
     return Center(
       child: Text(
         'No ${label.isNotEmpty ? '$label ' : ''}assignments found',
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: Color(0xFF9CA3AF)),
+            color: ThemedColors.fg(const Color(0xFF9CA3AF))),
       ),
     );
   }

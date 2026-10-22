@@ -28,6 +28,7 @@ import '../../app_router.dart';
 import '../../services/saved_text_service.dart';
 import '../../services/stt_service.dart';
 
+import '../../theme/themed_colors.dart';
 class SpeechToTextScreen extends StatefulWidget {
   const SpeechToTextScreen({super.key});
 
@@ -408,14 +409,14 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFF3E8FF),
-              Color(0xFFE8F4FD),
-              Color(0xFFD6F8E8),
+              ThemedColors.bg(const Color(0xFFF3E8FF)),
+              ThemedColors.bg(const Color(0xFFE8F4FD)),
+              ThemedColors.bg(const Color(0xFFD6F8E8)),
             ],
           ),
         ),
@@ -449,9 +450,9 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
                               ? '💡 Keep talking — pauses are fine!'
                               : '💡 Tip: tap the text to fix any word.',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF6B7280),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
                             height: 1.6,
                           ),
                         ),
@@ -475,10 +476,10 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.95),
+        color: ThemedColors.bg(Colors.white).withOpacity(0.95),
         border: Border(
           bottom:
-          BorderSide(color: const Color(0xFFE2E8F0).withOpacity(0.6)),
+          BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)).withOpacity(0.6)),
         ),
       ),
       child: Row(
@@ -488,13 +489,13 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          const Expanded(
+          Expanded(
             child: Text(
               'Speech to Text 🎤',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF333333),
+                color: ThemedColors.fg(const Color(0xFF333333)),
               ),
             ),
           ),
@@ -515,12 +516,12 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
     return Container(
       constraints: const BoxConstraints(minHeight: 240),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: _isRecording
               ? _recording.withOpacity(0.5)
-              : const Color(0xFFE5E7EB),
+              : ThemedColors.line(const Color(0xFFE5E7EB)),
           width: 2,
         ),
         boxShadow: [
@@ -530,7 +531,7 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
             offset: const Offset(0, 8),
           ),
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.08),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -551,52 +552,52 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
               keyboardType: TextInputType.multiline,
               textCapitalization: TextCapitalization.sentences,
               // Dyslexia-friendly: generous size and line spacing.
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
-                color: Color(0xFF333333),
+                color: ThemedColors.fg(const Color(0xFF333333)),
                 height: 1.8,
               ),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
                 hintText: 'Your words will appear here... ✨',
                 hintStyle: TextStyle(
                   fontSize: 18,
-                  color: Color(0xFF9CA3AF),
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                   fontStyle: FontStyle.italic,
                   height: 1.8,
                 ),
               ),
             ),
           ),
-          const Divider(height: 20, color: Color(0xFFF1F5F9)),
+          Divider(height: 20, color: ThemedColors.line(const Color(0xFFF1F5F9))),
           Row(
             children: [
               Text(
                 _wordCount == 1 ? '1 word' : '$_wordCount words',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF9CA3AF),
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                 ),
               ),
               const Spacer(),
               if (_hasText)
                 GestureDetector(
                   onTap: _handleClear,
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.backspace_outlined,
-                          size: 16, color: Color(0xFF9CA3AF)),
-                      SizedBox(width: 6),
+                          size: 16, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
+                      const SizedBox(width: 6),
                       Text(
                         'Clear',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF9CA3AF),
+                          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                         ),
                       ),
                     ],
@@ -679,8 +680,8 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: _isRecording
-                          ? [_recording, const Color(0xFFB91C1C)]
-                          : [_accent, const Color(0xFF7C3AED)],
+                          ? [_recording, ThemedColors.bg(const Color(0xFFB91C1C))]
+                          : [_accent, ThemedColors.bg(const Color(0xFF7C3AED))],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -695,19 +696,19 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
                     ],
                   ),
                   child: _checkingMic
-                      ? const Center(
+                      ? Center(
                     child: SizedBox(
                       width: 48,
                       height: 48,
                       child: CircularProgressIndicator(
-                        color: Colors.white,
+                        color: ThemedColors.bg(Colors.white),
                         strokeWidth: 4,
                       ),
                     ),
                   )
                       : Icon(
                     _isRecording ? Icons.stop_rounded : Icons.mic,
-                    color: Colors.white,
+                    color: ThemedColors.fg(Colors.white),
                     size: 80,
                   ),
                 ),
@@ -754,10 +755,10 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
   /// silent microphone is never left for the child to interpret.
   Widget _buildNotice() {
     final problem = _noticeIsProblem;
-    final accent = problem ? const Color(0xFFDC2626) : const Color(0xFFD97706);
+    final accent = problem ? ThemedColors.bg(const Color(0xFFDC2626)) : ThemedColors.bg(const Color(0xFFD97706));
     final background =
-    problem ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7);
-    final text = problem ? const Color(0xFF991B1B) : const Color(0xFF92400E);
+    problem ? ThemedColors.bg(const Color(0xFFFEE2E2)) : ThemedColors.bg(const Color(0xFFFEF3C7));
+    final text = problem ? ThemedColors.bg(const Color(0xFF991B1B)) : ThemedColors.bg(const Color(0xFF92400E));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -809,7 +810,7 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
               child: _actionButton(
                 icon: Icons.copy,
                 label: '📋 Copy',
-                colors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF4F46E5))],
                 onTap: enabled ? _handleCopy : null,
               ),
             ),
@@ -818,7 +819,7 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
               child: _actionButton(
                 icon: Icons.save_outlined,
                 label: '💾 Save',
-                colors: const [Color(0xFF10B981), Color(0xFF059669)],
+                colors: [ThemedColors.bg(const Color(0xFF10B981)), ThemedColors.bg(const Color(0xFF059669))],
                 onTap: enabled ? _handleSave : null,
               ),
             ),
@@ -828,7 +829,7 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
         _actionButton(
           icon: Icons.volume_up_rounded,
           label: '🔊 Read it back to me',
-          colors: const [Color(0xFFEC4899), Color(0xFFDB2777)],
+          colors: [ThemedColors.bg(const Color(0xFFEC4899)), ThemedColors.bg(const Color(0xFFDB2777))],
           onTap: enabled ? _handleUse : null,
         ),
       ],
@@ -860,14 +861,14 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: Colors.white, size: 20),
+              Icon(icon, color: ThemedColors.fg(Colors.white), size: 20),
               const SizedBox(width: 8),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: ThemedColors.fg(Colors.white),
                 ),
               ),
             ],
@@ -906,9 +907,9 @@ class _SavedNotesSheetState extends State<_SavedNotesSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: Column(
@@ -920,31 +921,31 @@ class _SavedNotesSheetState extends State<_SavedNotesSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
+                color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             '📖 My Saved Notes',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF333333),
+              color: ThemedColors.fg(const Color(0xFF333333)),
             ),
           ),
           const SizedBox(height: 16),
           if (_notes.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
               child: Text(
                 "Nothing saved yet.\nDictate something and tap Save! 💾",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
                   height: 1.6,
-                  color: Color(0xFF9CA3AF),
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                 ),
               ),
             )
@@ -958,9 +959,9 @@ class _SavedNotesSheetState extends State<_SavedNotesSheet> {
                   final note = _notes[index];
                   return Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF9FAFB),
+                      color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                     ),
                     child: ListTile(
                       onTap: () => widget.onOpen(note),
@@ -968,23 +969,23 @@ class _SavedNotesSheetState extends State<_SavedNotesSheet> {
                           borderRadius: BorderRadius.circular(14)),
                       title: Text(
                         note.title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF333333),
+                          color: ThemedColors.fg(const Color(0xFF333333)),
                         ),
                       ),
                       subtitle: Text(
                         '${note.wordCount} words · ${_formatDate(note.savedAt)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF9CA3AF),
+                          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                         ),
                       ),
                       trailing: IconButton(
                         tooltip: 'Delete',
-                        icon: const Icon(Icons.delete_outline,
-                            color: Color(0xFFDC2626)),
+                        icon: Icon(Icons.delete_outline,
+                            color: ThemedColors.fg(const Color(0xFFDC2626))),
                         onPressed: () => _delete(note),
                       ),
                     ),

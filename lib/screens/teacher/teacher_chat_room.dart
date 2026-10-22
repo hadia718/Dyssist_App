@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'teacher_inbox_screen.dart';
 
+import '../../theme/themed_colors.dart';
 class ChatMessage {
   final int id;
   final String type;
@@ -186,7 +187,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F1E8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F1E8)),
       body: SafeArea(
         child: Stack(
           children: [
@@ -194,21 +195,21 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
               children: [
                 // Header
                 Container(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Row(
                     children: [
                       GestureDetector(
                         onTap: widget.onBack,
-                        child: const Icon(Icons.arrow_back,
-                            size: 24, color: Color(0xFF2D3748)),
+                        child: Icon(Icons.arrow_back,
+                            size: 24, color: ThemedColors.fg(const Color(0xFF2D3748))),
                       ),
                       const SizedBox(width: 8),
                       Container(
                         width: 40,
                         height: 40,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE0E7FF),
+                        decoration: BoxDecoration(
+                          color: ThemedColors.bg(const Color(0xFFE0E7FF)),
                           shape: BoxShape.circle,
                         ),
                         child: Center(
@@ -224,17 +225,17 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                         children: [
                           Text(
                             widget.parent.parentName,
-                            style: const TextStyle(
-                              color: Color(0xFF333333),
+                            style: TextStyle(
+                              color: ThemedColors.fg(const Color(0xFF333333)),
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const Text(
+                          Text(
                             'Teacher Consultation',
                             style: TextStyle(
                               fontSize: 14,
-                              color: Color(0xFF6B7280),
+                              color: ThemedColors.fg(const Color(0xFF6B7280)),
                             ),
                           ),
                         ],
@@ -257,14 +258,14 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 24, vertical: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE2E8F0),
+                              color: ThemedColors.bg(const Color(0xFFE2E8F0)),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               _todayLabel(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
-                                color: Color(0xFF718096),
+                                color: ThemedColors.fg(const Color(0xFF718096)),
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -304,9 +305,9 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                               ),
                               child: Text(
                                 msg.time,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(0xFF9CA3AF),
+                                  color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                                 ),
                               ),
                             ),
@@ -322,32 +323,32 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 24, vertical: 12),
-                    color: const Color(0xFFFEF2F2),
+                    color: ThemedColors.bg(const Color(0xFFFEF2F2)),
                     child: Row(
                       children: [
                         Container(
                           width: 12,
                           height: 12,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEF4444),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFFEF4444)),
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text(
+                        Text(
                           'Recording',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF991B1B),
+                            color: ThemedColors.fg(const Color(0xFF991B1B)),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           _formatRecordingTime(_recordingDuration),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF991B1B),
+                            color: ThemedColors.fg(const Color(0xFF991B1B)),
                           ),
                         ),
                       ],
@@ -356,7 +357,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
 
                 // Input Bar
                 Container(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
@@ -367,15 +368,15 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
+                            color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                             shape: BoxShape.circle,
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
                               '+',
                               style: TextStyle(
                                 fontSize: 22,
-                                color: Color(0xFF6B7280),
+                                color: ThemedColors.fg(const Color(0xFF6B7280)),
                                 fontWeight: FontWeight.w300,
                               ),
                             ),
@@ -386,9 +387,9 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF9FAFB),
+                            color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0))),
                           ),
                           child: Row(
                             children: [
@@ -405,10 +406,10 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                                   style: const TextStyle(fontSize: 15),
                                 ),
                               ),
-                              const Padding(
-                                padding: EdgeInsets.only(right: 12),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 12),
                                 child: Icon(Icons.bar_chart,
-                                    size: 20, color: Color(0xFF9CA3AF)),
+                                    size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                               ),
                             ],
                           ),
@@ -422,16 +423,16 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                           height: 40,
                           decoration: BoxDecoration(
                             color: _isRecording
-                                ? const Color(0xFFFEE2E2)
-                                : const Color(0xFFF3F4F6),
+                                ? ThemedColors.bg(const Color(0xFFFEE2E2))
+                                : ThemedColors.bg(const Color(0xFFF3F4F6)),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.mic,
                             size: 20,
                             color: _isRecording
-                                ? const Color(0xFFEF4444)
-                                : const Color(0xFF6B7280),
+                                ? ThemedColors.fg(const Color(0xFFEF4444))
+                                : ThemedColors.fg(const Color(0xFF6B7280)),
                           ),
                         ),
                       ),
@@ -443,12 +444,12 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                         child: Container(
                           width: 44,
                           height: 44,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF6366F1),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFF6366F1)),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.send,
-                              size: 20, color: Colors.white),
+                          child: Icon(Icons.send,
+                              size: 20, color: ThemedColors.fg(Colors.white)),
                         ),
                       ),
                     ],
@@ -462,16 +463,16 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
               GestureDetector(
                 onTap: () => setState(() => _showAttachmentMenu = false),
                 child: Container(
-                  color: Colors.black.withValues(alpha: 0.4),
+                  color: ThemedColors.bg(Colors.black).withValues(alpha: 0.4),
                 ),
               ),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: ThemedColors.bg(Colors.white),
                     borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(24)),
+                    const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                   padding: const EdgeInsets.all(24),
                   child: Column(
@@ -481,15 +482,15 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                         width: 48,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
+                          color: ThemedColors.bg(const Color(0xFFE2E8F0)),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                       const SizedBox(height: 24),
                       _AttachmentOption(
                         icon: Icons.camera_alt_outlined,
-                        iconBgColor: const Color(0xFFE3F2FD),
-                        iconColor: const Color(0xFF6366F1),
+                        iconBgColor: ThemedColors.bg(const Color(0xFFE3F2FD)),
+                        iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
                         title: 'Camera',
                         subtitle: 'Take a photo',
                         onTap: () =>
@@ -498,8 +499,8 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                       const SizedBox(height: 12),
                       _AttachmentOption(
                         icon: Icons.image_outlined,
-                        iconBgColor: const Color(0xFFFEF3C7),
-                        iconColor: const Color(0xFFF59E0B),
+                        iconBgColor: ThemedColors.bg(const Color(0xFFFEF3C7)),
+                        iconColor: ThemedColors.bg(const Color(0xFFF59E0B)),
                         title: 'Photo Library',
                         subtitle: 'Choose from gallery',
                         onTap: () =>
@@ -513,16 +514,16 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
+                            color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
                               'Cancel',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF6B7280),
+                                color: ThemedColors.fg(const Color(0xFF6B7280)),
                               ),
                             ),
                           ),
@@ -544,7 +545,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isTeacher ? const Color(0xFF6366F1) : const Color(0xFFE8E8E8),
+          color: isTeacher ? ThemedColors.bg(const Color(0xFF6366F1)) : ThemedColors.bg(const Color(0xFFE8E8E8)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -552,7 +553,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
           children: [
             Icon(Icons.play_arrow,
                 size: 24,
-                color: isTeacher ? Colors.white : const Color(0xFF6366F1)),
+                color: isTeacher ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF6366F1))),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -563,7 +564,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color:
-                    isTeacher ? Colors.white : const Color(0xFF333333),
+                    isTeacher ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF333333)),
                   ),
                 ),
                 Text(
@@ -571,8 +572,8 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
                   style: TextStyle(
                     fontSize: 12,
                     color: isTeacher
-                        ? Colors.white.withValues(alpha: 0.7)
-                        : const Color(0xFF6B7280),
+                        ? ThemedColors.fg(Colors.white).withValues(alpha: 0.7)
+                        : ThemedColors.fg(const Color(0xFF6B7280)),
                   ),
                 ),
               ],
@@ -594,10 +595,10 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
           errorBuilder: (_, __, ___) => Container(
             width: 200,
             height: 150,
-            color: const Color(0xFFF7FAFC),
-            child: const Center(
+            color: ThemedColors.bg(const Color(0xFFF7FAFC)),
+            child: Center(
               child: Icon(Icons.image_outlined,
-                  size: 40, color: Color(0xFF9CA3AF)),
+                  size: 40, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
             ),
           ),
         )
@@ -605,16 +606,16 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
           width: 160,
           height: 100,
           decoration: BoxDecoration(
-            color: const Color(0xFFF7FAFC),
+            color: ThemedColors.bg(const Color(0xFFF7FAFC)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: const Color(0xFFCBD5E0),
+                color: ThemedColors.line(const Color(0xFFCBD5E0)),
                 style: BorderStyle.solid),
           ),
-          child: const Center(
+          child: Center(
             child: Text('Image',
                 style: TextStyle(
-                    fontSize: 12, color: Color(0xFF718096))),
+                    fontSize: 12, color: ThemedColors.fg(const Color(0xFF718096)))),
           ),
         ),
       );
@@ -624,7 +625,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color:
-        isTeacher ? const Color(0xFF6366F1) : const Color(0xFFE8E8E8),
+        isTeacher ? ThemedColors.bg(const Color(0xFF6366F1)) : ThemedColors.bg(const Color(0xFFE8E8E8)),
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(20),
           topRight: const Radius.circular(20),
@@ -641,7 +642,7 @@ class _TeacherChatRoomState extends State<TeacherChatRoom> {
         style: TextStyle(
           fontSize: 15,
           height: 1.5,
-          color: isTeacher ? Colors.white : const Color(0xFF333333),
+          color: isTeacher ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF333333)),
         ),
       ),
     );
@@ -672,7 +673,7 @@ class _AttachmentOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFF9FAFB),
+          color: ThemedColors.bg(const Color(0xFFF9FAFB)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -692,17 +693,17 @@ class _AttachmentOption extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333),
+                    color: ThemedColors.fg(const Color(0xFF333333)),
                   ),
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: Color(0xFF6B7280),
+                    color: ThemedColors.fg(const Color(0xFF6B7280)),
                   ),
                 ),
               ],

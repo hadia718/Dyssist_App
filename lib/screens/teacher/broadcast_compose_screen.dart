@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
+import '../../theme/themed_colors.dart';
 class Parent {
   final String id;
   final String name;
@@ -100,7 +101,7 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
       body: Stack(
         children: [
           SafeArea(
@@ -130,11 +131,11 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981),
+              color: ThemedColors.bg(const Color(0xFF10B981)),
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF10B981).withOpacity(0.3),
+                  color: ThemedColors.bg(const Color(0xFF10B981)).withOpacity(0.3),
                   blurRadius: 32,
                   offset: const Offset(0, 8),
                 ),
@@ -147,8 +148,8 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
                 const SizedBox(width: 8),
                 Text(
                   'Broadcast sent to ${recipients.length} parent${recipients.length != 1 ? 's' : ''}!',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: ThemedColors.fg(Colors.white),
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
                   ),
@@ -164,7 +165,7 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.all(16),
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -172,13 +173,13 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
             children: [
               GestureDetector(
                 onTap: widget.onBack,
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 24),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 24),
                 ),
               ),
               const SizedBox(width: 8),
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -186,14 +187,14 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333),
+                      color: ThemedColors.fg(const Color(0xFF333333)),
                     ),
                   ),
                   Text(
                     'Message will be sent individually',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF6B7280),
+                      color: ThemedColors.fg(const Color(0xFF6B7280)),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -212,15 +213,15 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
+                    color: ThemedColors.bg(const Color(0xFFFEE2E2)),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
+                  child: Text(
                     'No recipients selected',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF991B1B),
+                      color: ThemedColors.fg(const Color(0xFF991B1B)),
                     ),
                   ),
                 ),
@@ -237,7 +238,7 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFDBEAFE),
+        color: ThemedColors.bg(const Color(0xFFDBEAFE)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -247,16 +248,16 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
           const SizedBox(width: 6),
           Text(
             recipient.name.split(' ')[0],
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1E40AF),
+              color: ThemedColors.fg(const Color(0xFF1E40AF)),
             ),
           ),
           const SizedBox(width: 6),
           GestureDetector(
             onTap: () => _removeRecipient(recipient.id),
-            child: const Icon(Icons.close, size: 16, color: Color(0xFF1E40AF)),
+            child: Icon(Icons.close, size: 16, color: ThemedColors.fg(const Color(0xFF1E40AF))),
           ),
         ],
       ),
@@ -268,11 +269,11 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
       padding: const EdgeInsets.all(16),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.1),
               blurRadius: 3,
               offset: const Offset(0, 1),
             ),
@@ -284,46 +285,46 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
           children: [
             TextField(
               controller: _subjectController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Subject (e.g., Tomorrow\'s Field Trip)...',
                 border: InputBorder.none,
                 hintStyle: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF6B7280),
+                  color: ThemedColors.fg(const Color(0xFF6B7280)),
                 ),
                 contentPadding: EdgeInsets.zero,
               ),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF333333),
+                color: ThemedColors.fg(const Color(0xFF333333)),
               ),
             ),
-            const Divider(height: 24, color: Color(0xFFE5E7EB)),
+            Divider(height: 24, color: ThemedColors.line(const Color(0xFFE5E7EB))),
             Expanded(
               child: TextField(
                 controller: _messageController,
                 maxLines: null,
                 expands: true,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Write your announcement here...',
                   border: InputBorder.none,
                   hintStyle: TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF9CA3AF),
+                    color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                   ),
                   contentPadding: EdgeInsets.zero,
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   height: 1.6,
-                  color: Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                 ),
               ),
             ),
-            const Divider(height: 24, color: Color(0xFFE5E7EB)),
+            Divider(height: 24, color: ThemedColors.line(const Color(0xFFE5E7EB))),
             Row(
               children: [
                 _buildToolButton(
@@ -342,7 +343,7 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
                   icon: _isRecording ? Icons.stop : Icons.mic,
                   label: _isRecording ? 'Stop' : 'Voice',
                   onTap: _handleVoiceRecord,
-                  iconColor: _isRecording ? Colors.red : const Color(0xFF6B7280),
+                  iconColor: _isRecording ? ThemedColors.bg(Colors.red) : ThemedColors.fg(const Color(0xFF6B7280)),
                 ),
                 const Spacer(),
                 GestureDetector(
@@ -356,30 +357,30 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
                       decoration: BoxDecoration(
                         color: _messageController.text.trim().isEmpty ||
                             _isAIEnhancing
-                            ? const Color(0xFFF3F4F6)
-                            : const Color(0xFFFEF3C7),
+                            ? ThemedColors.bg(const Color(0xFFF3F4F6))
+                            : ThemedColors.bg(const Color(0xFFFEF3C7)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         children: [
                           _isAIEnhancing
-                              ? const SizedBox(
+                              ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Color(0xFF92400E),
+                              color: ThemedColors.bg(const Color(0xFF92400E)),
                             ),
                           )
-                              : const Icon(Icons.auto_awesome,
-                              size: 16, color: Color(0xFF92400E)),
+                              : Icon(Icons.auto_awesome,
+                              size: 16, color: ThemedColors.fg(const Color(0xFF92400E))),
                           const SizedBox(width: 6),
-                          const Text(
+                          Text(
                             'AI Enhance',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF92400E),
+                              color: ThemedColors.fg(const Color(0xFF92400E)),
                             ),
                           ),
                         ],
@@ -411,10 +412,10 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF6B7280),
+                color: ThemedColors.fg(const Color(0xFF6B7280)),
               ),
             ),
           ],
@@ -426,9 +427,9 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
   Widget _buildFooter() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Column(
         children: [
@@ -439,9 +440,9 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
               onPressed: _isValid ? _handleSend : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor:
-                _isValid ? const Color(0xFF6366F1) : const Color(0xFFE5E7EB),
+                _isValid ? ThemedColors.bg(const Color(0xFF6366F1)) : ThemedColors.bg(const Color(0xFFE5E7EB)),
                 foregroundColor:
-                _isValid ? Colors.white : const Color(0xFF9CA3AF),
+                _isValid ? ThemedColors.bg(Colors.white) : ThemedColors.fg(const Color(0xFF9CA3AF)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -468,7 +469,7 @@ class _BroadcastComposeScreenState extends State<BroadcastComposeScreen> {
             width: 134,
             height: 5,
             decoration: BoxDecoration(
-              color: const Color(0xFFD1D5DB),
+              color: ThemedColors.bg(const Color(0xFFD1D5DB)),
               borderRadius: BorderRadius.circular(100),
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/activity_service.dart';
 import '../services/recommendation_api_service.dart';
 
+import '../theme/themed_colors.dart';
 /// The home screen's snapshot of where the child is up to.
 ///
 /// Given a [childId] it shows real activities at the real level the child has
@@ -212,15 +213,15 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
         Container(
           height: 220,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFFF0F9F4), Color(0xFFE8F4FD)],
+              colors: [ThemedColors.bg(const Color(0xFFF0F9F4)), ThemedColors.bg(const Color(0xFFE8F4FD))],
             ),
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.08),
+                color: ThemedColors.bg(Colors.black).withOpacity(0.08),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -248,7 +249,7 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
           _recommendedName == null
               ? '🗺️ Tap a station to explore!'
               : '⭐ Suggested next: $_recommendedName',
-          style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
           textAlign: TextAlign.center,
         ),
       ],
@@ -289,20 +290,20 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
 
     switch (status) {
       case 'completed':
-        borderColor = const Color(0xFF6FCF97);
-        sublabelColor = const Color(0xFF6FCF97);
+        borderColor = ThemedColors.bg(const Color(0xFF6FCF97));
+        sublabelColor = ThemedColors.bg(const Color(0xFF6FCF97));
         break;
       case 'current':
-        borderColor = const Color(0xFFF59E0B);
-        sublabelColor = const Color(0xFFF59E0B);
+        borderColor = ThemedColors.bg(const Color(0xFFF59E0B));
+        sublabelColor = ThemedColors.bg(const Color(0xFFF59E0B));
         break;
       default:
-        borderColor = const Color(0xFF9CA3AF);
-        sublabelColor = const Color(0xFF9CA3AF);
+        borderColor = ThemedColors.fg(const Color(0xFF9CA3AF));
+        sublabelColor = ThemedColors.fg(const Color(0xFF9CA3AF));
         break;
     }
 
-    if (isRecommended) borderColor = const Color(0xFF6366F1);
+    if (isRecommended) borderColor = ThemedColors.bg(const Color(0xFF6366F1));
 
     return GestureDetector(
       onTap: () => widget.onStationClick?.call(station['id'], status),
@@ -321,10 +322,10 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                   animation: _bounceAnim,
                   builder: (context, child) => Transform.translate(
                     offset: Offset(0, _bounceAnim.value),
-                    child: const Center(
+                    child: Center(
                       child: Icon(
                         Icons.location_pin,
-                        color: Color(0xFFFF6B6B),
+                        color: ThemedColors.fg(const Color(0xFFFF6B6B)),
                         size: 28,
                       ),
                     ),
@@ -337,13 +338,13 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
               width: 90,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: borderColor, width: 3),
                 boxShadow: isCurrent
                     ? [
                   BoxShadow(
-                    color: const Color(0xFFF59E0B).withOpacity(0.25),
+                    color: ThemedColors.bg(const Color(0xFFF59E0B)).withOpacity(0.25),
                     blurRadius: 0,
                     spreadRadius: 4,
                   ),
@@ -357,10 +358,10 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                   const SizedBox(height: 4),
                   Text(
                     station['name'],
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333),
+                      color: ThemedColors.fg(const Color(0xFF333333)),
                     ),
                     textAlign: TextAlign.center,
                     maxLines: 2,
@@ -387,13 +388,13 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                 child: Container(
                   width: 22,
                   height: 22,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: ThemedColors.bg(Colors.white),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.check_circle,
-                      color: Color(0xFF6FCF97), size: 20),
+                  child: Icon(Icons.check_circle,
+                      color: ThemedColors.fg(const Color(0xFF6FCF97)), size: 20),
                 ),
               ),
 
@@ -404,13 +405,13 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                 child: Container(
                   width: 22,
                   height: 22,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: ThemedColors.bg(Colors.white),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.lock,
-                      color: Color(0xFF9CA3AF), size: 16),
+                  child: Icon(Icons.lock,
+                      color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 16),
                 ),
               ),
 
@@ -421,12 +422,12 @@ class _LearningPathPreviewState extends State<LearningPathPreview>
                 child: Container(
                   width: 22,
                   height: 22,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF6366F1),
+                  decoration: BoxDecoration(
+                    color: ThemedColors.bg(const Color(0xFF6366F1)),
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.star, color: Colors.white, size: 13),
+                  child: Icon(Icons.star, color: ThemedColors.fg(Colors.white), size: 13),
                 ),
               ),
           ],
@@ -440,7 +441,7 @@ class _DashedLinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFC5D9E8)
+      ..color = ThemedColors.bg(const Color(0xFFC5D9E8))
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 

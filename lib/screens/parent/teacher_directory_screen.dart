@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app_router.dart';
 
+import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
 // Data model
 // ─────────────────────────────────────────
@@ -48,10 +49,10 @@ class TeacherDirectoryScreen extends StatelessWidget {
   // Initials avatar color per teacher
   Color _avatarColor(String id) {
     switch (id) {
-      case '1': return const Color(0xFF9B7BB3);
-      case '2': return const Color(0xFF5B9BD5);
-      case '3': return const Color(0xFF10B981);
-      default:  return const Color(0xFF6366F1);
+      case '1': return ThemedColors.fg(const Color(0xFF9B7BB3));
+      case '2': return ThemedColors.bg(const Color(0xFF5B9BD5));
+      case '3': return ThemedColors.bg(const Color(0xFF10B981));
+      default:  return ThemedColors.bg(const Color(0xFF6366F1));
     }
   }
 
@@ -67,13 +68,13 @@ class TeacherDirectoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF8FAFC)),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(context),
-            const Divider(height: 1, color: Color(0xFFE5E7EB)),
+            Divider(height: 1, color: ThemedColors.line(const Color(0xFFE5E7EB))),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
@@ -97,30 +98,30 @@ class TeacherDirectoryScreen extends StatelessWidget {
   // ─────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 16),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back,
-                color: Color(0xFF2D3748), size: 24),
+            icon: Icon(Icons.arrow_back,
+                color: ThemedColors.fg(const Color(0xFF2D3748)), size: 24),
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          const Column(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Messages',
                   style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333))),
-              SizedBox(height: 2),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
+              const SizedBox(height: 2),
               Text("Alex's Support Team",
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF6B7280))),
+                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
         ],
@@ -136,10 +137,10 @@ class TeacherDirectoryScreen extends StatelessWidget {
     final initials = _initials(teacher.name);
 
     return Material(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       borderRadius: BorderRadius.circular(16),
       elevation: 0,
-      shadowColor: Colors.black.withOpacity(0.08),
+      shadowColor: ThemedColors.bg(Colors.black).withOpacity(0.08),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
@@ -155,7 +156,7 @@ class TeacherDirectoryScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.06),
+                color: ThemedColors.bg(Colors.black).withOpacity(0.06),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -194,10 +195,10 @@ class TeacherDirectoryScreen extends StatelessWidget {
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
+                          color: ThemedColors.bg(const Color(0xFFEF4444)),
                           shape: BoxShape.circle,
                           border: Border.all(
-                              color: Colors.white, width: 2),
+                              color: ThemedColors.line(Colors.white), width: 2),
                         ),
                       ),
                     ),
@@ -210,20 +211,20 @@ class TeacherDirectoryScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(teacher.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF333333))),
+                            color: ThemedColors.fg(const Color(0xFF333333)))),
                     const SizedBox(height: 4),
                     Text(teacher.role,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF6B7280))),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right,
-                  color: Color(0xFF9CA3AF), size: 24),
+              Icon(Icons.chevron_right,
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 24),
             ],
           ),
         ),

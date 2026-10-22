@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'app_router.dart';
 import 'theme/app_theme.dart';
 import 'providers/font_provider.dart';
+import 'providers/accessibility_provider.dart';
 
 
 Future<void> main() async {
@@ -27,9 +28,16 @@ Future<void> main() async {
 
   final initialRoute = await _getInitialRoute();
 
+  final accessibility = AccessibilityProvider.instance;
+  final userId = Supabase.instance.client.auth.currentUser?.id;
+  if (userId != null) await accessibility.loadAdult(userId);
+
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => FontProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FontProvider()),
+        ChangeNotifierProvider.value(value: accessibility),
+      ],
       child: MyApp(initialRoute: initialRoute),
     ),
   );
@@ -112,6 +120,12 @@ class _DyssistAppState extends State<DyssistApp> {
   StreamSubscription<Uri>? _linkSubscription;
 
   bool _handlingDeepLink = false;
+  AppColorTheme? _lastTheme;
+
+  static void _rebuildAll(Element el) {
+    el.markNeedsBuild();
+    el.visitChildren(_rebuildAll);
+  }
 
   @override
   void initState() {
@@ -219,16 +233,44 @@ class _DyssistAppState extends State<DyssistApp> {
 
   @override
   Widget build(BuildContext context) {
-    // YOUR CODE: Fetching the dynamic font family
-    final fontFamily = context.watch<FontProvider>().fontFamily;
+    // Child or adult display preferences, whichever applies right now.
+    final prefs = context.watch<AccessibilityProvider>().active;
+    final fontFamily = prefs.fontFamily;
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: 'Dyssist',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.getLight(fontFamily: fontFamily),
-      darkTheme: AppTheme.getDark(fontFamily: fontFamily),
+      // Colour themes only change screens that use Theme colours; screens
+      // with their own fixed colours keep them.
+      theme: switch (prefs.theme) {
+        AppColorTheme.light => AppTheme.getLight(fontFamily: fontFamily),
+        AppColorTheme.dark => AppTheme.getDark(fontFamily: fontFamily),
+        AppColorTheme.pastel => AppTheme.getPastel(fontFamily: fontFamily),
+        AppColorTheme.highContrast =>
+          AppTheme.getHighContrast(fontFamily: fontFamily),
+      },
       themeMode: ThemeMode.light,
+      builder: (context, child) {
+        // Screens read their colours from ThemedColors while building, so
+        // when the colour theme changes every screen is rebuilt once.
+        if (_lastTheme != prefs.theme) {
+          final first = _lastTheme == null;
+          _lastTheme = prefs.theme;
+          if (!first) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final root = _navigatorKey.currentContext;
+              if (root is Element) _rebuildAll(root);
+            });
+          }
+        }
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(prefs.textScale),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       initialRoute: widget.initialRoute,
       onGenerateRoute: AppRouter.generateRoute,
     );

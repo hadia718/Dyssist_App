@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Data Models ──────────────────────────────────────────────────────────────
 
 class StudentSubmission {
@@ -84,7 +85,7 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: ThemedColors.bg(Colors.white),
       body: SafeArea(
         child: Column(
           children: [
@@ -115,9 +116,9 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
       ),
       child: Row(
         children: [
@@ -127,12 +128,12 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
-              child: const Icon(Icons.arrow_back,
-                  size: 18, color: Color(0xFF6B7280)),
+              child: Icon(Icons.arrow_back,
+                  size: 18, color: ThemedColors.fg(const Color(0xFF6B7280))),
             ),
           ),
           const SizedBox(width: 12),
@@ -142,19 +143,19 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
               children: [
                 Text(
                   widget.assignment.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333)),
+                      color: ThemedColors.fg(const Color(0xFF333333))),
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${widget.assignment.group} · Due ${widget.assignment.dueDate}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF6B7280)),
+                      color: ThemedColors.fg(const Color(0xFF6B7280))),
                 ),
               ],
             ),
@@ -171,32 +172,32 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
       children: [
         Expanded(child: _statCard(
           icon: Icons.check_circle,
-          iconColor: const Color(0xFF059669),
+          iconColor: ThemedColors.bg(const Color(0xFF059669)),
           value: '$_turnedIn',
           label: 'Turned In',
-          bg: const Color(0xFFD1FAE5),
-          border: const Color(0xFFBBF7D0),
-          textColor: const Color(0xFF065F46),
+          bg: ThemedColors.bg(const Color(0xFFD1FAE5)),
+          border: ThemedColors.bg(const Color(0xFFBBF7D0)),
+          textColor: ThemedColors.bg(const Color(0xFF065F46)),
         )),
         const SizedBox(width: 10),
         Expanded(child: _statCard(
           icon: Icons.error,
-          iconColor: const Color(0xFFDC2626),
+          iconColor: ThemedColors.bg(const Color(0xFFDC2626)),
           value: '$_missing',
           label: 'Missing',
-          bg: const Color(0xFFFEE2E2),
-          border: const Color(0xFFFCA5A5),
-          textColor: const Color(0xFF991B1B),
+          bg: ThemedColors.bg(const Color(0xFFFEE2E2)),
+          border: ThemedColors.bg(const Color(0xFFFCA5A5)),
+          textColor: ThemedColors.bg(const Color(0xFF991B1B)),
         )),
         const SizedBox(width: 10),
         Expanded(child: _statCard(
           icon: Icons.emoji_events,
-          iconColor: const Color(0xFF6366F1),
+          iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
           value: '$_graded',
           label: 'Graded',
-          bg: const Color(0xFFE0E7FF),
-          border: const Color(0xFFC7D2FE),
-          textColor: const Color(0xFF4338CA),
+          bg: ThemedColors.bg(const Color(0xFFE0E7FF)),
+          border: ThemedColors.bg(const Color(0xFFC7D2FE)),
+          textColor: ThemedColors.bg(const Color(0xFF4338CA)),
         )),
       ],
     );
@@ -231,7 +232,7 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 22, color: iconColor),
@@ -261,12 +262,12 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -277,16 +278,16 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Completion Progress',
+              Text('Completion Progress',
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               Text('$pct%',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF6366F1))),
+                      color: ThemedColors.fg(const Color(0xFF6366F1)))),
             ],
           ),
           const SizedBox(height: 12),
@@ -299,9 +300,9 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
               child: LinearProgressIndicator(
                 value: value,
                 minHeight: 12,
-                backgroundColor: const Color(0xFFE5E7EB),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFF6366F1)),
+                backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                    ThemedColors.bg(const Color(0xFF6366F1))),
               ),
             ),
           ),
@@ -316,12 +317,12 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -332,10 +333,10 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
         children: [
           Text(
             'Student Roster (${widget.assignment.totalStudents})',
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF333333)),
+                color: ThemedColors.fg(const Color(0xFF333333))),
           ),
           const SizedBox(height: 16),
           ..._students.asMap().entries.map((e) => Padding(
@@ -349,8 +350,8 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
 
   Widget _studentRow(StudentSubmission s, int index) {
     final isSelected = _selectedStudentId == s.id;
-    final statusBg     = s.turnedIn ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2);
-    final statusBorder = s.turnedIn ? const Color(0xFFBBF7D0) : const Color(0xFFFCA5A5);
+    final statusBg     = s.turnedIn ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2));
+    final statusBorder = s.turnedIn ? ThemedColors.bg(const Color(0xFFBBF7D0)) : ThemedColors.bg(const Color(0xFFFCA5A5));
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -368,13 +369,13 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFFF5F3FF)
-                : const Color(0xFFF9FAFB),
+                ? ThemedColors.bg(const Color(0xFFF5F3FF))
+                : ThemedColors.bg(const Color(0xFFF9FAFB)),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFF8B5CF6)
-                  : const Color(0xFFE5E7EB),
+                  ? ThemedColors.line(const Color(0xFF8B5CF6))
+                  : ThemedColors.line(const Color(0xFFE5E7EB)),
               width: 2,
             ),
           ),
@@ -401,10 +402,10 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(s.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333)),
+                            color: ThemedColors.fg(const Color(0xFF333333))),
                         overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 4),
                     if (s.turnedIn) ...[
@@ -414,26 +415,26 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD1FAE5),
+                              color: ThemedColors.bg(const Color(0xFFD1FAE5)),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                  color: const Color(0xFFBBF7D0),
+                                  color: ThemedColors.line(const Color(0xFFBBF7D0)),
                                   width: 2),
                             ),
-                            child: const Text('✓ Turned In',
+                            child: Text('✓ Turned In',
                                 style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF065F46))),
+                                    color: ThemedColors.fg(const Color(0xFF065F46)))),
                           ),
                           const SizedBox(width: 6),
                           if (s.submittedAt != null)
                             Flexible(
                               child: Text(s.submittedAt!,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11,
-                                      color: Color(0xFF6B7280))),
+                                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
                             ),
                         ],
                       ),
@@ -442,16 +443,16 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
+                          color: ThemedColors.bg(const Color(0xFFFEE2E2)),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: const Color(0xFFFCA5A5), width: 2),
+                              color: ThemedColors.line(const Color(0xFFFCA5A5)), width: 2),
                         ),
-                        child: const Text('! Missing',
+                        child: Text('! Missing',
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF991B1B))),
+                                color: ThemedColors.fg(const Color(0xFF991B1B)))),
                       ),
                     ],
                   ],
@@ -469,12 +470,12 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: s.turnedIn && s.score != null
-                            ? const Color(0xFF6366F1)
-                            : const Color(0xFF9CA3AF)),
+                            ? ThemedColors.fg(const Color(0xFF6366F1))
+                            : ThemedColors.fg(const Color(0xFF9CA3AF))),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right,
-                      size: 20, color: Color(0xFF9CA3AF)),
+                  Icon(Icons.chevron_right,
+                      size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                 ],
               ),
             ],

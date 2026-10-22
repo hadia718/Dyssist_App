@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
 enum UserRole { child, parent, teacher, admin, school }
@@ -80,27 +81,27 @@ const _mockUsers = [
 
 Map<String, dynamic> _roleConfig(UserRole role) {
   switch (role) {
-    case UserRole.child:   return {'color': const Color(0xFF6366F1), 'label': 'Student', 'bg': const Color(0xFFEEF2FF)};
-    case UserRole.parent:  return {'color': const Color(0xFF8B5CF6), 'label': 'Parent',  'bg': const Color(0xFFF3E8FF)};
-    case UserRole.teacher: return {'color': const Color(0xFF10B981), 'label': 'Teacher', 'bg': const Color(0xFFD1FAE5)};
-    case UserRole.admin:   return {'color': const Color(0xFFF59E0B), 'label': 'Admin',   'bg': const Color(0xFFFEF3C7)};
-    case UserRole.school:  return {'color': const Color(0xFF3B82F6), 'label': 'School',  'bg': const Color(0xFFDBEAFE)};
+    case UserRole.child:   return {'color': ThemedColors.bg(const Color(0xFF6366F1)), 'label': 'Student', 'bg': ThemedColors.bg(const Color(0xFFEEF2FF))};
+    case UserRole.parent:  return {'color': ThemedColors.bg(const Color(0xFF8B5CF6)), 'label': 'Parent',  'bg': ThemedColors.bg(const Color(0xFFF3E8FF))};
+    case UserRole.teacher: return {'color': ThemedColors.bg(const Color(0xFF10B981)), 'label': 'Teacher', 'bg': ThemedColors.bg(const Color(0xFFD1FAE5))};
+    case UserRole.admin:   return {'color': ThemedColors.bg(const Color(0xFFF59E0B)), 'label': 'Admin',   'bg': ThemedColors.bg(const Color(0xFFFEF3C7))};
+    case UserRole.school:  return {'color': ThemedColors.bg(const Color(0xFF3B82F6)), 'label': 'School',  'bg': ThemedColors.bg(const Color(0xFFDBEAFE))};
   }
 }
 
 Map<String, dynamic> _statusConfig(UserStatus status) {
   switch (status) {
-    case UserStatus.active:    return {'color': const Color(0xFF10B981), 'label': 'Active'};
-    case UserStatus.flagged:   return {'color': const Color(0xFFEF4444), 'label': 'Flagged'};
-    case UserStatus.pending:   return {'color': const Color(0xFFF59E0B), 'label': 'Pending'};
-    case UserStatus.suspended: return {'color': const Color(0xFF6B7280), 'label': 'Suspended'};
+    case UserStatus.active:    return {'color': ThemedColors.bg(const Color(0xFF10B981)), 'label': 'Active'};
+    case UserStatus.flagged:   return {'color': ThemedColors.bg(const Color(0xFFEF4444)), 'label': 'Flagged'};
+    case UserStatus.pending:   return {'color': ThemedColors.bg(const Color(0xFFF59E0B)), 'label': 'Pending'};
+    case UserStatus.suspended: return {'color': ThemedColors.fg(const Color(0xFF6B7280)), 'label': 'Suspended'};
   }
 }
 
 Color _engagementColor(int score) {
-  if (score >= 80) return const Color(0xFF10B981);
-  if (score >= 50) return const Color(0xFFF59E0B);
-  return const Color(0xFFEF4444);
+  if (score >= 80) return ThemedColors.bg(const Color(0xFF10B981));
+  if (score >= 50) return ThemedColors.bg(const Color(0xFFF59E0B));
+  return ThemedColors.bg(const Color(0xFFEF4444));
 }
 
 // ─── Main Widget ──────────────────────────────────────────────────────────────
@@ -146,7 +147,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     return Stack(
       children: [
         Container(
-          color: const Color(0xFFF1F3F9),
+          color: ThemedColors.bg(const Color(0xFFF1F3F9)),
           child: Column(
             children: [
               _buildHeader(),
@@ -173,32 +174,32 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     ];
 
     return Container(
-      color: const Color(0xFFF1F3F9),
+      color: ThemedColors.bg(const Color(0xFFF1F3F9)),
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('👥 User Management Console',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
+          Text('👥 User Management Console',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
 
           // Search
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
-              boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
+              border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
+              boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x0A000000)), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: TextField(
               onChanged: (v) => setState(() => _searchQuery = v),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFF333333)),
-              decoration: const InputDecoration(
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333))),
+              decoration: InputDecoration(
                 hintText: 'Search by Name, Email, or School...',
-                hintStyle: TextStyle(color: Color(0xFF9CA3AF)),
-                prefixIcon: Icon(Icons.search, color: Color(0xFF9CA3AF)),
+                hintStyle: TextStyle(color: ThemedColors.fg(const Color(0xFF9CA3AF))),
+                prefixIcon: Icon(Icons.search, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
@@ -217,17 +218,17 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isActive ? const Color(0xFF6366F1) : Colors.white,
+                        color: isActive ? ThemedColors.bg(const Color(0xFF6366F1)) : ThemedColors.bg(Colors.white),
                         borderRadius: BorderRadius.circular(12),
-                        border: isActive ? null : Border.all(color: const Color(0xFFE5E7EB), width: 2),
-                        boxShadow: isActive ? [const BoxShadow(color: Color(0x4D6366F1), blurRadius: 12, offset: Offset(0, 4))] : null,
+                        border: isActive ? null : Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
+                        boxShadow: isActive ? [BoxShadow(color: ThemedColors.bg(const Color(0x4D6366F1)), blurRadius: 12, offset: const Offset(0, 4))] : null,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(f.$3, size: 16, color: isActive ? Colors.white : const Color(0xFF333333)),
+                          Icon(f.$3, size: 16, color: isActive ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF333333))),
                           const SizedBox(width: 6),
-                          Text(f.$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isActive ? Colors.white : const Color(0xFF333333))),
+                          Text(f.$2, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isActive ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF333333)))),
                         ],
                       ),
                     ),
@@ -238,16 +239,16 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981),
+                      color: ThemedColors.bg(const Color(0xFF10B981)),
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [BoxShadow(color: Color(0x4D10B981), blurRadius: 12, offset: Offset(0, 4))],
+                      boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x4D10B981)), blurRadius: 12, offset: const Offset(0, 4))],
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add, size: 16, color: Colors.white),
-                        SizedBox(width: 6),
-                        Text('Create New User', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                        Icon(Icons.add, size: 16, color: ThemedColors.fg(Colors.white)),
+                        const SizedBox(width: 6),
+                        Text('Create New User', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
                       ],
                     ),
                   ),
@@ -267,26 +268,26 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(16),
-          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4))],
+          boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x14000000)), blurRadius: 16, offset: const Offset(0, 4))],
         ),
         child: users.isEmpty
-            ? const Center(
+            ? Center(
           child: Padding(
-            padding: EdgeInsets.all(48),
+            padding: const EdgeInsets.all(48),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.people_outline, size: 64, color: Color(0xFFD1D5DB)),
-              SizedBox(height: 12),
-              Text('No users found', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
-              SizedBox(height: 6),
-              Text('Try adjusting your filters or search query', style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+              Icon(Icons.people_outline, size: 64, color: ThemedColors.fg(const Color(0xFFD1D5DB))),
+              const SizedBox(height: 12),
+              Text('No users found', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              const SizedBox(height: 6),
+              Text('Try adjusting your filters or search query', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
             ]),
           ),
         )
             : ListView.separated(
           itemCount: users.length,
-          separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF3F4F6)),
+          separatorBuilder: (_, __) => Divider(height: 1, color: ThemedColors.line(const Color(0xFFF3F4F6))),
           itemBuilder: (context, index) => _UserRow(
             user: users[index],
             showMenu: _actionMenuUser == users[index].id,
@@ -330,8 +331,8 @@ class _UserRow extends StatelessWidget {
                 Container(
                   width: 48, height: 48,
                   decoration: BoxDecoration(color: role['bg'] as Color, shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2))],
+                    border: Border.all(color: ThemedColors.line(Colors.white), width: 3),
+                    boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x1A000000)), blurRadius: 8, offset: const Offset(0, 2))],
                   ),
                   child: Center(child: Text(user.avatar, style: const TextStyle(fontSize: 22))),
                 ),
@@ -339,7 +340,7 @@ class _UserRow extends StatelessWidget {
                   bottom: -2, right: -2,
                   child: Container(
                     width: 16, height: 16,
-                    decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle,
+                    decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), shape: BoxShape.circle,
                         border: Border.all(color: status['color'] as Color, width: 2)),
                   ),
                 ),
@@ -353,7 +354,7 @@ class _UserRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    Flexible(child: Text(user.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333)), overflow: TextOverflow.ellipsis)),
+                    Flexible(child: Text(user.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))), overflow: TextOverflow.ellipsis)),
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -362,10 +363,10 @@ class _UserRow extends StatelessWidget {
                     ),
                   ]),
                   const SizedBox(height: 2),
-                  Text(user.dyssistId, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF6B7280), fontFamily: 'monospace')),
+                  Text(user.dyssistId, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)), fontFamily: 'monospace')),
                   if (user.linkedAccount != null) ...[
                     const SizedBox(height: 2),
-                    Text(user.linkedAccount!, style: const TextStyle(fontSize: 12, color: Color(0xFF333333)), overflow: TextOverflow.ellipsis),
+                    Text(user.linkedAccount!, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF333333))), overflow: TextOverflow.ellipsis),
                   ],
                 ],
               ),
@@ -387,7 +388,7 @@ class _UserRow extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: user.engagementScore / 100,
                         minHeight: 6,
-                        backgroundColor: const Color(0xFFF3F4F6),
+                        backgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
                         valueColor: AlwaysStoppedAnimation(_engagementColor(user.engagementScore)),
                       ),
                     ),
@@ -431,7 +432,7 @@ class _ActionMenu extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
-            child: const Icon(Icons.more_vert, size: 20, color: Color(0xFF6B7280)),
+            child: Icon(Icons.more_vert, size: 20, color: ThemedColors.fg(const Color(0xFF6B7280))),
           ),
         ),
         if (show)
@@ -443,16 +444,16 @@ class _ActionMenu extends StatelessWidget {
               child: Container(
                 width: 200,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _menuItem(Icons.person_outline, 'Open Full Profile', const Color(0xFF333333), () { onCloseMenu(); onOpenProfile(); }),
-                    _menuItem(Icons.lock_outline, 'Reset Password', const Color(0xFF333333), onCloseMenu),
-                    _menuItem(Icons.person_off_outlined, 'Suspend User', const Color(0xFFEF4444), onCloseMenu),
+                    _menuItem(Icons.person_outline, 'Open Full Profile', ThemedColors.fg(const Color(0xFF333333)), () { onCloseMenu(); onOpenProfile(); }),
+                    _menuItem(Icons.lock_outline, 'Reset Password', ThemedColors.fg(const Color(0xFF333333)), onCloseMenu),
+                    _menuItem(Icons.person_off_outlined, 'Suspend User', ThemedColors.bg(const Color(0xFFEF4444)), onCloseMenu),
                   ],
                 ),
               ),
@@ -490,34 +491,34 @@ class _UserProfileModal extends StatelessWidget {
 
     return Stack(
       children: [
-        GestureDetector(onTap: onClose, child: Container(color: Colors.black54)),
+        GestureDetector(onTap: onClose, child: Container(color: ThemedColors.bg(Colors.black54))),
         Positioned.fill(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Material(
               borderRadius: BorderRadius.circular(24),
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               child: Column(
                 children: [
                   // Header
                   Container(
                     padding: const EdgeInsets.fromLTRB(24, 20, 16, 16),
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Color(0xFFF3F4F6), width: 2)),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFF3F4F6)), width: 2)),
                     ),
                     child: Row(
                       children: [
                         Expanded(child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('User Profile: ${user.name}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
-                            Text(user.dyssistId, style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                            Text('User Profile: ${user.name}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
+                            Text(user.dyssistId, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                           ],
                         )),
                         GestureDetector(
                           onTap: onClose,
-                          child: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(8)),
-                              child: const Icon(Icons.close, size: 20, color: Color(0xFF6B7280))),
+                          child: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF3F4F6)), borderRadius: BorderRadius.circular(8)),
+                              child: Icon(Icons.close, size: 20, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                         ),
                       ],
                     ),
@@ -534,16 +535,16 @@ class _UserProfileModal extends StatelessWidget {
                             width: double.infinity,
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF9FAFB),
+                              color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                              border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                             ),
                             child: Column(children: [
                               Container(
                                 width: 90, height: 90,
                                 decoration: BoxDecoration(color: role['bg'] as Color, shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 4),
-                                  boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 16, offset: Offset(0, 4))],
+                                  border: Border.all(color: ThemedColors.line(Colors.white), width: 4),
+                                  boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x1A000000)), blurRadius: 16, offset: const Offset(0, 4))],
                                 ),
                                 child: Center(child: Text(user.avatar, style: const TextStyle(fontSize: 40))),
                               ),
@@ -581,15 +582,15 @@ class _UserProfileModal extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: ThemedColors.bg(Colors.white),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                              border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('📊 Activity Completion vs Peer Average',
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                Text('📊 Activity Completion vs Peer Average',
+                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                                 const SizedBox(height: 16),
                                 _HorizontalBarChart(
                                   userValue: user.activityCompletion,
@@ -605,27 +606,27 @@ class _UserProfileModal extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: ThemedColors.bg(Colors.white),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                              border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(children: [
-                                  Icon(Icons.warning_amber_outlined, size: 20, color: Color(0xFFEF4444)),
-                                  SizedBox(width: 8),
-                                  Text('Flagged AI Interactions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                Row(children: [
+                                  Icon(Icons.warning_amber_outlined, size: 20, color: ThemedColors.fg(const Color(0xFFEF4444))),
+                                  const SizedBox(width: 8),
+                                  Text('Flagged AI Interactions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                                 ]),
                                 const SizedBox(height: 12),
                                 if (user.flaggedInteractions.isEmpty)
-                                  const Center(child: Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 20),
+                                  Center(child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 20),
                                     child: Column(children: [
-                                      Icon(Icons.shield_outlined, size: 48, color: Color(0xFF10B981)),
-                                      SizedBox(height: 8),
-                                      Text('No Issues Detected', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
-                                      Text('This user has a clean activity record', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                                      Icon(Icons.shield_outlined, size: 48, color: ThemedColors.fg(const Color(0xFF10B981))),
+                                      const SizedBox(height: 8),
+                                      Text('No Issues Detected', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF10B981)))),
+                                      Text('This user has a clean activity record', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                                     ]),
                                   ))
                                 else
@@ -639,21 +640,21 @@ class _UserProfileModal extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0F9FF),
+                                color: ThemedColors.bg(const Color(0xFFF0F9FF)),
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFBAE6FD), width: 2),
+                                border: Border.all(color: ThemedColors.line(const Color(0xFFBAE6FD)), width: 2),
                               ),
                               child: Row(
                                 children: [
                                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    const Text('🔗 Linked Account', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                    Text('🔗 Linked Account', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                                     const SizedBox(height: 4),
-                                    Text(user.linkedAccountType ?? '', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-                                    Text(user.linkedAccount!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                    Text(user.linkedAccountType ?? '', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                                    Text(user.linkedAccount!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                                   ])),
                                   ElevatedButton(
                                     onPressed: () {},
-                                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                                    style: ElevatedButton.styleFrom(backgroundColor: ThemedColors.bg(const Color(0xFF3B82F6)), foregroundColor: ThemedColors.fg(Colors.white), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                                     child: const Text('View Account', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                   ),
                                 ],
@@ -668,9 +669,9 @@ class _UserProfileModal extends StatelessWidget {
                   // Footer
                   Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF9FAFB),
-                      border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+                    decoration: BoxDecoration(
+                      color: ThemedColors.bg(const Color(0xFFF9FAFB)),
+                      border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
                     ),
                     child: SizedBox(
                       width: double.infinity,
@@ -679,8 +680,8 @@ class _UserProfileModal extends StatelessWidget {
                         icon: const Icon(Icons.message_outlined, size: 20),
                         label: const Text('Initiate Audit / Message User', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
-                          foregroundColor: Colors.white,
+                          backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                          foregroundColor: ThemedColors.fg(Colors.white),
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -700,22 +701,22 @@ class _UserProfileModal extends StatelessWidget {
   Widget _infoRow(IconData icon, String label, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: Row(children: [
-      Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(8)),
-          child: Icon(icon, size: 16, color: const Color(0xFF6366F1))),
+      Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEEF2FF)), borderRadius: BorderRadius.circular(8)),
+          child: Icon(icon, size: 16, color: ThemedColors.fg(const Color(0xFF6366F1)))),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF9CA3AF))),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333)), overflow: TextOverflow.ellipsis),
+        Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
+        Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))), overflow: TextOverflow.ellipsis),
       ])),
     ]),
   );
 
   Widget _statCard(String label, String value) => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+    decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
     child: Column(children: [
-      Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF6366F1))),
-      Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+      Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF6366F1)))),
+      Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
     ]),
   );
 }
@@ -731,11 +732,11 @@ class _FlagCard extends StatelessWidget {
     Color bg, border, textColor;
     switch (flag.severity) {
       case FlagSeverity.high:
-        bg = const Color(0xFFFEE2E2); border = const Color(0xFFFCA5A5); textColor = const Color(0xFFDC2626); break;
+        bg = ThemedColors.bg(const Color(0xFFFEE2E2)); border = ThemedColors.bg(const Color(0xFFFCA5A5)); textColor = ThemedColors.bg(const Color(0xFFDC2626)); break;
       case FlagSeverity.medium:
-        bg = const Color(0xFFFED7AA); border = const Color(0xFFFDBA74); textColor = const Color(0xFFC2410C); break;
+        bg = ThemedColors.bg(const Color(0xFFFED7AA)); border = ThemedColors.bg(const Color(0xFFFDBA74)); textColor = ThemedColors.bg(const Color(0xFFC2410C)); break;
       case FlagSeverity.low:
-        bg = const Color(0xFFFEF3C7); border = const Color(0xFFFCD34D); textColor = const Color(0xFFD97706); break;
+        bg = ThemedColors.bg(const Color(0xFFFEF3C7)); border = ThemedColors.bg(const Color(0xFFFCD34D)); textColor = ThemedColors.bg(const Color(0xFFD97706)); break;
     }
 
     return Container(
@@ -748,13 +749,13 @@ class _FlagCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(color: textColor, borderRadius: BorderRadius.circular(4)),
-            child: Text(flag.severity.name.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+            child: Text(flag.severity.name.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
           ),
         ]),
         const SizedBox(height: 6),
-        Text(flag.description, style: const TextStyle(fontSize: 12, color: Color(0xFF333333))),
+        Text(flag.description, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 4),
-        Text(flag.date, style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+        Text(flag.date, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
       ]),
     );
   }
@@ -771,9 +772,9 @@ class _HorizontalBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      _bar(userName, userValue, const Color(0xFF6366F1)),
+      _bar(userName, userValue, ThemedColors.bg(const Color(0xFF6366F1))),
       const SizedBox(height: 10),
-      _bar('Peer Average', peerValue, const Color(0xFFD1D5DB)),
+      _bar('Peer Average', peerValue, ThemedColors.bg(const Color(0xFFD1D5DB))),
     ]);
   }
 
@@ -781,7 +782,7 @@ class _HorizontalBarChart extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         Text('$value%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
       ]),
       const SizedBox(height: 6),
@@ -790,7 +791,7 @@ class _HorizontalBarChart extends StatelessWidget {
         child: LinearProgressIndicator(
           value: value / 100,
           minHeight: 28,
-          backgroundColor: const Color(0xFFF3F4F6),
+          backgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
           valueColor: AlwaysStoppedAnimation(color),
         ),
       ),
@@ -808,30 +809,30 @@ class _CreateUserModal extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        GestureDetector(onTap: onClose, child: Container(color: Colors.black54)),
+        GestureDetector(onTap: onClose, child: Container(color: ThemedColors.bg(Colors.black54))),
         Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Material(
               borderRadius: BorderRadius.circular(24),
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               child: Padding(
                 padding: const EdgeInsets.all(28),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      const Text('Create New User', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
-                      GestureDetector(onTap: onClose, child: const Icon(Icons.close, color: Color(0xFF6B7280))),
+                      Text('Create New User', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
+                      GestureDetector(onTap: onClose, child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ]),
                     const SizedBox(height: 32),
-                    const Text('User creation form would go here...', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)), textAlign: TextAlign.center),
+                    Text('User creation form would go here...', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))), textAlign: TextAlign.center),
                     const SizedBox(height: 32),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: onClose,
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        style: ElevatedButton.styleFrom(backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)), foregroundColor: ThemedColors.fg(Colors.white), elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                         child: const Text('Create User', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                       ),
                     ),

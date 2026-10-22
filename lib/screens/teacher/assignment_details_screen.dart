@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../widgets/assignments_detail_view.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Data Model ───────────────────────────────────────────────────────────────
 
 enum AssignmentStatus { completed, inProgress, notStarted }
@@ -68,9 +69,9 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
 
   Color _statusColor(AssignmentStatus s) {
     switch (s) {
-      case AssignmentStatus.completed:  return const Color(0xFF10B981);
-      case AssignmentStatus.inProgress: return const Color(0xFF6366F1);
-      case AssignmentStatus.notStarted: return const Color(0xFF9CA3AF);
+      case AssignmentStatus.completed:  return ThemedColors.bg(const Color(0xFF10B981));
+      case AssignmentStatus.inProgress: return ThemedColors.bg(const Color(0xFF6366F1));
+      case AssignmentStatus.notStarted: return ThemedColors.fg(const Color(0xFF9CA3AF));
     }
   }
 
@@ -84,11 +85,11 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
 
   Color _categoryColor(String category) {
     switch (category) {
-      case 'Reading':     return const Color(0xFFE8F4FD);
-      case 'Phonics':     return const Color(0xFFF3E8FF);
-      case 'Vocabulary':  return const Color(0xFFD1FAE5);
-      case 'Spelling':    return const Color(0xFFFEF3C7);
-      default:            return const Color(0xFFF3F4F6);
+      case 'Reading':     return ThemedColors.bg(const Color(0xFFE8F4FD));
+      case 'Phonics':     return ThemedColors.bg(const Color(0xFFF3E8FF));
+      case 'Vocabulary':  return ThemedColors.bg(const Color(0xFFD1FAE5));
+      case 'Spelling':    return ThemedColors.bg(const Color(0xFFFEF3C7));
+      default:            return ThemedColors.bg(const Color(0xFFF3F4F6));
     }
   }
 
@@ -100,7 +101,7 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF8F9FC)),
       body: SafeArea(
         child: Column(
           children: [
@@ -126,15 +127,15 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
+                          backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12)),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        child: const Text(
+                        child: Text(
                           'View All Assignments',
                           style: TextStyle(
-                              color: Colors.white,
+                              color: ThemedColors.fg(Colors.white),
                               fontSize: 15,
                               fontWeight: FontWeight.w600),
                         ),
@@ -163,14 +164,14 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
     return Container(
       height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
         boxShadow: [
           BoxShadow(
-            color: Color(0x0D000000),
+            color: ThemedColors.bg(const Color(0x0D000000)),
             blurRadius: 3,
-            offset: Offset(0, 1),
+            offset: const Offset(0, 1),
           ),
         ],
       ),
@@ -184,8 +185,8 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
               width: 48,
               height: 48,
               alignment: Alignment.center,
-              child: const Icon(Icons.arrow_back,
-                  size: 24, color: Color(0xFF6366F1)),
+              child: Icon(Icons.arrow_back,
+                  size: 24, color: ThemedColors.fg(const Color(0xFF6366F1))),
             ),
           ),
           const SizedBox(width: 12),
@@ -195,18 +196,18 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Today's Assignments",
                   style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333)),
+                      color: ThemedColors.fg(const Color(0xFF333333))),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$_remaining assignment${_remaining == 1 ? '' : 's'} remaining',
-                  style: const TextStyle(
-                      fontSize: 14, color: Color(0xFF6B7280)),
+                  style: TextStyle(
+                      fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
                 ),
               ],
             ),
@@ -227,14 +228,14 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEFEFE),
+          color: ThemedColors.bg(const Color(0xFFFEFEFE)),
           borderRadius: BorderRadius.circular(16),
-          border: const Border(
-            left: BorderSide(color: Color(0xFF6366F1), width: 4),
+          border: Border(
+            left: BorderSide(color: ThemedColors.line(const Color(0xFF6366F1)), width: 4),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.08),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -243,27 +244,27 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Overall Progress',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333)),
+                  color: ThemedColors.fg(const Color(0xFF333333))),
             ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [
+              children: [
                 Text('60% Complete',
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF6B7280))),
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 Text('2/3 Completed',
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF6B7280))),
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
             const SizedBox(height: 8),
@@ -276,18 +277,18 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                 child: LinearProgressIndicator(
                   value: value,
                   minHeight: 14,
-                  backgroundColor: const Color(0xFFE5E7EB),
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF6366F1)),
+                  backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                      ThemedColors.bg(const Color(0xFF6366F1))),
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               "Great progress! Complete 1 more assignment to finish today's work.",
               style: TextStyle(
                   fontSize: 14,
-                  color: Color(0xFF6B7280),
+                  color: ThemedColors.fg(const Color(0xFF6B7280)),
                   height: 1.6),
             ),
           ],
@@ -310,12 +311,12 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEFEFE),
+          color: ThemedColors.bg(const Color(0xFFFEFEFE)),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.08),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -338,10 +339,10 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(a.category,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF333333))),
+                          color: ThemedColors.fg(const Color(0xFF333333)))),
                 ),
                 // Status badge
                 Container(
@@ -377,10 +378,10 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
             // ── Title ─────────────────────────────────────────────────
             Text(
               a.title,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                   height: 1.4),
             ),
 
@@ -389,12 +390,12 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
             // ── Time estimate ─────────────────────────────────────────
             Row(
               children: [
-                const Icon(Icons.access_time,
-                    size: 16, color: Color(0xFF9CA3AF)),
+                Icon(Icons.access_time,
+                    size: 16, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                 const SizedBox(width: 4),
                 Text(a.estimatedTime,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF9CA3AF))),
+                    style: TextStyle(
+                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
               ],
             ),
 
@@ -405,13 +406,13 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('${a.progress}% complete',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF6B7280))),
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 if (a.status == AssignmentStatus.completed)
-                  const Icon(Icons.check_circle,
-                      size: 20, color: Color(0xFF10B981)),
+                  Icon(Icons.check_circle,
+                      size: 20, color: ThemedColors.fg(const Color(0xFF10B981))),
               ],
             ),
             const SizedBox(height: 8),
@@ -424,7 +425,7 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                 child: LinearProgressIndicator(
                   value: value,
                   minHeight: 10,
-                  backgroundColor: const Color(0xFFE5E7EB),
+                  backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
                   valueColor: AlwaysStoppedAnimation<Color>(color),
                 ),
               ),
@@ -435,14 +436,14 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
               const SizedBox(height: 12),
               RichText(
                 text: TextSpan(
-                  style: const TextStyle(
-                      fontSize: 14, color: Color(0xFF9CA3AF)),
+                  style: TextStyle(
+                      fontSize: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   children: [
                     const TextSpan(text: 'AI Score: '),
                     TextSpan(
                       text: '${a.aiScore}/10',
-                      style: const TextStyle(
-                          color: Color(0xFF6366F1),
+                      style: TextStyle(
+                          color: ThemedColors.fg(const Color(0xFF6366F1)),
                           fontWeight: FontWeight.w600),
                     ),
                   ],
@@ -463,11 +464,11 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
                   a.status == AssignmentStatus.completed
-                      ? const Color(0xFFF3F4F6)
+                      ? ThemedColors.bg(const Color(0xFFF3F4F6))
                       : a.status == AssignmentStatus.inProgress
-                      ? const Color(0xFF6366F1)
-                      : const Color(0xFF9CA3AF),
-                  disabledBackgroundColor: const Color(0xFFF3F4F6),
+                      ? ThemedColors.bg(const Color(0xFF6366F1))
+                      : ThemedColors.fg(const Color(0xFF9CA3AF)),
+                  disabledBackgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
@@ -481,8 +482,8 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                           : Icons.play_arrow_rounded,
                       size: 20,
                       color: a.status == AssignmentStatus.completed
-                          ? const Color(0xFF6B7280)
-                          : Colors.white,
+                          ? ThemedColors.fg(const Color(0xFF6B7280))
+                          : ThemedColors.fg(Colors.white),
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -496,8 +497,8 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                           fontWeight: FontWeight.w600,
                           color: a.status ==
                               AssignmentStatus.completed
-                              ? const Color(0xFF6B7280)
-                              : Colors.white),
+                              ? ThemedColors.fg(const Color(0xFF6B7280))
+                              : ThemedColors.fg(Colors.white)),
                     ),
                   ],
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/recommendation_api_service.dart';
 import 'recommendation_card.dart';
 
+import '../theme/themed_colors.dart';
 // ─── Data Model ───────────────────────────────────────────────────────────────
 
 class Assignment {
@@ -191,7 +192,7 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
     final inProgress = _allAssignments.where((a) => a.progress > 0 && a.progress < 100).length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F1E8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F1E8)),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -209,12 +210,12 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
                       // Back button
                       TextButton.icon(
                         onPressed: widget.onBack,
-                        icon: const Icon(Icons.arrow_back,
-                            size: 22, color: Color(0xFF2D3748)),
-                        label: const Text(
+                        icon: Icon(Icons.arrow_back,
+                            size: 22, color: ThemedColors.fg(const Color(0xFF2D3748))),
+                        label: Text(
                           'Back to Dashboard',
                           style: TextStyle(
-                              fontSize: 16, color: Color(0xFF2D3748)),
+                              fontSize: 16, color: ThemedColors.fg(const Color(0xFF2D3748))),
                         ),
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
@@ -222,19 +223,19 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'All Assignments',
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF2D3748),
+                          color: ThemedColors.fg(const Color(0xFF2D3748)),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Complete overview of all assignments with AI insights',
                         style: TextStyle(
-                            fontSize: 14, color: Color(0xFF718096)),
+                            fontSize: 14, color: ThemedColors.fg(const Color(0xFF718096))),
                       ),
                     ],
                   ),
@@ -257,27 +258,27 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
                     _StatCard(
                         label: 'Total Assignments',
                         value: '$total',
-                        bg: const Color(0xFFFFFFFF),
-                        textColor: const Color(0xFF2D3748),
-                        labelColor: const Color(0xFF718096)),
+                        bg: ThemedColors.bg(const Color(0xFFFFFFFF)),
+                        textColor: ThemedColors.fg(const Color(0xFF2D3748)),
+                        labelColor: ThemedColors.fg(const Color(0xFF718096))),
                     _StatCard(
                         label: 'Complete',
                         value: '$complete',
-                        bg: const Color(0xFFE6F9F0),
-                        textColor: const Color(0xFF48BB78),
-                        labelColor: const Color(0xFF48BB78)),
+                        bg: ThemedColors.bg(const Color(0xFFE6F9F0)),
+                        textColor: ThemedColors.bg(const Color(0xFF48BB78)),
+                        labelColor: ThemedColors.bg(const Color(0xFF48BB78))),
                     _StatCard(
                         label: 'Incomplete',
                         value: '$incomplete',
-                        bg: const Color(0xFFF7FAFC),
-                        textColor: const Color(0xFF718096),
-                        labelColor: const Color(0xFF718096)),
+                        bg: ThemedColors.bg(const Color(0xFFF7FAFC)),
+                        textColor: ThemedColors.fg(const Color(0xFF718096)),
+                        labelColor: ThemedColors.fg(const Color(0xFF718096))),
                     _StatCard(
                         label: 'In Progress',
                         value: '$inProgress',
-                        bg: const Color(0xFFEEF2FF),
-                        textColor: const Color(0xFF6366F1),
-                        labelColor: const Color(0xFF6366F1)),
+                        bg: ThemedColors.bg(const Color(0xFFEEF2FF)),
+                        textColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                        labelColor: ThemedColors.bg(const Color(0xFF6366F1))),
                   ],
                 ),
               ),
@@ -297,20 +298,20 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
                       Color activeBg;
                       switch (filter) {
                         case AssignmentFilter.complete:
-                          activeColor = const Color(0xFF48BB78);
-                          activeBg   = const Color(0xFFE6F9F0);
+                          activeColor = ThemedColors.bg(const Color(0xFF48BB78));
+                          activeBg   = ThemedColors.bg(const Color(0xFFE6F9F0));
                           break;
                         case AssignmentFilter.inProgress:
-                          activeColor = const Color(0xFF6366F1);
-                          activeBg   = const Color(0xFFEEF2FF);
+                          activeColor = ThemedColors.bg(const Color(0xFF6366F1));
+                          activeBg   = ThemedColors.bg(const Color(0xFFEEF2FF));
                           break;
                         case AssignmentFilter.incomplete:
-                          activeColor = const Color(0xFF718096);
-                          activeBg   = const Color(0xFFF7FAFC);
+                          activeColor = ThemedColors.fg(const Color(0xFF718096));
+                          activeBg   = ThemedColors.bg(const Color(0xFFF7FAFC));
                           break;
                         default:
-                          activeColor = const Color(0xFF6366F1);
-                          activeBg   = const Color(0xFFEEF2FF);
+                          activeColor = ThemedColors.bg(const Color(0xFF6366F1));
+                          activeBg   = ThemedColors.bg(const Color(0xFFEEF2FF));
                       }
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
@@ -336,7 +337,7 @@ class _AssignmentsDetailViewState extends State<AssignmentsDetailView>
                                     : FontWeight.w400,
                                 color: isActive
                                     ? activeColor
-                                    : const Color(0xFF718096),
+                                    : ThemedColors.fg(const Color(0xFF718096)),
                               ),
                             ),
                           ),
@@ -453,11 +454,11 @@ class _AssignmentCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.06),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -472,19 +473,19 @@ class _AssignmentCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   assignment.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333)),
+                      color: ThemedColors.fg(const Color(0xFF333333))),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(
                 '${assignment.progress}%',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF5B9BD5)),
+                    color: ThemedColors.fg(const Color(0xFF5B9BD5))),
               ),
             ],
           ),
@@ -497,8 +498,8 @@ class _AssignmentCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: assignment.progress / 100,
               minHeight: 10,
-              backgroundColor: const Color(0xFFE5E7EB),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF5B9BD5)),
+              backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF5B9BD5))),
             ),
           ),
 
@@ -527,8 +528,8 @@ class _AssignmentCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF3E8),
-                border: Border.all(color: const Color(0xFFFDE4C8)),
+                color: ThemedColors.bg(const Color(0xFFFEF3E8)),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFFDE4C8))),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -542,19 +543,19 @@ class _AssignmentCard extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             'Mistakes & Recommendations',
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF333333)),
+                                color: ThemedColors.fg(const Color(0xFF333333))),
                           ),
                           Icon(
                             isExpanded
                                 ? Icons.keyboard_arrow_up_rounded
                                 : Icons.keyboard_arrow_down_rounded,
                             size: 22,
-                            color: const Color(0xFF6B7280),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
                           ),
                         ],
                       ),
@@ -569,36 +570,36 @@ class _AssignmentCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Divider(
-                              height: 1, color: Color(0xFFFDE4C8)),
+                          Divider(
+                              height: 1, color: ThemedColors.line(const Color(0xFFFDE4C8))),
                           const SizedBox(height: 10),
                           if (assignment.mistakes != null) ...[
-                            const Text('MISTAKES',
+                            Text('MISTAKES',
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF6B7280),
+                                    color: ThemedColors.fg(const Color(0xFF6B7280)),
                                     letterSpacing: 0.5)),
                             const SizedBox(height: 4),
                             Text(assignment.mistakes!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 14,
-                                    color: Color(0xFF4A5568),
+                                    color: ThemedColors.fg(const Color(0xFF4A5568)),
                                     height: 1.6)),
                             const SizedBox(height: 10),
                           ],
                           if (assignment.recommendations != null) ...[
-                            const Text('RECOMMENDATIONS',
+                            Text('RECOMMENDATIONS',
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF6B7280),
+                                    color: ThemedColors.fg(const Color(0xFF6B7280)),
                                     letterSpacing: 0.5)),
                             const SizedBox(height: 4),
                             Text(assignment.recommendations!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 14,
-                                    color: Color(0xFF4A5568),
+                                    color: ThemedColors.fg(const Color(0xFF4A5568)),
                                     height: 1.6)),
                           ],
                         ],
@@ -631,13 +632,13 @@ class _InfoChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return RichText(
       text: TextSpan(
-        style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+        style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
         children: [
           TextSpan(text: '$label: '),
           TextSpan(
             text: value,
-            style: const TextStyle(
-                fontWeight: FontWeight.w600, color: Color(0xFF333333)),
+            style: TextStyle(
+                fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
           ),
         ],
       ),

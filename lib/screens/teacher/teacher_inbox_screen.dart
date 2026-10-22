@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'teacher_chat_room.dart';
 import '../../screens/teacher/broadcast_compose_screen.dart';
 
+import '../../theme/themed_colors.dart';
 class ParentMessage {
   final String id;
   final String parentName;
@@ -91,13 +92,13 @@ class TeacherInboxScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: ThemedColors.bg(const Color(0xFFFAFAFA)),
       body: SafeArea(
         child: Column(
           children: [
             // Header
             Container(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -114,33 +115,33 @@ class TeacherInboxScreen extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withOpacity(0.1),
+                        color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.arrow_back,
-                          size: 20, color: Color(0xFF6366F1)),
+                      child: Icon(Icons.arrow_back,
+                          size: 20, color: ThemedColors.fg(const Color(0xFF6366F1))),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
                           '💬 Messages',
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333),
+                            color: ThemedColors.fg(const Color(0xFF333333)),
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
                           'Parent Communications',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF6B7280),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
                           ),
                         ),
                       ],
@@ -168,20 +169,20 @@ class TeacherInboxScreen extends StatelessWidget {
                     child: Container(
                       height: 48,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1),
+                        color: ThemedColors.bg(const Color(0xFF6366F1)),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.add, size: 20, color: Colors.white),
-                          SizedBox(width: 8),
+                          Icon(Icons.add, size: 20, color: ThemedColors.fg(Colors.white)),
+                          const SizedBox(width: 8),
                           Text(
                             'New Message',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              color: ThemedColors.fg(Colors.white),
                             ),
                           ),
                         ],
@@ -199,11 +200,11 @@ class TeacherInboxScreen extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: ThemedColors.bg(Colors.white),
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
+                              color: ThemedColors.bg(Colors.black).withValues(alpha: 0.08),
                               blurRadius: 3,
                               offset: const Offset(0, 1),
                             ),
@@ -217,8 +218,8 @@ class TeacherInboxScreen extends StatelessWidget {
                               height: 48,
                               decoration: BoxDecoration(
                                 color: message.hasUnread
-                                    ? const Color(0xFFE0E7FF)
-                                    : const Color(0xFFF3F4F6),
+                                    ? ThemedColors.bg(const Color(0xFFE0E7FF))
+                                    : ThemedColors.bg(const Color(0xFFF3F4F6)),
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
@@ -246,16 +247,16 @@ class TeacherInboxScreen extends StatelessWidget {
                                           fontWeight: message.hasUnread
                                               ? FontWeight.w700
                                               : FontWeight.w600,
-                                          color: const Color(0xFF333333),
+                                          color: ThemedColors.fg(const Color(0xFF333333)),
                                         ),
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
                                         '(${message.studentName})',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
-                                          color: Color(0xFF9CA3AF),
+                                          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                                         ),
                                       ),
                                     ],
@@ -271,8 +272,8 @@ class TeacherInboxScreen extends StatelessWidget {
                                           ? FontWeight.w500
                                           : FontWeight.w400,
                                       color: message.hasUnread
-                                          ? const Color(0xFF4B5563)
-                                          : const Color(0xFF6B7280),
+                                          ? ThemedColors.fg(const Color(0xFF4B5563))
+                                          : ThemedColors.fg(const Color(0xFF6B7280)),
                                     ),
                                   ),
                                 ],
@@ -287,10 +288,10 @@ class TeacherInboxScreen extends StatelessWidget {
                               children: [
                                 Text(
                                   message.time,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color: Color(0xFF9CA3AF),
+                                    color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                                   ),
                                 ),
                                 if (message.hasUnread) ...[
@@ -298,8 +299,8 @@ class TeacherInboxScreen extends StatelessWidget {
                                   Container(
                                     width: 10,
                                     height: 10,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFEF4444),
+                                    decoration: BoxDecoration(
+                                      color: ThemedColors.bg(const Color(0xFFEF4444)),
                                       shape: BoxShape.circle,
                                     ),
                                   ),

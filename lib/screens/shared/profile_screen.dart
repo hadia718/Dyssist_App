@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 
+import '../../theme/themed_colors.dart';
 class ProfileScreen extends StatefulWidget {
   final VoidCallback onBack;
 
@@ -43,7 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showPhotoOptions() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: ThemedColors.bg(Colors.white),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -53,19 +54,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Choose Photo Source',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF333333),
+                color: ThemedColors.fg(const Color(0xFF333333)),
               ),
             ),
             const SizedBox(height: 24),
             _photoOptionTile(
               icon: Icons.upload,
-              iconBg: const Color(0xFFEFF6FF),
-              iconColor: const Color(0xFF4A90E2),
+              iconBg: ThemedColors.bg(const Color(0xFFEFF6FF)),
+              iconColor: ThemedColors.bg(const Color(0xFF4A90E2)),
               title: 'Upload from Gallery',
               subtitle: 'Choose an existing photo',
               onTap: () => _pickImage(ImageSource.gallery),
@@ -73,8 +74,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 12),
             _photoOptionTile(
               icon: Icons.camera_alt,
-              iconBg: const Color(0xFFF0FDF4),
-              iconColor: const Color(0xFF10B981),
+              iconBg: ThemedColors.bg(const Color(0xFFF0FDF4)),
+              iconColor: ThemedColors.bg(const Color(0xFF10B981)),
               title: 'Take Photo with Camera',
               subtitle: 'Capture a new photo',
               onTap: () => _pickImage(ImageSource.camera),
@@ -99,8 +100,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+          color: ThemedColors.bg(Colors.white),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -116,14 +117,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333))),
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
                 const SizedBox(height: 2),
                 Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF6B7280))),
+                    style: TextStyle(
+                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           ],
@@ -140,8 +141,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       lastDate: DateTime.now(),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: Color(0xFF667eea),
+          colorScheme: ColorScheme.light(
+            primary: ThemedColors.bg(const Color(0xFF667eea)),
           ),
         ),
         child: child!,
@@ -168,7 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3F0),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F3F0)),
       body: Column(
         children: [
           _buildHeader(),
@@ -197,16 +198,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildHeader() {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF667eea),
-            Color(0xFF764ba2),
-            Color(0xFFf093fb),
+            ThemedColors.bg(const Color(0xFF667eea)),
+            ThemedColors.bg(const Color(0xFF764ba2)),
+            ThemedColors.bg(const Color(0xFFf093fb)),
           ],
-          stops: [0.0, 0.5, 1.0],
+          stops: const [0.0, 0.5, 1.0],
         ),
       ),
       child: SafeArea(
@@ -222,42 +223,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: ThemedColors.bg(Colors.white).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.arrow_back, color: Colors.white, size: 16),
-                      SizedBox(width: 6),
+                      Icon(Icons.arrow_back, color: ThemedColors.fg(Colors.white), size: 16),
+                      const SizedBox(width: 6),
                       Text('Back',
                           style:
-                          TextStyle(color: Colors.white, fontSize: 13)),
+                          TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 13)),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Profile Settings',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: ThemedColors.fg(Colors.white),
                   shadows: [
                     Shadow(
-                        color: Colors.black26,
-                        offset: Offset(0, 2),
+                        color: ThemedColors.bg(Colors.black26),
+                        offset: const Offset(0, 2),
                         blurRadius: 4)
                   ],
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Manage your personal information and preferences',
                 style: TextStyle(
                   fontSize: 13,
-                  color: Colors.white,
+                  color: ThemedColors.fg(Colors.white),
                 ),
               ),
             ],
@@ -274,11 +275,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: ThemedColors.bg(Colors.black).withValues(alpha: 0.06),
               blurRadius: 8,
               offset: const Offset(0, 2))
         ],
@@ -286,11 +287,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Profile Photo',
+          Text('Profile Photo',
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -301,17 +302,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _profilePhotoPath == null
-                      ? const Color(0xFFE2E8F0)
+                      ? ThemedColors.bg(const Color(0xFFE2E8F0))
                       : Colors.transparent,
                   border: Border.all(
-                      color: const Color(0xFF667eea), width: 3),
+                      color: ThemedColors.line(const Color(0xFF667eea)), width: 3),
                 ),
                 child: ClipOval(
                   child: _profilePhotoPath != null
                       ? Image.file(File(_profilePhotoPath!),
                       fit: BoxFit.cover)
-                      : const Icon(Icons.person,
-                      size: 48, color: Color(0xFF94A3B8)),
+                      : Icon(Icons.person,
+                      size: 48, color: ThemedColors.fg(const Color(0xFF94A3B8))),
                 ),
               ),
               const SizedBox(width: 20),
@@ -327,8 +328,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ? 'Change Photo'
                           : 'Add Photo'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF667eea),
-                        foregroundColor: Colors.white,
+                        backgroundColor: ThemedColors.bg(const Color(0xFF667eea)),
+                        foregroundColor: ThemedColors.fg(Colors.white),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                         padding: const EdgeInsets.symmetric(
@@ -338,10 +339,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Upload a profile photo to personalize your account',
                       style: TextStyle(
-                          fontSize: 13, color: Color(0xFF6B7280)),
+                          fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
                     ),
                   ],
                 ),
@@ -360,11 +361,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: ThemedColors.bg(Colors.black).withValues(alpha: 0.06),
               blurRadius: 8,
               offset: const Offset(0, 2))
         ],
@@ -372,11 +373,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Personal Information',
+          Text('Personal Information',
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 20),
           _buildTextField('Full Name', _nameController),
           const SizedBox(height: 16),
@@ -400,35 +401,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF333333))),
+                color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
           keyboardType: keyboardType,
-          style: const TextStyle(fontSize: 15, color: Color(0xFF333333)),
+          style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF333333))),
           decoration: InputDecoration(
             contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide:
-              const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+              BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide:
-              const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+              BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide:
-              const BorderSide(color: Color(0xFF667eea), width: 2),
+              BorderSide(color: ThemedColors.line(const Color(0xFF667eea)), width: 2),
             ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: ThemedColors.bg(Colors.white),
           ),
         ),
       ],
@@ -439,25 +440,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Gender',
+        Text('Gender',
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF333333))),
+                color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             borderRadius: BorderRadius.circular(12),
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: _gender,
               isExpanded: true,
-              style: const TextStyle(
-                  fontSize: 15, color: Color(0xFF333333)),
+              style: TextStyle(
+                  fontSize: 15, color: ThemedColors.fg(const Color(0xFF333333))),
               items: const [
                 DropdownMenuItem(value: 'male', child: Text('Male')),
                 DropdownMenuItem(value: 'female', child: Text('Female')),
@@ -479,11 +480,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Date of Birth',
+        Text('Date of Birth',
             style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF333333))),
+                color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 8),
         GestureDetector(
           onTap: _pickDate,
@@ -493,14 +494,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               border:
-              Border.all(color: const Color(0xFFE2E8F0), width: 2),
+              Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
               borderRadius: BorderRadius.circular(12),
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
             ),
             child: Text(
               _formatDate(_dateOfBirth),
-              style: const TextStyle(
-                  fontSize: 15, color: Color(0xFF333333)),
+              style: TextStyle(
+                  fontSize: 15, color: ThemedColors.fg(const Color(0xFF333333))),
             ),
           ),
         ),
@@ -517,8 +518,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: ElevatedButton(
             onPressed: _handleSave,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.white,
+              backgroundColor: ThemedColors.bg(const Color(0xFF10B981)),
+              foregroundColor: ThemedColors.fg(Colors.white),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -533,9 +534,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: OutlinedButton(
             onPressed: widget.onBack,
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF6B7280),
-              side: const BorderSide(
-                  color: Color(0xFFE2E8F0), width: 2),
+              foregroundColor: ThemedColors.fg(const Color(0xFF6B7280)),
+              side: BorderSide(
+                  color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(vertical: 14),

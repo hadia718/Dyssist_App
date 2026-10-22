@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../app_router.dart';
 import 'learn_tab.dart' show Activity, Difficulty;
+import '../theme/themed_colors.dart';
 // import 'activity_player_screen_overlay.dart'; // TODO: uncomment when ActivityPlayerOverlay.tsx is converted
 
 // ─── Data Model ──────────────────────────────────────────────────────────────
@@ -57,9 +58,9 @@ class _MapTabViewState extends State<MapTabView> {
 
   Color _stationColor(StationStatus s) {
     switch (s) {
-      case StationStatus.completed: return const Color(0xFF6FCF97);
-      case StationStatus.current:   return const Color(0xFFF59E0B);
-      case StationStatus.locked:    return const Color(0xFF9CA3AF);
+      case StationStatus.completed: return ThemedColors.bg(const Color(0xFF6FCF97));
+      case StationStatus.current:   return ThemedColors.bg(const Color(0xFFF59E0B));
+      case StationStatus.locked:    return ThemedColors.fg(const Color(0xFF9CA3AF));
     }
   }
 
@@ -68,7 +69,7 @@ class _MapTabViewState extends State<MapTabView> {
     return Stack(
       children: [
         Container(
-          color: const Color(0xFFF8F9FC),
+          color: ThemedColors.bg(const Color(0xFFF8F9FC)),
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
             child: Column(
@@ -78,7 +79,7 @@ class _MapTabViewState extends State<MapTabView> {
                   _BackButton(onBack: widget.onBack!),
                   const SizedBox(height: 4),
                 ],
-                _ProgressCard(stations: _stations),
+                const _ProgressCard(stations: _stations),
                 const SizedBox(height: 32),
                 _MapCanvas(
                   stations: _stations,
@@ -114,7 +115,7 @@ class _MapTabViewState extends State<MapTabView> {
                           points: s.points,
                           difficulty: Difficulty.easy,
                           isLocked: s.status == StationStatus.locked,
-                          color: const Color(0xFFD6E9F8),
+                          color: ThemedColors.bg(const Color(0xFFD6E9F8)),
 
 
                     ),
@@ -138,13 +139,13 @@ class _BackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: onBack,
-      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-          size: 18, color: Color(0xFF6366F1)),
-      label: const Text('Back',
+      icon: Icon(Icons.arrow_back_ios_new_rounded,
+          size: 18, color: ThemedColors.fg(const Color(0xFF6366F1))),
+      label: Text('Back',
           style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF6366F1))),
+              color: ThemedColors.fg(const Color(0xFF6366F1)))),
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -198,32 +199,32 @@ class _ProgressCardState extends State<_ProgressCard>
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+            gradient: LinearGradient(
+              colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
-              BoxShadow(color: Color(0x4D6366F1), blurRadius: 16, offset: Offset(0, 4))
+            boxShadow: [
+              BoxShadow(color: ThemedColors.bg(const Color(0x4D6366F1)), blurRadius: 16, offset: const Offset(0, 4))
             ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Your Progress',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+              Text('Your Progress',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
               const SizedBox(height: 12),
               Row(
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Completed',
-                          style: TextStyle(fontSize: 14, color: Colors.white, height: 1.4)),
+                      Text('Completed',
+                          style: TextStyle(fontSize: 14, color: ThemedColors.fg(Colors.white), height: 1.4)),
                       Text('$completed/$total',
-                          style: const TextStyle(
-                              fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white)),
+                          style: TextStyle(
+                              fontSize: 32, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
                     ],
                   ),
                   const SizedBox(width: 20),
@@ -233,8 +234,8 @@ class _ProgressCardState extends State<_ProgressCard>
                       child: LinearProgressIndicator(
                         value: completed / total,
                         minHeight: 12,
-                        backgroundColor: Colors.white.withOpacity(0.3),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                        backgroundColor: ThemedColors.bg(Colors.white).withOpacity(0.3),
+                        valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(Colors.white)),
                       ),
                     ),
                   ),
@@ -312,7 +313,7 @@ class _PathPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFC5D9E8)
+      ..color = ThemedColors.bg(const Color(0xFFC5D9E8))
       ..strokeWidth = 8
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -423,9 +424,9 @@ class _StationNodeState extends State<_StationNode>
                 right: 0,
                 child: ScaleTransition(
                   scale: _pulse,
-                  child: const Center(
+                  child: Center(
                     child: Icon(Icons.location_pin,
-                        size: 36, color: Color(0xFFFF6B6B)),
+                        size: 36, color: ThemedColors.fg(const Color(0xFFFF6B6B))),
                   ),
                 ),
               ),
@@ -437,7 +438,7 @@ class _StationNodeState extends State<_StationNode>
                 decoration: BoxDecoration(
                   color: widget.color,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 4),
+                  border: Border.all(color: ThemedColors.line(Colors.white), width: 4),
                   boxShadow: [
                     if (isCurrent)
                       BoxShadow(
@@ -445,10 +446,10 @@ class _StationNodeState extends State<_StationNode>
                           blurRadius: 0,
                           spreadRadius: 6)
                     else
-                      const BoxShadow(
-                          color: Color(0x26000000),
+                      BoxShadow(
+                          color: ThemedColors.bg(const Color(0x26000000)),
                           blurRadius: 12,
-                          offset: Offset(0, 4)),
+                          offset: const Offset(0, 4)),
                   ],
                 ),
                 alignment: Alignment.center,
@@ -512,15 +513,15 @@ class _StatusBadgeState extends State<_StatusBadge>
         height: 24,
         decoration: BoxDecoration(
           color: widget.status == StationStatus.current
-              ? const Color(0xFFEF4444)
-              : Colors.white,
+              ? ThemedColors.bg(const Color(0xFFEF4444))
+              : ThemedColors.bg(Colors.white),
           shape: BoxShape.circle,
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4)],
+          boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x33000000)), blurRadius: 4)],
         ),
         child: widget.status == StationStatus.completed
-            ? const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF6FCF97))
+            ? Icon(Icons.check_circle_rounded, size: 18, color: ThemedColors.fg(const Color(0xFF6FCF97)))
             : widget.status == StationStatus.locked
-            ? const Icon(Icons.lock_rounded, size: 14, color: Color(0xFF9CA3AF))
+            ? Icon(Icons.lock_rounded, size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF)))
             : const SizedBox.shrink(),
       ),
     );
@@ -541,18 +542,18 @@ class _LegendCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2))
+        boxShadow: [
+          BoxShadow(color: ThemedColors.bg(const Color(0x14000000)), blurRadius: 8, offset: const Offset(0, 2))
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('🗺️ Legend',
+          Text('🗺️ Legend',
               style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 12),
           Row(
             children: items
@@ -567,8 +568,8 @@ class _LegendCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(item.$2,
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
+                        style: TextStyle(
+                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ),
                 ],
               ),
@@ -576,11 +577,11 @@ class _LegendCard extends StatelessWidget {
                 .toList(),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             '💡 Tap any station to see details',
             style: TextStyle(
                 fontSize: 12,
-                color: Color(0xFF6B7280),
+                color: ThemedColors.fg(const Color(0xFF6B7280)),
                 fontStyle: FontStyle.italic),
           ),
         ],
@@ -645,7 +646,7 @@ class _StationModalState extends State<_StationModal>
       child: GestureDetector(
         onTap: () => _dismiss(widget.onClose),
         child: Container(
-          color: Colors.black54,
+          color: ThemedColors.bg(Colors.black54),
           alignment: Alignment.center,
           child: ScaleTransition(
             scale: _scale,
@@ -655,13 +656,13 @@ class _StationModalState extends State<_StationModal>
                 margin: const EdgeInsets.symmetric(horizontal: 24),
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                        color: Color(0x4D000000),
+                        color: ThemedColors.bg(const Color(0x4D000000)),
                         blurRadius: 60,
-                        offset: Offset(0, 20))
+                        offset: const Offset(0, 20))
                   ],
                 ),
                 child: Column(
@@ -671,8 +672,8 @@ class _StationModalState extends State<_StationModal>
                       alignment: Alignment.topRight,
                       child: GestureDetector(
                         onTap: () => _dismiss(widget.onClose),
-                        child: const Icon(Icons.close_rounded,
-                            size: 24, color: Color(0xFF6B7280)),
+                        child: Icon(Icons.close_rounded,
+                            size: 24, color: ThemedColors.fg(const Color(0xFF6B7280))),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -682,12 +683,12 @@ class _StationModalState extends State<_StationModal>
                       decoration: BoxDecoration(
                         color: widget.stationColor,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 5),
-                        boxShadow: const [
+                        border: Border.all(color: ThemedColors.line(Colors.white), width: 5),
+                        boxShadow: [
                           BoxShadow(
-                              color: Color(0x26000000),
+                              color: ThemedColors.bg(const Color(0x26000000)),
                               blurRadius: 16,
-                              offset: Offset(0, 4))
+                              offset: const Offset(0, 4))
                         ],
                       ),
                       alignment: Alignment.center,
@@ -696,24 +697,24 @@ class _StationModalState extends State<_StationModal>
                     ),
                     const SizedBox(height: 16),
                     Text(s.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333))),
+                            color: ThemedColors.fg(const Color(0xFF333333)))),
                     const SizedBox(height: 6),
                     Text(s.subtitle,
-                        style: const TextStyle(
-                            fontSize: 15, color: Color(0xFF6B7280))),
+                        style: TextStyle(
+                            fontSize: 15, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     const SizedBox(height: 20),
                     if (!isLocked) ...[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Progress',
+                          Text('Progress',
                               style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF333333))),
+                                  color: ThemedColors.fg(const Color(0xFF333333)))),
                           Text('${s.progress}%',
                               style: TextStyle(
                                   fontSize: 14,
@@ -727,7 +728,7 @@ class _StationModalState extends State<_StationModal>
                         child: LinearProgressIndicator(
                           value: s.progress / 100,
                           minHeight: 10,
-                          backgroundColor: const Color(0xFFE5E7EB),
+                          backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
                           valueColor: AlwaysStoppedAnimation<Color>(
                               widget.stationColor),
                         ),
@@ -743,9 +744,9 @@ class _StationModalState extends State<_StationModal>
                           onPressed: () => _dismiss(widget.onPlay),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isCompleted
-                                ? const Color(0xFF6FCF97)
-                                : const Color(0xFF6366F1),
-                            foregroundColor: Colors.white,
+                                ? ThemedColors.bg(const Color(0xFF6FCF97))
+                                : ThemedColors.bg(const Color(0xFF6366F1)),
+                            foregroundColor: ThemedColors.fg(Colors.white),
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
@@ -785,15 +786,15 @@ class _StatusChip extends StatelessWidget {
       case StationStatus.completed:
         icon = Icons.check_circle_rounded;
         label = 'Completed!';
-        bg = const Color(0xFFF0FDF4);
+        bg = ThemedColors.bg(const Color(0xFFF0FDF4));
       case StationStatus.current:
         icon = Icons.star_rounded;
         label = 'In Progress';
-        bg = const Color(0xFFFFF5E6);
+        bg = ThemedColors.bg(const Color(0xFFFFF5E6));
       case StationStatus.locked:
         icon = Icons.lock_rounded;
         label = 'Locked';
-        bg = const Color(0xFFF3F4F6);
+        bg = ThemedColors.bg(const Color(0xFFF3F4F6));
     }
 
     return Container(

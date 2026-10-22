@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+import '../theme/themed_colors.dart';
 class Group {
   final int id;
   final String name;
@@ -66,7 +67,7 @@ class TeacherSideNav extends StatelessWidget {
             duration: const Duration(milliseconds: 200),
             opacity: isOpen ? 1.0 : 0.0,
             child: Container(
-              color: Colors.black.withOpacity(0.3),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.3),
             ),
           ),
         ),
@@ -84,7 +85,7 @@ class TeacherSideNav extends StatelessWidget {
                 maxWidth: MediaQuery.of(context).size.width * 0.8,
               ),
               height: double.infinity,
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -99,11 +100,11 @@ class TeacherSideNav extends StatelessWidget {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF9FAFB),
+                            color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                            border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                           ),
-                          child: const Icon(Icons.close, size: 20, color: Color(0xFF6B7280)),
+                          child: Icon(Icons.close, size: 20, color: ThemedColors.fg(const Color(0xFF6B7280))),
                         ),
                       ),
                     ),
@@ -118,25 +119,25 @@ class TeacherSideNav extends StatelessWidget {
                             width: 80,
                             height: 80,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
+                              gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                                colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                               ),
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF6366F1).withOpacity(0.3),
+                                  color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3),
                                   blurRadius: 24,
                                   offset: const Offset(0, 8),
                                 ),
                               ],
                             ),
-                            child: const Center(
+                            child: Center(
                               child: Text(
                                 'MT',
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: ThemedColors.fg(Colors.white),
                                   fontSize: 28,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -144,19 +145,19 @@ class TeacherSideNav extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             'Ms. Thompson',
                             style: TextStyle(
-                              color: Color(0xFF333333),
+                              color: ThemedColors.fg(const Color(0xFF333333)),
                               fontWeight: FontWeight.w700,
                               fontSize: 18,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'teacher@school.edu',
                             style: TextStyle(
-                              color: Color(0xFF6B7280),
+                              color: ThemedColors.fg(const Color(0xFF6B7280)),
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
@@ -168,17 +169,17 @@ class TeacherSideNav extends StatelessWidget {
                     const SizedBox(height: 24),
 
                     // Divider
-                    Container(height: 2, color: const Color(0xFFE8EEFF)),
+                    Container(height: 2, color: ThemedColors.bg(const Color(0xFFE8EEFF))),
 
                     const SizedBox(height: 24),
 
                     // Account Section
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'ACCOUNT',
                         style: TextStyle(
-                          color: Color(0xFF9CA3AF),
+                          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
@@ -193,7 +194,7 @@ class TeacherSideNav extends StatelessWidget {
                       return _NavItem(
                         icon: item['icon'] as IconData,
                         label: item['label'] as String,
-                        iconColor: const Color(0xFF6366F1),
+                        iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
                         badge: hasBadge ? unreadNotifications : null,
                         onTap: () => _handleItemClick(item['id'] as String),
                       );
@@ -202,17 +203,17 @@ class TeacherSideNav extends StatelessWidget {
                     const SizedBox(height: 24),
 
                     // Divider
-                    Container(height: 2, color: const Color(0xFFE8EEFF)),
+                    Container(height: 2, color: ThemedColors.bg(const Color(0xFFE8EEFF))),
 
                     const SizedBox(height: 24),
 
                     // Classes Section
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'MY CLASSES',
                         style: TextStyle(
-                          color: Color(0xFF9CA3AF),
+                          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
@@ -227,7 +228,7 @@ class TeacherSideNav extends StatelessWidget {
                       icon: Icons.home_outlined,
                       label: 'All Classes',
                       count: totalStudents,
-                      iconColor: const Color(0xFF6366F1),
+                      iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
                       isSelected: selectedClass == null,
                       onTap: () => _handleClassSelect(null),
                     ),
@@ -245,7 +246,7 @@ class TeacherSideNav extends StatelessWidget {
                     const SizedBox(height: 24),
 
                     // Divider
-                    Container(height: 2, color: const Color(0xFFE8EEFF)),
+                    Container(height: 2, color: ThemedColors.bg(const Color(0xFFE8EEFF))),
 
                     const SizedBox(height: 24),
 
@@ -253,9 +254,9 @@ class TeacherSideNav extends StatelessWidget {
                     _NavItem(
                       icon: Icons.logout,
                       label: 'Logout',
-                      iconColor: const Color(0xFFEF4444),
-                      labelColor: const Color(0xFFEF4444),
-                      hoverColor: const Color(0xFFFEF2F2),
+                      iconColor: ThemedColors.bg(const Color(0xFFEF4444)),
+                      labelColor: ThemedColors.bg(const Color(0xFFEF4444)),
+                      hoverColor: ThemedColors.bg(const Color(0xFFFEF2F2)),
                       onTap: () => _handleItemClick('logout'),
                     ),
                   ],
@@ -316,13 +317,13 @@ class _NavItem extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
+                    color: ThemedColors.bg(const Color(0xFFEF4444)),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     '$badge',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: ThemedColors.fg(Colors.white),
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -356,12 +357,12 @@ class _ClassItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? const Color(0xFFE0E7FF) : Colors.transparent,
+      color: isSelected ? ThemedColors.bg(const Color(0xFFE0E7FF)) : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        hoverColor: const Color(0xFFEEF2FF),
+        hoverColor: ThemedColors.bg(const Color(0xFFEEF2FF)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -374,15 +375,15 @@ class _ClassItem extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: const Color(0xFF333333),
+                    color: ThemedColors.fg(const Color(0xFF333333)),
                   ),
                 ),
               ),
               Text(
                 '$count',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF9CA3AF),
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                   fontWeight: FontWeight.w500,
                 ),
               ),

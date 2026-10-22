@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
+import '../../theme/themed_colors.dart';
 class AIAssistantPopup extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onClose;
@@ -115,11 +116,11 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
             color: Colors.transparent,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
+                    color: ThemedColors.bg(Colors.black).withOpacity(0.12),
                     blurRadius: 32,
                     offset: const Offset(0, 8),
                   ),
@@ -145,16 +146,16 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      color: const Color(0xFF6366F1),
+      color: ThemedColors.bg(const Color(0xFF6366F1)),
       child: Row(
         children: [
-          const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
+          Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 22),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
               'AI Learning Assistant',
               style: TextStyle(
-                color: Colors.white,
+                color: ThemedColors.fg(Colors.white),
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
               ),
@@ -165,11 +166,11 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
             child: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.close,
-                  color: Color(0xFF6366F1), size: 18),
+              child: Icon(Icons.close,
+                  color: ThemedColors.fg(const Color(0xFF6366F1)), size: 18),
             ),
           ),
         ],
@@ -206,13 +207,13 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
           children: [
             Row(
               children: [
-                const Icon(Icons.track_changes,
-                    color: Color(0xFFE53E3E), size: 16),
+                Icon(Icons.track_changes,
+                    color: ThemedColors.fg(const Color(0xFFE53E3E)), size: 16),
                 const SizedBox(width: 6),
-                const Text(
+                Text(
                   'Priority Focus Areas:',
                   style: TextStyle(
-                    color: Color(0xFF2D3748),
+                    color: ThemedColors.fg(const Color(0xFF2D3748)),
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -226,17 +227,17 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text(
+              child: Text(
                 'View All →',
-                style: TextStyle(color: Color(0xFF6366F1), fontSize: 13),
+                style: TextStyle(color: ThemedColors.fg(const Color(0xFF6366F1)), fontSize: 13),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         _buildInsightCard(
-          bgColor: const Color(0xFFFFF5F5),
-          borderColor: const Color(0xFFE53E3E),
+          bgColor: ThemedColors.bg(const Color(0xFFFFF5F5)),
+          borderColor: ThemedColors.bg(const Color(0xFFE53E3E)),
           title: 'Letter "b" and "d" confusion detected',
           subtitle: 'Recommend: Letter Tracing (5 min/day)',
         ),
@@ -254,14 +255,14 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
       children: [
         Row(
           children: [
-            const Icon(Icons.trending_up,
-                color: Color(0xFF38A169), size: 16),
+            Icon(Icons.trending_up,
+                color: ThemedColors.fg(const Color(0xFF38A169)), size: 16),
             const SizedBox(width: 6),
-            const Expanded(
+            Expanded(
               child: Text(
                 'Phonological Awareness increased 3%',
                 style: TextStyle(
-                  color: Color(0xFF2D3748),
+                  color: ThemedColors.fg(const Color(0xFF2D3748)),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -271,8 +272,8 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
         ),
         const SizedBox(height: 8),
         _buildInsightCard(
-          bgColor: const Color(0xFFF0FFF4),
-          borderColor: const Color(0xFF38A169),
+          bgColor: ThemedColors.bg(const Color(0xFFF0FFF4)),
+          borderColor: ThemedColors.bg(const Color(0xFF38A169)),
           title: '1. Consider direct ownership → finish',
           subtitle: '2. 5 day practice streak maintained',
         ),
@@ -290,13 +291,13 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
       children: [
         Row(
           children: [
-            const Icon(Icons.error_outline,
-                color: Color(0xFFE53E3E), size: 16),
+            Icon(Icons.error_outline,
+                color: ThemedColors.fg(const Color(0xFFE53E3E)), size: 16),
             const SizedBox(width: 6),
-            const Text(
+            Text(
               'Weekly Goal Suggestion',
               style: TextStyle(
-                color: Color(0xFF2D3748),
+                color: ThemedColors.fg(const Color(0xFF2D3748)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -304,9 +305,9 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
           ],
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Complete 3 letter tracing + 2 spelling games',
-          style: TextStyle(color: Color(0xFF718096), fontSize: 13),
+          style: TextStyle(color: ThemedColors.fg(const Color(0xFF718096)), fontSize: 13),
         ),
         const SizedBox(height: 10),
         Row(
@@ -316,13 +317,13 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
                 padding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0))),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
+                child: Text(
                   'Accept Goal',
                   style:
-                  TextStyle(color: Color(0xFF718096), fontSize: 13),
+                  TextStyle(color: ThemedColors.fg(const Color(0xFF718096)), fontSize: 13),
                 ),
               ),
             ),
@@ -330,8 +331,8 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
             ElevatedButton(
               onPressed: () {},
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
-                foregroundColor: Colors.white,
+                backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                foregroundColor: ThemedColors.fg(Colors.white),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
                 padding: const EdgeInsets.symmetric(
@@ -353,12 +354,12 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
       children: [
         Row(
           children: [
-            const Icon(Icons.send, color: Color(0xFF6366F1), size: 16),
+            Icon(Icons.send, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 16),
             const SizedBox(width: 6),
-            const Text(
+            Text(
               'Send New question...',
               style: TextStyle(
-                color: Color(0xFF2D3748),
+                color: ThemedColors.fg(const Color(0xFF2D3748)),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -366,9 +367,9 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           "Quick examples: 'What's my child's current level?' · 'Suggest activities for reading'",
-          style: TextStyle(color: Color(0xFF718096), fontSize: 11),
+          style: TextStyle(color: ThemedColors.fg(const Color(0xFF718096)), fontSize: 11),
         ),
         const SizedBox(height: 10),
         Row(
@@ -380,24 +381,24 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
                 decoration: InputDecoration(
                   hintText:
                   "Ask a question about your child's progress...",
-                  hintStyle: const TextStyle(
-                      color: Color(0xFFB0B0B0), fontSize: 12),
+                  hintStyle: TextStyle(
+                      color: ThemedColors.fg(const Color(0xFFB0B0B0)), fontSize: 12),
                   contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                    const BorderSide(color: Color(0xFFE2E8F0)),
+                    BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                    const BorderSide(color: Color(0xFFE2E8F0)),
+                    BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0))),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide:
-                    const BorderSide(color: Color(0xFF6366F1)),
+                    BorderSide(color: ThemedColors.line(const Color(0xFF6366F1))),
                   ),
                 ),
               ),
@@ -408,8 +409,8 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
                 _questionController.clear();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
-                foregroundColor: Colors.white,
+                backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                foregroundColor: ThemedColors.fg(Colors.white),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
                 padding: const EdgeInsets.all(14),
@@ -442,12 +443,12 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title,
-              style: const TextStyle(
-                  color: Color(0xFF2D3748), fontSize: 13)),
+              style: TextStyle(
+                  color: ThemedColors.fg(const Color(0xFF2D3748)), fontSize: 13)),
           const SizedBox(height: 4),
           Text(subtitle,
-              style: const TextStyle(
-                  color: Color(0xFF718096), fontSize: 11)),
+              style: TextStyle(
+                  color: ThemedColors.fg(const Color(0xFF718096)), fontSize: 11)),
         ],
       ),
     );
@@ -459,8 +460,8 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
       child: OutlinedButton(
         onPressed: () {},
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFF6366F1)),
-          foregroundColor: const Color(0xFF6366F1),
+          side: BorderSide(color: ThemedColors.line(const Color(0xFF6366F1))),
+          foregroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8)),
           padding: const EdgeInsets.symmetric(vertical: 8),

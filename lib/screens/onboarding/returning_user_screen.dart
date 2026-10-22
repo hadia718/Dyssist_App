@@ -5,8 +5,10 @@ import '../../app_router.dart';
 import '../../theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import '../../providers/accessibility_provider.dart';
 import '../../services/child_service.dart';
 
+import '../../theme/themed_colors.dart';
 class ReturningUserScreen extends StatefulWidget {
   const ReturningUserScreen({super.key});
 
@@ -31,6 +33,8 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => AccessibilityProvider.instance.enterAdultMode());
     _loadChild();
   }
 
@@ -129,11 +133,11 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
         children: [
           // Background gradient
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFEEF2FF), Color(0xFFE0E7FF)],
+                colors: [ThemedColors.bg(const Color(0xFFEEF2FF)), ThemedColors.bg(const Color(0xFFE0E7FF))],
               ),
             ),
           ),
@@ -148,11 +152,11 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
                     padding: const EdgeInsets.all(16),
                     child: TextButton.icon(
                       onPressed: _handleSignOut,
-                      icon: const Icon(LucideIcons.logOut,
-                          size: 16, color: Color(0xFF6B7280)),
-                      label: const Text('Sign Out',
+                      icon: Icon(LucideIcons.logOut,
+                          size: 16, color: ThemedColors.fg(const Color(0xFF6B7280))),
+                      label: Text('Sign Out',
                           style: TextStyle(
-                              color: Color(0xFF6B7280), fontSize: 14)),
+                              color: ThemedColors.fg(const Color(0xFF6B7280)), fontSize: 14)),
                     ),
                   ),
                 ),
@@ -165,14 +169,14 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text(
+                        Text(
                           'Who is learning today?',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: 'Nunito',
                             fontSize: 32,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF333333),
+                            color: ThemedColors.fg(const Color(0xFF333333)),
                           ),
                         )
                             .animate()
@@ -213,7 +217,7 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
           if (_showPinModal) ...[
             GestureDetector(
               onTap: _closePinModal,
-              child: Container(color: Colors.black.withAlpha(128)),
+              child: Container(color: ThemedColors.bg(Colors.black).withAlpha(128)),
             ),
             Align(
               alignment: Alignment.bottomCenter,
@@ -242,11 +246,11 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
           width: 160,
           height: 160,
           decoration: BoxDecoration(
-            color: avatarData.$2,
+            color: ThemedColors.bg(avatarData.$2),
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withAlpha(30),
+                color: ThemedColors.bg(Colors.black).withAlpha(30),
                 blurRadius: 32,
                 offset: const Offset(0, 8),
               ),
@@ -260,11 +264,11 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
         const SizedBox(height: 16),
         Text(
           name,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Nunito',
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF333333),
+            color: ThemedColors.fg(const Color(0xFF333333)),
           ),
         ),
       ],
@@ -281,12 +285,12 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
               width: 128,
               height: 128,
               decoration: BoxDecoration(
-                color: const Color(0xFFFAFAFA),
+                color: ThemedColors.bg(const Color(0xFFFAFAFA)),
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 3),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 3),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withAlpha(20),
+                    color: ThemedColors.bg(Colors.black).withAlpha(20),
                     blurRadius: 24,
                     offset: const Offset(0, 4),
                   ),
@@ -300,13 +304,13 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
                     color: AppColors.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Text('P',
                         style: TextStyle(
                           fontFamily: 'Nunito',
                           fontSize: 40,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: ThemedColors.fg(Colors.white),
                         )),
                   ),
                 ),
@@ -320,20 +324,20 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
                 height: 32,
                 decoration: const BoxDecoration(
                     color: AppColors.primary, shape: BoxShape.circle),
-                child: const Icon(LucideIcons.lock,
-                    color: Colors.white, size: 16),
+                child: Icon(LucideIcons.lock,
+                    color: ThemedColors.fg(Colors.white), size: 16),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Parent Dashboard',
           style: TextStyle(
             fontFamily: 'Nunito',
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF6B7280),
+            color: ThemedColors.fg(const Color(0xFF6B7280)),
           ),
         ),
       ],
@@ -405,14 +409,14 @@ class _PinModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-              color: Color(0x33000000),
+              color: ThemedColors.bg(const Color(0x33000000)),
               blurRadius: 32,
-              offset: Offset(0, -4)),
+              offset: const Offset(0, -4)),
         ],
       ),
       padding: const EdgeInsets.fromLTRB(32, 32, 32, 48),
@@ -422,24 +426,24 @@ class _PinModal extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
-                color: Color(0xFFEEF2FF), shape: BoxShape.circle),
+            decoration: BoxDecoration(
+                color: ThemedColors.bg(const Color(0xFFEEF2FF)), shape: BoxShape.circle),
             child: const Icon(LucideIcons.lock,
                 color: AppColors.primary, size: 32),
           ),
           const SizedBox(height: 16),
-          const Text('Enter Parent PIN',
+          Text('Enter Parent PIN',
               style: TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 24,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 8),
-          const Text('Please enter your 4-digit PIN',
+          Text('Please enter your 4-digit PIN',
               style: TextStyle(
                   fontFamily: 'Nunito',
                   fontSize: 14,
-                  color: Color(0xFF6B7280))),
+                  color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 32),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -453,7 +457,7 @@ class _PinModal extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: pin.length > i
                       ? AppColors.primary
-                      : const Color(0xFFE5E7EB),
+                      : ThemedColors.bg(const Color(0xFFE5E7EB)),
                 ),
               ),
             ),
@@ -505,11 +509,11 @@ class _PadButton extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
+            color: ThemedColors.bg(const Color(0xFFF3F4F6)),
             borderRadius: BorderRadius.circular(16)),
         child: Center(
           child: icon != null
-              ? Icon(icon, color: const Color(0xFF6B7280), size: 24)
+              ? Icon(icon, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 24)
               : Text(
             label,
             style: TextStyle(
@@ -517,8 +521,8 @@ class _PadButton extends StatelessWidget {
               fontSize: isText ? 14 : 24,
               fontWeight: FontWeight.w600,
               color: isText
-                  ? const Color(0xFF6B7280)
-                  : const Color(0xFF333333),
+                  ? ThemedColors.fg(const Color(0xFF6B7280))
+                  : ThemedColors.fg(const Color(0xFF333333)),
             ),
           ),
         ),

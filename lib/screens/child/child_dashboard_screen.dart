@@ -20,8 +20,10 @@ import '../../services/recommendation_api_service.dart';
 import '../../services/teacher_assignment_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
+import '../../providers/accessibility_provider.dart';
 import '../teacher/assignment_details_screen.dart';
 
+import '../../theme/themed_colors.dart';
 class ChildDashboardScreen extends StatefulWidget {
   final VoidCallback onLogout;
   final VoidCallback? onSwitchToParentDashboard;
@@ -77,17 +79,21 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   late Animation<double> _floatAnim1;
   late Animation<double> _floatAnim2;
 
-  final List<Map<String, dynamic>> _categories = [
-    {'id': 1, 'name': 'Writing', 'emoji': '✏️', 'color': Color(0xFFD6E9F8)},
-    {'id': 2, 'name': 'Letters', 'emoji': '🔤', 'color': Color(0xFFE8D6F8)},
-    {'id': 3, 'name': 'Sounds', 'emoji': '🎵', 'color': Color(0xFFF8E6D6)},
-    {'id': 4, 'name': 'Reading', 'emoji': '📚', 'color': Color(0xFFD6F8E8)},
-    {'id': 5, 'name': 'Games', 'emoji': '🎨', 'color': Color(0xFFF8D6E8)},
+  // A getter so the colours follow the current theme.
+  List<Map<String, dynamic>> get _categories => [
+    {'id': 1, 'name': 'Writing', 'emoji': '✏️', 'color': ThemedColors.bg(const Color(0xFFD6E9F8))},
+    {'id': 2, 'name': 'Letters', 'emoji': '🔤', 'color': ThemedColors.bg(const Color(0xFFE8D6F8))},
+    {'id': 3, 'name': 'Sounds', 'emoji': '🎵', 'color': ThemedColors.bg(const Color(0xFFF8E6D6))},
+    {'id': 4, 'name': 'Reading', 'emoji': '📚', 'color': ThemedColors.bg(const Color(0xFFD6F8E8))},
+    {'id': 5, 'name': 'Games', 'emoji': '🎨', 'color': ThemedColors.bg(const Color(0xFFF8D6E8))},
   ];
 
   @override
   void initState() {
     super.initState();
+    // The child's own display/audio preferences apply from here on.
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => AccessibilityProvider.instance.enterChildMode(_childId));
     _floatController1 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 8),
@@ -307,14 +313,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         children: [
           // Background gradient
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFFF3E8FF),
-                  Color(0xFFE8F4FD),
-                  Color(0xFFD6F8E8),
+                  ThemedColors.bg(const Color(0xFFF3E8FF)),
+                  ThemedColors.bg(const Color(0xFFE8F4FD)),
+                  ThemedColors.bg(const Color(0xFFD6F8E8)),
                 ],
               ),
             ),
@@ -389,19 +395,19 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+                    gradient: LinearGradient(
+                      colors: [ThemedColors.bg(const Color(0xFFEC4899)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                     ),
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFEC4899).withOpacity(0.4),
+                        color: ThemedColors.bg(const Color(0xFFEC4899)).withOpacity(0.4),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 28),
+                  child: Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 28),
                 ),
               ),
             ),
@@ -420,9 +426,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               builder: (context, child) => Positioned(
                 top: 40 + _floatAnim1.value,
                 left: 40,
-                child: Opacity(
+                child: const Opacity(
                   opacity: 0.2,
-                  child: const Text('⭐', style: TextStyle(fontSize: 36)),
+                  child: Text('⭐', style: TextStyle(fontSize: 36)),
                 ),
               ),
             ),
@@ -431,9 +437,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               builder: (context, child) => Positioned(
                 top: 128 + _floatAnim2.value,
                 right: 80,
-                child: Opacity(
+                child: const Opacity(
                   opacity: 0.2,
-                  child: const Text('🌟', style: TextStyle(fontSize: 28)),
+                  child: Text('🌟', style: TextStyle(fontSize: 28)),
                 ),
               ),
             ),
@@ -442,9 +448,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               builder: (context, child) => Positioned(
                 bottom: 160 + _floatAnim1.value,
                 left: 80,
-                child: Opacity(
+                child: const Opacity(
                   opacity: 0.15,
-                  child: const Text('📖', style: TextStyle(fontSize: 44)),
+                  child: Text('📖', style: TextStyle(fontSize: 44)),
                 ),
               ),
             ),
@@ -453,9 +459,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               builder: (context, child) => Positioned(
                 top: 256 + _floatAnim2.value,
                 right: 40,
-                child: Opacity(
+                child: const Opacity(
                   opacity: 0.15,
-                  child: const Text('🎨', style: TextStyle(fontSize: 36)),
+                  child: Text('🎨', style: TextStyle(fontSize: 36)),
                 ),
               ),
             ),
@@ -470,9 +476,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.95),
+        color: ThemedColors.bg(Colors.white).withOpacity(0.95),
         border: Border(
-          bottom: BorderSide(color: Colors.grey.withOpacity(0.2)),
+          bottom: BorderSide(color: ThemedColors.line(Colors.grey).withOpacity(0.2)),
         ),
       ),
       child: Row(
@@ -484,7 +490,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               width: 48,
               height: 48,
               alignment: Alignment.center,
-              child: const Icon(Icons.menu, color: Color(0xFF8B5CF6), size: 28),
+              child: Icon(Icons.menu, color: ThemedColors.fg(const Color(0xFF8B5CF6)), size: 28),
             ),
           ),
 
@@ -492,15 +498,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           Expanded(
             child: Center(
               child: ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)],
+                shaderCallback: (bounds) => LinearGradient(
+                  colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6)), ThemedColors.bg(const Color(0xFFEC4899))],
                 ).createShader(bounds),
-                child: const Text(
+                child: Text(
                   'Dyssist',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: ThemedColors.fg(Colors.white),
                     letterSpacing: 1.0,
                   ),
                 ),
@@ -518,7 +524,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   width: 40,
                   height: 40,
                   alignment: Alignment.center,
-                  child: const Icon(Icons.volume_up, color: Color(0xFF8B5CF6), size: 24),
+                  child: Icon(Icons.volume_up, color: ThemedColors.fg(const Color(0xFF8B5CF6)), size: 24),
                 ),
               ),
               const SizedBox(width: 4),
@@ -540,9 +546,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   alignment: Alignment.center,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.lock, color: Color(0xFF6B7280), size: 20),
-                      Text('Parents', style: TextStyle(fontSize: 8, color: Color(0xFF6B7280))),
+                    children: [
+                      Icon(Icons.lock, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 20),
+                      Text('Parents', style: TextStyle(fontSize: 8, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                 ),
@@ -556,11 +562,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD6F8E8),
+                    color: ThemedColors.bg(const Color(0xFFD6F8E8)),
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF8B5CF6).withOpacity(0.3),
+                        color: ThemedColors.bg(const Color(0xFF8B5CF6)).withOpacity(0.3),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -639,16 +645,16 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.85),
+        color: ThemedColors.bg(Colors.white).withOpacity(0.85),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF8B5CF6).withOpacity(0.2),
+            color: ThemedColors.bg(const Color(0xFF8B5CF6)).withOpacity(0.2),
             blurRadius: 24,
             offset: const Offset(0, 6),
           ),
         ],
-        border: Border.all(color: Colors.white.withOpacity(0.8)),
+        border: Border.all(color: ThemedColors.line(Colors.white).withOpacity(0.8)),
       ),
       child: Row(
         children: [
@@ -658,22 +664,22 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               children: [
                 Text(
                   'Good morning, ${childService.currentChild?['name'] ?? 'Alex'}! 👋',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333),
+                    color: ThemedColors.fg(const Color(0xFF333333)),
                   ),
                 ),
                 const SizedBox(height: 4),
                 RichText(
                   text: TextSpan(
-                    style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                    style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
                     children: [
                       TextSpan(text: 'Level $_level • '),
                       TextSpan(
                         text: '⭐ ${_points.toString()} star-shards',
-                        style: const TextStyle(
-                          color: Color(0xFFFACC15),
+                        style: TextStyle(
+                          color: ThemedColors.fg(const Color(0xFFFACC15)),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -688,14 +694,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFF5F0), Color(0xFFFFE5DC)],
+              gradient: LinearGradient(
+                colors: [ThemedColors.bg(const Color(0xFFFFF5F0)), ThemedColors.bg(const Color(0xFFFFE5DC))],
               ),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFF97316), width: 2),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFF97316)), width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFFF97316).withOpacity(0.3),
+                  color: ThemedColors.bg(const Color(0xFFF97316)).withOpacity(0.3),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -703,14 +709,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             ),
             child: Row(
               children: [
-                const Icon(Icons.local_fire_department, color: Color(0xFFF97316), size: 20),
+                Icon(Icons.local_fire_department, color: ThemedColors.fg(const Color(0xFFF97316)), size: 20),
                 const SizedBox(width: 4),
                 Text(
                   '$_streak',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFF97316),
+                    color: ThemedColors.fg(const Color(0xFFF97316)),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -740,11 +746,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.85),
+        color: ThemedColors.bg(Colors.white).withOpacity(0.85),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6366F1).withOpacity(0.2),
+            color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.2),
             blurRadius: 24,
             offset: const Offset(0, 6),
           ),
@@ -757,9 +763,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             // Left accent bar
             Container(
               width: 4,
-              decoration: const BoxDecoration(
-                color: Color(0xFF6366F1),
-                borderRadius: BorderRadius.only(
+              decoration: BoxDecoration(
+                color: ThemedColors.bg(const Color(0xFF6366F1)),
+                borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(16),
                   bottomLeft: Radius.circular(16),
                 ),
@@ -773,12 +779,12 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       "Today's Challenge \u{1F3C6}",
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333),
+                        color: ThemedColors.fg(const Color(0xFF333333)),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -797,8 +803,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     else if (items.isEmpty)
                       Text(
                         _suggestionHeadline(_recommendation),
-                        style: const TextStyle(
-                            fontSize: 16, color: Color(0xFF374151), height: 1.5),
+                        style: TextStyle(
+                            fontSize: 16, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.5),
                       )
                     else ...[
                       for (var i = 0; i < items.length; i++) ...[
@@ -810,9 +816,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                       // Progress text
                       Text(
                         '$done/${items.length} completed',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
-                          color: Color(0xFF6B7280),
+                          color: ThemedColors.fg(const Color(0xFF6B7280)),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -824,9 +830,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         child: LinearProgressIndicator(
                           value: done / items.length,
                           minHeight: 12,
-                          backgroundColor: const Color(0xFFE5E7EB),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFF6366F1),
+                          backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            ThemedColors.bg(const Color(0xFF6366F1)),
                           ),
                         ),
                       ),
@@ -842,7 +848,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                             label: nextChallenge == null
                                 ? 'PICK A GAME'
                                 : 'START CHALLENGE',
-                            colors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                            colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF4F46E5))],
                             onTap: () => nextChallenge == null
                                 ? _handleTabChange('learn')
                                 : _startChallenge(nextChallenge),
@@ -852,7 +858,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         Expanded(
                           child: _startButton(
                             label: 'START ASSIGNMENT',
-                            colors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                            colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF4F46E5))],
                             onTap: () => nextAssignment == null
                                 ? _showNoAssignment()
                                 : _startChallenge(nextAssignment),
@@ -890,8 +896,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           fit: BoxFit.scaleDown,
           child: Text(
             label,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: ThemedColors.fg(Colors.white),
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -930,7 +936,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('•', style: TextStyle(color: Color(0xFF6366F1), fontSize: 16)),
+          Text('•', style: TextStyle(color: ThemedColors.fg(const Color(0xFF6366F1)), fontSize: 16)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -941,7 +947,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     Expanded(
                       child: Text(
                         c.label,
-                        style: const TextStyle(fontSize: 16, color: Color(0xFF333333), fontWeight: FontWeight.w500),
+                        style: TextStyle(fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333)), fontWeight: FontWeight.w500),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -949,14 +955,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                       c.isDone ? 'Done ✓' : 'To do',
                       style: TextStyle(
                         fontSize: 14,
-                        color: c.isDone ? const Color(0xFF10B981) : const Color(0xFF6366F1),
+                        color: c.isDone ? ThemedColors.fg(const Color(0xFF10B981)) : ThemedColors.fg(const Color(0xFF6366F1)),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(c.subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+                Text(c.subtitle, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
                 if (c.assignment case final a? when a.isMaterialOnly || a.requiresSubmission) ...[
                   const SizedBox(height: 8),
                   Wrap(
@@ -964,18 +970,18 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     runSpacing: 8,
                     children: [
                       if (a.fileUrl != null)
-                        _materialButton('📄 Open file', const Color(0xFFE0E7FF), const Color(0xFF4338CA),
+                        _materialButton('📄 Open file', ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFF4338CA)),
                             () => _openUrl(a.fileUrl!)),
                       if (a.link != null)
-                        _materialButton('🔗 Open link', const Color(0xFFDBEAFE), const Color(0xFF1D4ED8),
+                        _materialButton('🔗 Open link', ThemedColors.bg(const Color(0xFFDBEAFE)), ThemedColors.bg(const Color(0xFF1D4ED8)),
                             () => _openUrl(a.link!)),
                       if (a.requiresSubmission)
                         _materialButton(
                             _submittingId == a.id ? 'Sending…' : '📤 Submit work',
-                            const Color(0xFF6366F1), Colors.white,
+                            ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(Colors.white),
                             () => _submitWork(a))
                       else
-                        _materialButton('✓ Mark as completed', const Color(0xFF10B981), Colors.white,
+                        _materialButton('✓ Mark as completed', ThemedColors.bg(const Color(0xFF10B981)), ThemedColors.bg(Colors.white),
                             () => _markDone(a)),
                     ],
                   ),
@@ -1167,16 +1173,16 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            Text(
               'Your Learning Path',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
             ),
             GestureDetector(
               onTap: () => _handleTabChange('map'),
               child: Row(
-                children: const [
-                  Text('See All', style: TextStyle(fontSize: 14, color: Color(0xFF6366F1), fontWeight: FontWeight.w500)),
-                  Icon(Icons.chevron_right, size: 16, color: Color(0xFF6366F1)),
+                children: [
+                  Text('See All', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6366F1)), fontWeight: FontWeight.w500)),
+                  Icon(Icons.chevron_right, size: 16, color: ThemedColors.fg(const Color(0xFF6366F1))),
                 ],
               ),
             ),
@@ -1218,12 +1224,12 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEFEFE),
+        color: ThemedColors.bg(const Color(0xFFFEFEFE)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2)),
+          BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2)),
         ],
-        border: const Border(left: BorderSide(color: Color(0xFFBB6BD9), width: 4)),
+        border: Border(left: BorderSide(color: ThemedColors.line(const Color(0xFFBB6BD9)), width: 4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1231,25 +1237,25 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 '🎮 Explore All Activities',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
               ),
               GestureDetector(
                 onTap: () => _handleTabChange('learn'),
                 child: Row(
-                  children: const [
-                    Text('Browse', style: TextStyle(fontSize: 14, color: Color(0xFFBB6BD9), fontWeight: FontWeight.w500)),
-                    Icon(Icons.chevron_right, size: 16, color: Color(0xFFBB6BD9)),
+                  children: [
+                    Text('Browse', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFFBB6BD9)), fontWeight: FontWeight.w500)),
+                    Icon(Icons.chevron_right, size: 16, color: ThemedColors.fg(const Color(0xFFBB6BD9))),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Want to try something different? Browse all games and exercises!',
-            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.8),
+            style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.8),
           ),
           const SizedBox(height: 16),
 
@@ -1274,7 +1280,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         children: [
                           Text(cat['emoji'], style: const TextStyle(fontSize: 16)),
                           const SizedBox(width: 4),
-                          Text(cat['name'], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
+                          Text(cat['name'], style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333)))),
                         ],
                       ),
                     ),
@@ -1284,11 +1290,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   onTap: () { setState(() => _selectedCategory = 'All'); _handleTabChange('learn'); },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(20)),
-                    child: const Row(children: [
-                      Text('More', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward, size: 16, color: Color(0xFF6B7280)),
+                    decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF3F4F6)), borderRadius: BorderRadius.circular(20)),
+                    child: Row(children: [
+                      Text('More', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                      const SizedBox(width: 4),
+                      Icon(Icons.arrow_forward, size: 16, color: ThemedColors.fg(const Color(0xFF6B7280))),
                     ]),
                   ),
                 ),
@@ -1303,11 +1309,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               width: double.infinity,
               height: 48,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFFBB6BD9), Color(0xFF9B59B6)]),
+                gradient: LinearGradient(colors: [ThemedColors.bg(const Color(0xFFBB6BD9)), ThemedColors.bg(const Color(0xFF9B59B6))]),
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
-              child: const Text('EXPLORE ALL ACTIVITIES', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+              child: Text('EXPLORE ALL ACTIVITIES', style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
         ],
@@ -1323,17 +1329,17 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             padding: const EdgeInsets.all(16),
             constraints: const BoxConstraints(minHeight: 150),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFE8F4FD), Color(0xFFD6E9F8)],
+                colors: [ThemedColors.bg(const Color(0xFFE8F4FD)), ThemedColors.bg(const Color(0xFFD6E9F8))],
               ),
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2))],
+              boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(
               children: [
-                const Text('💬 Need Help?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                Text('💬 Need Help?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                 const SizedBox(height: 8),
                 const Text('🤖', style: TextStyle(fontSize: 48)),
                 const SizedBox(height: 12),
@@ -1341,8 +1347,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   onTap: () => setState(() => _isAIChatOpen = true),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(8)),
-                    child: const Text('ASK YOUR AI BUDDY', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                    decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(8)),
+                    child: Text('ASK YOUR AI BUDDY', style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 12, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],
@@ -1356,26 +1362,26 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
             padding: const EdgeInsets.all(16),
             constraints: const BoxConstraints(minHeight: 150),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFFFFF9E6), Color(0xFFFFF0CC)],
+                colors: [ThemedColors.bg(const Color(0xFFFFF9E6)), ThemedColors.bg(const Color(0xFFFFF0CC))],
               ),
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2))],
+              boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             child: Column(
               children: [
-                const Text("🎁 Today's Surprise!", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                Text("🎁 Today's Surprise!", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                 const SizedBox(height: 4),
-                const Text('You earned a DRAGON STICKER! 🐲', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280), height: 1.6), textAlign: TextAlign.center),
+                Text('You earned a DRAGON STICKER! 🐲', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.6), textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 GestureDetector(
                   onTap: () => _handleTabChange('rewards'),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: const Color(0xFFF2994A), borderRadius: BorderRadius.circular(8)),
-                    child: const Text('COLLECT NOW!', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                    decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF2994A)), borderRadius: BorderRadius.circular(8)),
+                    child: Text('COLLECT NOW!', style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 12, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],
@@ -1503,16 +1509,16 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
     return Container(
       height: 72,
-      decoration: const BoxDecoration(
-        color: Color(0xFFFEFEFE),
-        boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, -2))],
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(const Color(0xFFFEFEFE)),
+        boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x14000000)), blurRadius: 10, offset: const Offset(0, -2))],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: tabs.map((tab) {
           final isActive = _currentView == tab['view'];
           final hasBadge = tab['badge'] == true;
-          final activeColor = tab['view'] == 'home' ? const Color(0xFF8B5CF6) : const Color(0xFF6366F1);
+          final activeColor = tab['view'] == 'home' ? ThemedColors.bg(const Color(0xFF8B5CF6)) : ThemedColors.bg(const Color(0xFF6366F1));
 
           return GestureDetector(
             onTap: () => _handleTabChange(tab['view'] as String),
@@ -1537,7 +1543,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                       Icon(
                         tab['icon'] as IconData,
                         size: 28,
-                        color: isActive ? activeColor : const Color(0xFF9CA3AF),
+                        color: isActive ? activeColor : ThemedColors.fg(const Color(0xFF9CA3AF)),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -1545,7 +1551,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                          color: isActive ? activeColor : const Color(0xFF9CA3AF),
+                          color: isActive ? activeColor : ThemedColors.fg(const Color(0xFF9CA3AF)),
                         ),
                       ),
                     ],
@@ -1557,8 +1563,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                       child: Container(
                         width: 8,
                         height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE53E3E),
+                        decoration: BoxDecoration(
+                          color: ThemedColors.bg(const Color(0xFFE53E3E)),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -1577,16 +1583,16 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       children: [
         GestureDetector(
           onTap: () => setState(() { _showPinSheet = false; _pin = ''; _pinError = ''; }),
-          child: Container(color: Colors.black.withOpacity(0.6)),
+          child: Container(color: ThemedColors.bg(Colors.black).withOpacity(0.6)),
         ),
 
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
             padding: const EdgeInsets.all(32),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(Colors.white),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1594,14 +1600,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 Container(
                   width: 64,
                   height: 64,
-                  decoration: const BoxDecoration(color: Color(0xFFEEF2FF), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEEF2FF)), shape: BoxShape.circle),
                   alignment: Alignment.center,
-                  child: const Icon(Icons.lock, color: Color(0xFF8B5CF6), size: 32),
+                  child: Icon(Icons.lock, color: ThemedColors.fg(const Color(0xFF8B5CF6)), size: 32),
                 ),
                 const SizedBox(height: 16),
-                const Text('Enter Parent PIN', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                Text('Enter Parent PIN', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                 const SizedBox(height: 6),
-                const Text('Please enter your 4-digit PIN', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+                Text('Please enter your 4-digit PIN', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 const SizedBox(height: 24),
 
                 Row(
@@ -1610,7 +1616,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     width: 16, height: 16,
                     margin: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
-                      color: _pin.length > i ? const Color(0xFF8B5CF6) : const Color(0xFFD1D5DB),
+                      color: _pin.length > i ? ThemedColors.bg(const Color(0xFF8B5CF6)) : ThemedColors.bg(const Color(0xFFD1D5DB)),
                       shape: BoxShape.circle,
                     ),
                   )),
@@ -1618,7 +1624,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 const SizedBox(height: 12),
 
                 if (_pinError.isNotEmpty)
-                  Text(_pinError, style: const TextStyle(fontSize: 14, color: Color(0xFFEF4444), fontWeight: FontWeight.w500)),
+                  Text(_pinError, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFFEF4444)), fontWeight: FontWeight.w500)),
                 const SizedBox(height: 12),
 
                 SizedBox(
@@ -1647,9 +1653,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                               onTap: _handlePinDelete,
                               child: Container(
                                 width: 64, height: 56,
-                                decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(16)),
+                                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF3F4F6)), borderRadius: BorderRadius.circular(16)),
                                 alignment: Alignment.center,
-                                child: const Icon(Icons.backspace_outlined, color: Color(0xFF6B7280)),
+                                child: Icon(Icons.backspace_outlined, color: ThemedColors.fg(const Color(0xFF6B7280))),
                               ),
                             ),
                           ),
@@ -1664,9 +1670,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   onTap: () => setState(() { _showPinSheet = false; _pin = ''; _pinError = ''; }),
                   child: Container(
                     width: double.infinity, height: 48,
-                    decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF3F4F6)), borderRadius: BorderRadius.circular(12)),
                     alignment: Alignment.center,
-                    child: const Text('Cancel', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                    child: Text('Cancel', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ),
                 ),
               ],
@@ -1682,14 +1688,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       onTap: onTap,
       child: Container(
         width: 64, height: 56,
-        decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF3F4F6)), borderRadius: BorderRadius.circular(16)),
         alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
             fontSize: small ? 14 : 22,
             fontWeight: FontWeight.w600,
-            color: small ? const Color(0xFF6B7280) : const Color(0xFF333333),
+            color: small ? ThemedColors.fg(const Color(0xFF6B7280)) : ThemedColors.fg(const Color(0xFF333333)),
           ),
         ),
       ),
