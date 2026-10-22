@@ -5,6 +5,8 @@ import '../../services/phonological_assessment_service.dart';
 import '../../services/assessment_models.dart';
 import '../../app_router.dart';
 import '../../services/auth_service.dart'; // if needed
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 class SoundGamesScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -124,6 +126,12 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
           _childAge = (child?['age'] as num?)?.toInt();
           _isLoadingData = false;
         });
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'sound_games',
+          'category': _questions.isNotEmpty ? _questions[_currentIndex].taskCategory : null,
+          'itemNumber': _currentIndex + 1,
+          'totalItems': _questions.length,
+        });
         _updateProgress();
         _questionStartTime = DateTime.now();
         _cardCtrl.forward(from: 0);
@@ -198,6 +206,12 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
         _currentIndex++;
         _selectedAnswer = null;
         _questionStartTime = DateTime.now();
+      });
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'sound_games',
+        'category': _questions[_currentIndex].taskCategory,
+        'itemNumber': _currentIndex + 1,
+        'totalItems': _questions.length,
       });
       _updateProgress();
       await _audioPlayer.stop();

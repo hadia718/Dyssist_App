@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/ocr_service.dart';
 import '../../services/tts_service.dart';
 import '../../services/text_reader_pdf_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 import '../../theme/themed_colors.dart';
 class TextReaderScreen extends StatefulWidget {
@@ -32,6 +34,9 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
   @override
   void initState() {
     super.initState();
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'text_reader',
+    });
     _tts.onComplete = () {
       if (mounted) setState(() => _isReading = false);
     };

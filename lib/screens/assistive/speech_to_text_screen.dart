@@ -27,6 +27,8 @@ import 'package:flutter/services.dart';
 import '../../app_router.dart';
 import '../../services/saved_text_service.dart';
 import '../../services/stt_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 import '../../theme/themed_colors.dart';
 class SpeechToTextScreen extends StatefulWidget {
@@ -87,6 +89,10 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
   @override
   void initState() {
     super.initState();
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'speech_to_text',
+    });
 
     _pulseCtrl = AnimationController(
       vsync: this,

@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../../services/auth_service.dart';
 
+
 class AuthScreen extends StatefulWidget {
   final String? role;       // null when opened from login flow (role resolved from DB)
   final bool initialSignUp; // true when coming from role selection

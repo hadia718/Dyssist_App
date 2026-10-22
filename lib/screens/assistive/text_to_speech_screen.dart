@@ -20,6 +20,8 @@ import 'package:flutter/material.dart';
 
 import '../../providers/accessibility_provider.dart';
 import '../../services/tts_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 import '../../theme/themed_colors.dart';
 enum _Mode { idle, playing, paused }
@@ -103,6 +105,10 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   @override
   void initState() {
     super.initState();
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'text_to_speech',
+    });
 
     final handedOver = widget.initialText?.trim();
     if (handedOver != null && handedOver.isNotEmpty) {

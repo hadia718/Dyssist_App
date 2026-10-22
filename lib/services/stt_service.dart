@@ -92,6 +92,11 @@ class SttService {
 
   String? _localeId;
 
+  /// Locale used for the *current* listening spell, if it differs from the
+  /// resolved system locale — e.g. the companion chat's mic can ask for
+  /// 'ur-PK' so a child speaking Urdu is understood, without changing the
+  /// locale every other screen gets by default.
+  String? _sessionLocaleId;
   /// The latest interim transcript of the current session, and whether that
   /// session ever produced a final result. Chrome frequently ends a session
   /// having only ever sent interim text; without these the child's words would
@@ -200,7 +205,11 @@ class SttService {
   }
 
   /// Starts listening, prompting for the microphone if needed.
-  Future<void> start() async {
+  ///
+  /// [localeId] overrides the resolved system locale for just this
+  /// listening spell — e.g. pass 'ur-PK' to recognise Urdu speech. Leave it
+  /// null to use the same locale every other screen gets by default.
+  Future<void> start({String? localeId}) async {
     if (_wantListening) return;
 
     if (!await init()) {
@@ -211,6 +220,7 @@ class SttService {
       return;
     }
 
+    _sessionLocaleId = localeId ?? _localeId;
     _wantListening = true;
     _failedStarts = 0;
     _notifiedStart = false;
@@ -228,7 +238,7 @@ class SttService {
       await _speech.listen(
         onResult: _handleResult,
         onSoundLevelChange: _handleLevel,
-        localeId: _localeId,
+        localeId: _sessionLocaleId,
         // Sessions are restarted automatically, so this only bounds how long
         // a single one runs before being renewed.
         listenFor: const Duration(minutes: 5),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../services/report_service.dart';
 import '../../services/assessment_models.dart';
+import '../../providers/companion_controller.dart';
 
 class AssessmentCompleteScreen extends StatefulWidget {
   final ScoreResult? score;
@@ -28,6 +30,21 @@ class AssessmentCompleteScreen extends StatefulWidget {
 class _AssessmentCompleteScreenState
     extends State<AssessmentCompleteScreen> {
   bool _isGenerating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'assessment_complete',
+          'risk_level': widget.score?.riskLevel,
+          'description': 'Child just finished an assessment and is viewing '
+              'their results/score screen.',
+        });
+      }
+    });
+  }
 
   Color get _riskColor {
     switch (widget.score?.riskLevel) {

@@ -41,6 +41,8 @@ import '../../../widgets/level_path_widget.dart';
 import '../../../widgets/monster_defeat_animation.dart';
 import '../../../widgets/success_modal.dart';
 import 'monster_names_data.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 /// Judges whether a transcribed utterance is a correct reading of a
 /// nonsense word. Compares full canonicalized words (vowels included) with
@@ -351,6 +353,10 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
         setState(() {
           _error = 'Please log in to play.';
           _phase = _Phase.levelSelect;
+          context.read<CompanionController>().updateScreenContext({
+            'screen': 'monster_names_level_select', // change per game
+            'description': 'Child is choosing a level, no round started yet.',
+          });
         });
         return;
       }
@@ -384,12 +390,20 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
             ? 'No child profile found for this account yet.'
             : null;
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'monster_names_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Could not load Monster Names: $e';
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'monster_names_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     }
   }
@@ -447,6 +461,12 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
   void _showNextWord() {
     // Never let the previous word's sounds bleed over the new one.
     WordAudioService.stop();
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'monster_names',
+      'level': _selectedLevel,
+      'word': _words[_currentIndex].targetWord,
+      'itemNumber': _currentIndex + 1,
+    });
     setState(() {
       _attemptStage = 0;
       _unheardCount = 0;
@@ -692,6 +712,12 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
       _Mastery.assisted => 'assisted',
       _Mastery.revealed => 'revealed',
     };
+
+    if (mastery == _Mastery.independent) {
+      context.read<CompanionController>().reportCorrectAnswer();
+    } else if (mastery == _Mastery.revealed) {
+      context.read<CompanionController>().reportWrongAnswer();
+    }
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
@@ -1217,6 +1243,10 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
                           onPressed: () => setState(() {
                             _selectedLevel = null;
                             _phase = _Phase.levelSelect;
+                            context.read<CompanionController>().updateScreenContext({
+                              'screen': 'monster_names_level_select', // change per game
+                              'description': 'Child is choosing a level, no round started yet.',
+                            });
                           }),
                           child: Text('Back to Levels',
                               style: gameFont(size: 15, color: const Color(0xFF6B7280))),

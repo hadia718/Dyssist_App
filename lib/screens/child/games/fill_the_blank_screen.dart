@@ -7,6 +7,8 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -100,7 +102,15 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'fill_the_blank_level_select',
+        'description': 'Child is choosing a level in Fill the Blank, no round started yet.',
+      });
+    });
+
     _resolvedChildId = widget.childId;
+    // ...rest unchanged
 
     _shakeCtrl = AnimationController(
       vsync: this,
@@ -344,6 +354,13 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
     _roundStopwatch.reset();
     _roundStopwatch.start();
 
+    final round = _rounds[_currentRoundIndex];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'fill_the_blank',
+      'level': _currentLevel,
+      'sentence': round.sentenceWithBlank,
+    });
+
     setState(() {
       _roundRetries = 0;
       _isSceneColored = false;
@@ -384,15 +401,19 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
       if (wasCorrectFirstTry) {
         _correctCount++;
         _score += 10;
+        context.read<CompanionController>().reportCorrectAnswer();
         _triggerSuccessTransition(option.text);
       } else {
+        context.read<CompanionController>().reportWrongAnswer();
         _triggerRetryScaffold(option.text);
       }
     } else if (_roundRetries == 1) {
       if (option.isCorrect) {
         _score += 5;
+        context.read<CompanionController>().reportCorrectAnswer();
         _triggerSuccessTransition(option.text);
       } else {
+        context.read<CompanionController>().reportWrongAnswer();
         _triggerRevealTransition(round.blankWord);
       }
     }
@@ -795,7 +816,13 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
               padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
-            onPressed: () => setState(() => _isFinished = false),
+            onPressed: () {
+              setState(() => _isFinished = false);
+              context.read<CompanionController>().updateScreenContext({
+                'screen': 'fill_the_blank_level_select',
+                'description': 'Child just finished a round and is back choosing a level in Fill the Blank.',
+              });
+            },
             child: const Text('Back to Levels', style: TextStyle(fontSize: 18, color: Colors.white)),
           ),
         ],

@@ -44,6 +44,8 @@ import '../../../widgets/passage_freed_animation.dart';
 import '../../../widgets/success_modal.dart';
 import 'beat_your_score_data.dart';
 import 'monster_names_data.dart' show GraphemeChunker;
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 const String _girlAsset = 'assets/images/beat_your_score_girl.png';
 const String _homeAsset = 'assets/images/beat_your_score_home.png';
@@ -433,6 +435,10 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
         setState(() {
           _error = 'Please log in to play.';
           _phase = _Phase.levelSelect;
+          context.read<CompanionController>().updateScreenContext({
+            'screen': 'beat-your_score_level_select', // change per game
+            'description': 'Child is choosing a level, no round started yet.',
+          });
         });
         return;
       }
@@ -466,12 +472,20 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
             ? 'No child profile found for this account yet.'
             : null;
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'beat-your_score_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Could not load Beat Your Score: $e';
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'beat-your_score_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     }
   }
@@ -575,6 +589,13 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   }
 
   void _showNextWord() {
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'beat_your_score',
+      'level': _selectedLevel,
+      'readNumber': _readNumber,
+      'word': _currentTargetWord,
+      'wordIndex': _currentWordIndex + 1,
+    });
     setState(() {
       _attemptStage = 0;
       _unheardCount = 0;
@@ -957,6 +978,12 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
       _Mastery.assisted => 'assisted',
       _Mastery.revealed => 'revealed',
     };
+
+    if (mastery == _Mastery.independent) {
+      context.read<CompanionController>().reportCorrectAnswer();
+    } else if (mastery == _Mastery.revealed) {
+      context.read<CompanionController>().reportWrongAnswer();
+    }
 
     ActivityService.logAttempt(
       sessionId: _sessionId!,
@@ -1675,6 +1702,10 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
                           onPressed: () => setState(() {
                             _selectedLevel = null;
                             _phase = _Phase.levelSelect;
+                            context.read<CompanionController>().updateScreenContext({
+                              'screen': 'beat-your_score_level_select', // change per game
+                              'description': 'Child is choosing a level, no round started yet.',
+                            });
                           }),
                           child: Text('Back to Levels',
                               style: gameFont(size: 15, color: const Color(0xFF6B7280))),

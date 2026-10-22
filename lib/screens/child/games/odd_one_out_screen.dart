@@ -8,6 +8,8 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -227,12 +229,20 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'odd_one_out_level_select',
+        'description': 'Child is choosing a level in Odd One Out, no round started yet.',
+      });
+    });
+
     _resolvedChildId = widget.childId;
 
     _shakeCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
     );
+    // ...rest unchanged
     _shakeAnim = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
       TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
@@ -520,6 +530,13 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
     _roundStopwatch.reset();
     _roundStopwatch.start();
 
+    final round = _allRounds[_currentRoundIndex];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'odd_one_out',
+      'level': _currentLevel,
+      'target': round.slotWordText,
+    });
+
     setState(() {
       _roundTryCount = 0;
       _selectedOptionId = null;
@@ -567,16 +584,20 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
       if (isCorrect) {
         _firstTryCorrectCount++;
         _score += 10;
+        context.read<CompanionController>().reportCorrectAnswer();
         _triggerSlotPlacement(tappedOption, round);
       } else {
         _roundTryCount++;
+        context.read<CompanionController>().reportWrongAnswer();
         _triggerShakeScaffold(tappedOption.wordId);
       }
     } else {
       if (isCorrect) {
         _score += 5;
+        context.read<CompanionController>().reportCorrectAnswer();
         _triggerSlotPlacement(tappedOption, round);
       } else {
+        context.read<CompanionController>().reportWrongAnswer();
         _triggerShakeScaffold(tappedOption.wordId);
       }
     }
@@ -1192,7 +1213,13 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
               padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
-            onPressed: () => setState(() => _isFinished = false),
+            onPressed: () {
+              setState(() => _isFinished = false);
+              context.read<CompanionController>().updateScreenContext({
+                'screen': 'odd_one_out_level_select',
+                'description': 'Child just finished a round and is back choosing a level in Odd One Out.',
+              });
+            },
             child: const Text('Back to Levels', style: TextStyle(fontSize: 18, color: Colors.white)),
           ),
         ],

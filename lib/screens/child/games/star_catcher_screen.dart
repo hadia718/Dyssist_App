@@ -40,6 +40,9 @@ import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
 import '../../../widgets/success_modal.dart';
 import 'sight_word_data.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
+
 const List<String> _starAssets = [
   'assets/images/star_single.png',
   'assets/images/star_pair.png',
@@ -148,6 +151,10 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
         setState(() {
           _error = 'Please log in to play.';
           _phase = _Phase.levelSelect;
+          context.read<CompanionController>().updateScreenContext({
+            'screen': 'star_catcher_level_select',// change per game
+            'description': 'Child is choosing a level, no round started yet.',
+          });
         });
         return;
       }
@@ -181,12 +188,20 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
             ? 'No child profile found for this account yet.'
             : null;
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'star_catcher_level_select',// change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Could not load Star Catcher: $e';
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'star_catcher_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     }
   }
@@ -291,6 +306,14 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
     _beatTimer?.cancel();
     _fall.reset();
 
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'star_catcher',
+      'level': _selectedLevel,
+      'word': _word.text,
+      'wordNumber': _index + 1,
+      'totalWords': _words.length,
+    });
+
     // The confusion type rotates through the round, so no single kind of
     // difference can be relied on.
     _confusion = ConfusionType.values[_index % ConfusionType.values.length];
@@ -359,6 +382,7 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
     _fall.stop();
     _beatTimer?.cancel();
     _caughtCount++;
+    context.read<CompanionController>().reportCorrectAnswer();
     _log(caught: true, tapped: _word.text);
     setState(() => _beat = _Beat.caught);
     _beatTimer = Timer(const Duration(milliseconds: 900), _advance);
@@ -372,6 +396,7 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
     _beatTimer?.cancel();
     _missed.add(_word);
     _missedIndices.add(_index);
+    context.read<CompanionController>().reportWrongAnswer(); // see note above re: auto-popup timing
     _log(caught: false, tapped: tapped);
     setState(() => _beat = _Beat.missed);
     _beatTimer = Timer(const Duration(milliseconds: 1100), _advance);
@@ -927,6 +952,10 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
                               onPressed: () => setState(() {
                                 _selectedLevel = null;
                                 _phase = _Phase.levelSelect;
+                                context.read<CompanionController>().updateScreenContext({
+                                  'screen': 'star_catcher_level_select', // change per game
+                                  'description': 'Child is choosing a level, no round started yet.',
+                                });
                               }),
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: Colors.white54),
@@ -960,6 +989,10 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
               _showSuccessModal = false;
               _selectedLevel = null;
               _phase = _Phase.levelSelect;
+              context.read<CompanionController>().updateScreenContext({
+                'screen': 'star_catcher_level_select', // change per game
+                'description': 'Child is choosing a level, no round started yet.',
+              });
             });
           },
         ),

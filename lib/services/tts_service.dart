@@ -36,6 +36,21 @@ class TtsService {
 
   bool _initialised = false;
 
+  /// Which language the engine is currently set to speak in. Starts as
+  /// English because init() sets that as the default.
+  String _currentLanguage = 'en-US';
+
+  /// Matches Arabic-script text (Urdu, and Arabic itself): the main Arabic
+  /// block, Arabic Supplement/Extended-A, and the Arabic presentation-form
+  /// blocks that Urdu ligatures often land in.
+  static final RegExp _arabicScript = RegExp(
+    r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]',
+  );
+
+  /// True if [text] contains enough Arabic-script characters to be spoken
+  /// as Urdu rather than English.
+  static bool _looksLikeUrdu(String text) => _arabicScript.hasMatch(text);
+
   /// Voices for each gender, resolved once on the first configure() call.
   /// A null entry means "the engine has no voice we could identify as that
   /// gender" — pitch is used to tell them apart in that case.
@@ -45,6 +60,11 @@ class TtsService {
   /// Fired with character offsets into the *spoken* string as each word
   /// starts. Not emitted on every platform — see the note at the top.
   void Function(int start, int end)? onProgress;
+
+  /// Fired the moment the engine actually starts speaking an utterance —
+  /// used by the companion character to start its talking animation in
+  /// sync with the real audio, not with when the text merely arrived.
+  VoidCallback? onStart;
 
   /// Fired when the engine reaches the end of the utterance on its own.
   VoidCallback? onComplete;
@@ -61,6 +81,13 @@ class TtsService {
       await _tts.setLanguage('en-US');
     } catch (e) {
       debugPrint('[Tts] setLanguage failed: $e');
+    }
+
+    try {
+      final langs = await _tts.getLanguages;
+      debugPrint('[Tts] engine languages: $langs');
+    } catch (e) {
+      debugPrint('[Tts] getLanguages failed: $e');
     }
 
     // Never await speak(): the screen drives its own state from the
@@ -90,6 +117,7 @@ class TtsService {
     _tts.setProgressHandler((text, start, end, word) {
       onProgress?.call(start, end);
     });
+    _tts.setStartHandler(() => onStart?.call());
     _tts.setCompletionHandler(() => onComplete?.call());
     _tts.setErrorHandler((msg) => onError?.call(msg.toString()));
 
@@ -198,15 +226,182 @@ class TtsService {
     return null;
   }
 
+  // ── Companion ("Lexi") voice ─────────────────────────────
+  // Phones don't ship a real child voice, so Lexi uses a FEMALE voice, which
+  // sounds friendlier to children than a male one.
+  //
+  // Tune these numbers to taste (pitch: 1.0 = normal, max 2.0):
+  static const double _companionPitch = 1.2;          // when a female voice was found
+  static const double _companionPitchNoFemale = 1.65; // no female voice on this phone:
+  // raise a male voice until it sounds female
+  static const double _companionRate = 0.45;          // 0.5 = normal; a bit slower is clearer
+
+  // OPTIONAL: to force one exact voice, run the app, look in the debug console
+  // for the "[Tts] voices:" lines, and paste a female voice's name here,
+  // e.g. 'en-us-x-tpf-local'. Leave as null to pick automatically.
+  static const String? _companionVoiceNameOverride = null;
+
+  bool _companionVoiceOn = false;
+  bool _companionVoicesResolved = false;
+  final Map<String, Map<String, String>?> _companionVoices = {}; // 'en' / 'ur'
+
+  /// Switches THIS instance to Lexi's friendly voice. Safe to call once at start-up.
+  Future<void> useCompanionVoice() async {
+    await init();
+    _companionVoiceOn = true;
+    await _resolveCompanionVoices();
+    await _applyCompanionVoice();
+  }
+
+  /// Looks through the phone's voices once and remembers the best female
+  /// English voice and the best female Urdu voice (if any exist).
+  Future<void> _resolveCompanionVoices() async {
+    if (_companionVoicesResolved) return;
+    _companionVoicesResolved = true;
+
+    List<dynamic> raw;
+    try {
+      raw = (await _tts.getVoices) as List<dynamic>? ?? const [];
+    } catch (e) {
+      debugPrint('[Tts] getVoices failed: $e');
+      return;
+    }
+
+    for (final lang in const ['en', 'ur']) {
+      _companionVoices[lang] = _pickFemaleVoice(raw, lang);
+    }
+
+    // Handy when a phone picks the wrong voice: copy a name from here into
+    // _companionVoiceNameOverride above.
+    for (final lang in const ['en', 'ur']) {
+      final names = raw
+          .whereType<Map>()
+          .where((v) =>
+          (v['locale']?.toString().toLowerCase() ?? '').startsWith(lang))
+          .map((v) => v['name'])
+          .toList();
+      debugPrint('[Tts] voices ($lang): $names');
+      debugPrint('[Tts] companion $lang voice chosen: '
+          '${_companionVoices[lang]?['name'] ?? "none (using pitch instead)"}');
+    }
+  }
+
+  /// Google's own voice names don't say "female", but these codes are the
+  /// female ones (e.g. en-us-x-tpf-local). Samsung uses "smtf00" for female.
+  static final RegExp _knownFemaleCodes =
+  RegExp(r'-x-(sfg|tpf|tpc|iob|iof|iog)\b|smtf\d', caseSensitive: false);
+
+  Map<String, String>? _pickFemaleVoice(List<dynamic> raw, String langPrefix) {
+    Map<String, String>? best;
+    var bestScore = -1;
+
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final name = entry['name']?.toString() ?? '';
+      final locale = entry['locale']?.toString() ?? '';
+      if (name.isEmpty) continue;
+      if (!locale.toLowerCase().startsWith(langPrefix)) continue;
+
+      // An exact name chosen by the developer always wins.
+      if (_companionVoiceNameOverride != null &&
+          name == _companionVoiceNameOverride) {
+        return {'name': name, 'locale': locale};
+      }
+
+      final isFemale =
+          _genderOf(name, entry['gender']?.toString()) == TtsGender.female ||
+              _knownFemaleCodes.hasMatch(name);
+      if (!isFemale) continue;
+
+      var score = 0;
+      // Offline voices don't stall without internet, so prefer them.
+      if (entry['network_required']?.toString() != '1') score += 10;
+      final l = locale.toLowerCase();
+      if (l == 'en-us' || l == 'ur-pk') score += 3;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = {'name': name, 'locale': locale};
+      }
+    }
+    return best;
+  }
+
+  /// Re-applies Lexi's voice. Called before every utterance because the
+  /// native engine is shared (the Text to Speech tool can change the
+  /// pitch/voice) and because switching language resets the voice on Android.
+  Future<void> _applyCompanionVoice() async {
+    if (!_companionVoiceOn) return;
+    await _resolveCompanionVoices();
+
+    final lang = _currentLanguage.toLowerCase().startsWith('ur') ? 'ur' : 'en';
+    final voice = _companionVoices[lang];
+    try {
+      if (voice != null) {
+        await _tts.setVoice(voice);
+        await _tts.setPitch(_companionPitch);
+      } else {
+        // No female voice available: raise the pitch so it still sounds
+        // friendlier and lighter than a man's voice.
+        await _tts.setPitch(_companionPitchNoFemale);
+      }
+      await _tts.setSpeechRate(_companionRate);
+    } catch (e) {
+      debugPrint('[Tts] could not apply companion voice: $e');
+    }
+  }
+
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
     await init();
+    final languageOk = await _setLanguageFor(text);
+    if (!languageOk) {
+      // The phone has no voice for this language. Handing Urdu script to an
+      // English-only engine produces SILENCE (no error), so say so in the log
+      // and release the talking animation instead of leaving Lexi "talking".
+      debugPrint('[Tts] cannot speak: no voice installed for this text');
+      onError?.call('no voice for language');
+      return;
+    }
+    await _applyCompanionVoice();
     try {
       await _tts.speak(text);
     } catch (e) {
       debugPrint('[Tts] speak failed: $e');
       onError?.call('$e');
     }
+  }
+
+  /// Locale codes to try, best first. Google's Urdu voice is ur-PK; ur-IN is
+  /// often NOT installed, which is why only trying ur-IN used to fail.
+  static const _urduLocales = ['ur-PK', 'ur-IN', 'ur'];
+  static const _englishLocales = ['en-US', 'en-GB', 'en'];
+
+  /// Switches the engine to the language of [text]. Returns false only when
+  /// the text needs a language the phone can't speak.
+  Future<bool> _setLanguageFor(String text) async {
+    final wantsUrdu = _looksLikeUrdu(text);
+    final currentIsUrdu = _currentLanguage.toLowerCase().startsWith('ur');
+    if (wantsUrdu == currentIsUrdu) return true; // already right
+
+    for (final locale in (wantsUrdu ? _urduLocales : _englishLocales)) {
+      try {
+        final result = await _tts.isLanguageAvailable(locale);
+        final available = result is bool
+            ? result
+            : result is int
+            ? result >= 0
+            : false;
+        if (!available) continue;
+        await _tts.setLanguage(locale);
+        _currentLanguage = locale;
+        return true;
+      } catch (e) {
+        debugPrint('[Tts] setLanguage($locale) failed: $e');
+      }
+    }
+    debugPrint('[Tts] no ${wantsUrdu ? "Urdu" : "English"} voice available');
+    return !wantsUrdu; // English: let the engine try anyway
   }
 
   Future<void> stop() async {

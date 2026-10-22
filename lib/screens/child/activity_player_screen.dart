@@ -1,8 +1,9 @@
 // lib/screens/child/activity_player_screen.dart
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
-
+import '../../providers/companion_controller.dart';
 
 class ActivityData {
   final int id;
@@ -52,9 +53,28 @@ class _ActivityPlayerScreenState extends State<ActivityPlayerScreen>
 
   double get _progress => _currentStep / _totalSteps;
 
+  void _reportActivityContext() {
+    if (!mounted) return;
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'activity_player',
+      'activity': widget.activity.title,
+      'step': _currentStep,
+      'total_steps': _totalSteps,
+      'is_complete': _isComplete,
+      'description': _isComplete
+          ? 'Child just finished the "${widget.activity.title}" activity.'
+          : 'Child is on step $_currentStep of $_totalSteps in the '
+          '"${widget.activity.title}" activity.',
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportActivityContext();
+    });
 
     _progressController = AnimationController(
       vsync: this,
@@ -103,10 +123,12 @@ class _ActivityPlayerScreenState extends State<ActivityPlayerScreen>
       _progressController
         ..reset()
         ..forward();
+      _reportActivityContext();
     } else {
       setState(() => _isComplete = true);
       _completionController.forward();
       _confettiController.repeat();
+      _reportActivityContext();
     }
   }
 

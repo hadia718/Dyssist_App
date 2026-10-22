@@ -19,6 +19,7 @@ class ReturningUserScreen extends StatefulWidget {
 class _ReturningUserScreenState extends State<ReturningUserScreen> {
   bool _showPinModal = false;
   String _pin = '';
+  String _pinError = '';
   Map<String, dynamic>? _child;
   bool _isLoading = true;
 
@@ -70,8 +71,26 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
     Navigator.pushReplacementNamed(context, AppRoutes.childDashboard);
   }
 
-  void _handleParentClick() {
-    setState(() { _showPinModal = true; _pin = ''; });
+  Future<void> _handleParentClick() async {
+    bool hasPin = true; // if we can't tell, show the PIN pad (fail closed)
+    try {
+      hasPin = await supabase.rpc('has_parent_pin') as bool;
+    } catch (_) {}
+    if (!mounted) return;
+
+    if (!hasPin) {
+      // No PIN yet: the parent must create one first.
+      Navigator.pushNamed(
+        context,
+        AppRoutes.setPin,
+        arguments: {
+          'onComplete': () => Navigator.pushReplacementNamed(
+              context, AppRoutes.parentDashboard),
+        },
+      );
+      return;
+    }
+    setState(() { _showPinModal = true; _pin = ''; _pinError = ''; });
   }
 
   Future<void> _handleSignOut() async {
@@ -83,37 +102,40 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
   }
 
   Future<void> _handlePinInput(String digit) async {
-    if (_pin.length < 4) {
-      final newPin = _pin + digit;
-      setState(() => _pin = newPin);
+    if (_pin.length >= 4) return;
+    final newPin = _pin + digit;
+    setState(() {
+      _pin = newPin;
+      _pinError = '';
+    });
+    if (newPin.length < 4) return;
 
-      if (newPin.length == 4) {
-        try {
-          final user = authService.currentUser;
-          if (user != null) {
-            final response = await supabase
-                .from('profiles')
-                .select('pin')
-                .eq('id', user.id)
-                .single();
-            final actualPin = response['pin'] as String?;
-            if (actualPin == null || actualPin == newPin) {
-              Future.delayed(const Duration(milliseconds: 300), () {
-                if (mounted) {
-                  Navigator.pushReplacementNamed(
-                      context, AppRoutes.parentDashboard);
-                }
-              });
-            } else {
-              Future.delayed(const Duration(milliseconds: 300), () {
-                if (mounted) setState(() => _pin = '');
-              });
-            }
-          }
-        } catch (e) {
-          if (mounted) setState(() => _pin = '');
+    String result;
+    try {
+      result = await supabase
+          .rpc('verify_parent_pin', params: {'p_pin': newPin}) as String;
+    } catch (_) {
+      result = 'error';
+    }
+    if (!mounted) return;
+
+    if (result == 'ok') {
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          Navigator.pushReplacementNamed(context, AppRoutes.parentDashboard);
         }
-      }
+      });
+    } else {
+      setState(() {
+        _pinError = result == 'locked'
+            ? 'Too many tries. Please wait a few minutes.'
+            : result == 'not_set'
+            ? 'No PIN is set yet. Close this and tap Parent again.'
+            : result == 'error'
+            ? 'Something went wrong. Try again.'
+            : 'Incorrect PIN. Try again.';
+        _pin = '';
+      });
     }
   }
 
@@ -123,8 +145,9 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
     }
   }
 
-  void _handlePinClear() => setState(() => _pin = '');
-  void _closePinModal() => setState(() { _showPinModal = false; _pin = ''; });
+  void _handlePinClear() => setState(() { _pin = ''; _pinError = ''; });
+  void _closePinModal() =>
+      setState(() { _showPinModal = false; _pin = ''; _pinError = ''; });
 
   @override
   Widget build(BuildContext context) {
@@ -223,6 +246,7 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
               alignment: Alignment.bottomCenter,
               child: _PinModal(
                 pin: _pin,
+                error: _pinError,
                 onDigit: _handlePinInput,
                 onDelete: _handlePinDelete,
                 onClear: _handlePinClear,
@@ -393,6 +417,7 @@ class _ProfileButtonState extends State<_ProfileButton> {
 
 class _PinModal extends StatelessWidget {
   final String pin;
+  final String error;
   final ValueChanged<String> onDigit;
   final VoidCallback onDelete;
   final VoidCallback onClear;
@@ -400,6 +425,7 @@ class _PinModal extends StatelessWidget {
 
   const _PinModal({
     required this.pin,
+    required this.error,
     required this.onDigit,
     required this.onDelete,
     required this.onClear,
@@ -409,6 +435,9 @@ class _PinModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.92,
+      ),
       decoration: BoxDecoration(
         color: ThemedColors.bg(Colors.white),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -419,10 +448,11 @@ class _PinModal extends StatelessWidget {
               offset: const Offset(0, -4)),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(32, 32, 32, 48),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
           Container(
             width: 64,
             height: 64,
@@ -462,14 +492,28 @@ class _PinModal extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 32),
+          SizedBox(
+            height: 32,
+            child: Center(
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Nunito',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+            ),
+          ),
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 1.8,
+            childAspectRatio: 2.3,
             children: [
               ...List.generate(
                   9,
@@ -481,8 +525,9 @@ class _PinModal extends StatelessWidget {
               _PadButton(label: '', onTap: onDelete, icon: LucideIcons.delete),
             ],
           ),
-        ],
-      ),
+            ],
+          ),
+        ),
     )
         .animate()
         .slideY(begin: 1, duration: 400.ms, curve: Curves.easeOut)

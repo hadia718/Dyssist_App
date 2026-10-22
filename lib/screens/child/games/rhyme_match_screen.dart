@@ -9,6 +9,8 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -132,12 +134,20 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'rhyme_match_level_select',
+        'description': 'Child is choosing a level in Rhyme Match, no round started yet.',
+      });
+    });
+
     _resolvedChildId = widget.childId;
 
     _shakeCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
     );
+    // ...rest unchanged
     _shakeAnim = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
       TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
@@ -391,6 +401,13 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
     _roundStopwatch.reset();
     _roundStopwatch.start();
 
+    final round = _rounds[_currentRoundIndex];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'rhyme_match',
+      'level': _currentLevel,
+      'target': round.target.wordText,
+    });
+
     setState(() {
       _roundTryCount = 0;
       _selectedOptionId = null;
@@ -449,16 +466,20 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       if (isCorrect) {
         _firstTryCorrectCount++;
         _score += 10;
+        context.read<CompanionController>().reportCorrectAnswer();
         _triggerPiecePlacement(tappedOption);
       } else {
         _roundTryCount++;
+        context.read<CompanionController>().reportWrongAnswer();
         _triggerShakeScaffold(tappedOption.id);
       }
     } else {
       if (isCorrect) {
         _score += 5;
+        context.read<CompanionController>().reportCorrectAnswer();
         _triggerPiecePlacement(tappedOption);
       } else {
+        context.read<CompanionController>().reportWrongAnswer();
         _triggerShakeScaffold(tappedOption.id);
       }
     }
@@ -1099,7 +1120,13 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
               padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
-            onPressed: () => setState(() => _isFinished = false),
+            onPressed: () {
+              setState(() => _isFinished = false);
+              context.read<CompanionController>().updateScreenContext({
+                'screen': 'rhyme_match_level_select',
+                'description': 'Child just finished a round and is back choosing a level in Rhyme Match.',
+              });
+            },
             child: const Text('Back to Levels', style: TextStyle(fontSize: 18, color: Colors.white)),
           ),
         ],

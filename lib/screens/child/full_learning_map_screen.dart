@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 import '../../theme/themed_colors.dart';
 // ── Station Model ──────────────────────────────────────────
@@ -35,6 +37,28 @@ class FullLearningMapScreen extends StatefulWidget {
 
 class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
   _Station? _selectedStation;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportMapContext();
+    });
+  }
+
+  void _reportMapContext() {
+    if (!mounted) return;
+    final station = _selectedStation;
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'full_learning_map',
+      'selected_station': station?.name,
+      'description': station == null
+          ? 'Child is viewing the full learning map/journey of stations.'
+          : 'Child opened the "${station.name}" station on the map '
+          '(${station.subtitle}), status: ${station.status.name}, '
+          'progress: ${station.progress}%.',
+    });
+  }
 
   static const _stations = [
     _Station(id: 1, name: 'Letter Match',  subtitle: 'Learn Your ABCs',        emoji: '🎯', status: StationStatus.completed, progress: 100),
@@ -246,7 +270,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
     final isCurrent = station.status == StationStatus.current;
 
     return GestureDetector(
-      onTap: () => setState(() => _selectedStation = station),
+      onTap: () {
+        setState(() => _selectedStation = station);
+        _reportMapContext();
+      },
       child: Opacity(
         opacity: isLocked ? 0.65 : 1.0,
         child: Container(
@@ -474,7 +501,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
   // ── BACKDROP ──────────────────────────────────────────────
   Widget _buildBackdrop() {
     return GestureDetector(
-      onTap: () => setState(() => _selectedStation = null),
+      onTap: () {
+        setState(() => _selectedStation = null);
+        _reportMapContext();
+      },
       child: Container(color: ThemedColors.bg(Colors.black54)),
     );
   }
@@ -518,8 +548,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
               alignment: Alignment.topRight,
               child: IconButton(
                 icon: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280))),
-                onPressed: () =>
-                    setState(() => _selectedStation = null),
+                onPressed: () {
+                  setState(() => _selectedStation = null);
+                  _reportMapContext();
+                },
               ),
             ),
             // Content
@@ -607,8 +639,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                   if (!isLocked) ...[
                     const SizedBox(height: 20),
                     GestureDetector(
-                      onTap: () =>
-                          setState(() => _selectedStation = null),
+                      onTap: () {
+                        setState(() => _selectedStation = null);
+                        _reportMapContext();
+                      },
                       child: Container(
                         width: double.infinity,
                         padding:

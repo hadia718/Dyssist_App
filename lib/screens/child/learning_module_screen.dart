@@ -1,6 +1,9 @@
 // lib/screens/child/learning_module_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
+
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -60,6 +63,22 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   int _score = 0;
   String? _feedback; // 'correct' | 'incorrect' | null
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateCompanionContext());
+  }
+
+  void _updateCompanionContext() {
+    if (!mounted) return;
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'learning_module',
+      'activity': _selectedActivity ?? 'activity_list',
+      'description': _selectedActivity == null
+          ? 'Child is choosing a learning activity (phonics, reading, spelling, words).'
+          : 'Child is doing the "$_selectedActivity" learning activity.',
+    });
+  }
   // ── Static Data ────────────────────────────────────────────────────────────
 
   static const List<_LearningActivity> _activities = [
@@ -119,6 +138,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
           _currentQuestion = 0;
           _score = 0;
         });
+        _updateCompanionContext();
         _showResultDialog(finalScore);
       }
     });
@@ -156,19 +176,25 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
         score: _score,
         feedback: _feedback,
         onAnswer: _handleAnswer,
-        onBack: () => setState(() {
-          _selectedActivity = null;
-          _currentQuestion = 0;
-          _score = 0;
-          _feedback = null;
-        }),
+        onBack: () {
+          setState(() {
+            _selectedActivity = null;
+            _currentQuestion = 0;
+            _score = 0;
+            _feedback = null;
+          });
+          _updateCompanionContext();
+        },
       );
     }
 
     return _ActivityListView(
       activities: _activities,
       onBack: widget.onBack,
-      onSelect: (id) => setState(() => _selectedActivity = id),
+      onSelect: (id) {
+        setState(() => _selectedActivity = id);
+        _updateCompanionContext();
+      },
     );
   }
 }

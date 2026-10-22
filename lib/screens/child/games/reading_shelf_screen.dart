@@ -17,11 +17,12 @@
 // Hard constraints honoured: no score, no star rating, no timer, no
 // "books read: N" counter, no comparison to other children.
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../app_router.dart';
+import '../../../providers/companion_controller.dart';
 import '../../../services/reading_time_storage_service.dart';
 import '../../../theme/app_theme.dart';
-
 const Color _paper = Color(0xFFFFF8EE); // light, never pure white
 const Color _paperDeep = Color(0xFFF6E7D2);
 const Color _ink = Color(0xFF3E3226);
@@ -83,6 +84,13 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
       _genres = ['All', ...genreSet];
       if (!_genres.contains(_genre)) _genre = 'All';
       _loading = false;
+    });
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'reading_shelf',
+      'level': _level,
+      'genre': _genre,
+      'description':
+      'Child is browsing the reading shelf, picking a book to open.',
     });
   }
 
@@ -223,7 +231,16 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: GestureDetector(
-              onTap: () => setState(() => _genre = g),
+              onTap: () {
+                setState(() => _genre = g);
+                context.read<CompanionController>().updateScreenContext({
+                  'screen': 'reading_shelf',
+                  'level': _level,
+                  'genre': _genre,
+                  'description':
+                  'Child is browsing the reading shelf, picking a book to open.',
+                });
+              },
               child: Container(
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 16),

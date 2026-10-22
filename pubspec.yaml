@@ -72,6 +72,7 @@ flutter:
   assets:
     - assets/.env
     - assets/images/
+    - assets/companion/
   fonts:
     - family: Nunito
       fonts:
@@ -97,3 +98,6 @@ flutter:
         - asset: assets/fonts/OpenDyslexicAlta-Bold.ttf
           weight: 700
 
+    - family: NotoNastaliqUrdu
+      fonts:
+        - asset: assets/fonts/NotoNastaliqUrdu-Regular.ttf

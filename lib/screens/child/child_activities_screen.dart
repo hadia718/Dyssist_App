@@ -1,12 +1,13 @@
 // lib/screens/child/child_activities_screen.dart
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../widgets/learn_tab.dart';
 import '../../app_router.dart';
 import 'games/word_vines_screen.dart';
 import '../../services/child_service.dart';
 import 'games/rhyme_match_screen.dart';
 import 'games/odd_one_out_screen.dart';
+import '../../providers/companion_controller.dart';
 
 import '../../theme/themed_colors.dart';
 class ChildActivitiesScreen extends StatefulWidget {
@@ -27,6 +28,22 @@ class ChildActivitiesScreen extends StatefulWidget {
 
 class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
   late String _activeCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeCategory = widget.selectedCategory ?? 'All';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'child_activities',
+          'category': _activeCategory,
+          'description':
+          'Child is browsing the activities list, category: $_activeCategory.',
+        });
+      }
+    });
+  }
 
   // A getter so the colours follow the current theme.
   List<Activity> get _activities => [
@@ -55,11 +72,6 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
     {'name': 'Games',   'emoji': '🎨'},
   ];
 
-  @override
-  void initState() {
-    super.initState();
-    _activeCategory = widget.selectedCategory ?? 'All';
-  }
 
   List<Activity> get _displayActivities {
     if (_activeCategory == 'All') return _activities;
@@ -157,8 +169,15 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
-                onTap: () =>
-                    setState(() => _activeCategory = cat['name']!),
+                onTap: () {
+                  setState(() => _activeCategory = cat['name']!);
+                  context.read<CompanionController>().updateScreenContext({
+                    'screen': 'child_activities',
+                    'category': _activeCategory,
+                    'description':
+                    'Child is browsing the activities list, category: $_activeCategory.',
+                  });
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 8),

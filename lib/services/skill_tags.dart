@@ -473,4 +473,5 @@ class SkillDomains {
   static const String spelling = 'spelling';
   static const String handwriting = 'handwriting';
   static const String ran = 'ran';
+
 }

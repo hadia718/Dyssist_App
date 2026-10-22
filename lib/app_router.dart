@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'theme/app_theme.dart';
+import 'services/supabase_client.dart';
 import 'services/auth_service.dart';
-
 
 import 'screens/admin/admin_dashboard_screen.dart';
 
@@ -173,6 +173,7 @@ class AppRoutes {
   static const String quickNaming            = '/assessment/quick-naming';
   static const String soundGames             = '/assessment/sound-games';
   static const String writingQuest           = '/assessment/writing-quest';
+  static const String writingResults         = '/assessment/writing-results';
 
   // Assistive tools
   static const String assistiveTools         = '/assistive-tools';
@@ -310,6 +311,7 @@ class AppRouter {
         final args = settings.arguments as Map<String, dynamic>?;
         final childId = args?['childId'] as String? ?? '';
         return MaterialPageRoute(
+          settings: settings,
           builder: (_) => RhymeMatchScreen(childId: childId),
         );
 
@@ -317,6 +319,7 @@ class AppRouter {
         final args = settings.arguments as Map<String, dynamic>?;
         final childId = args?['childId'] as String? ?? '';
         return MaterialPageRoute(
+          settings: settings,
           builder: (_) => OddOneOutScreen(childId: childId),
         );
       case AppRoutes.monsterNames:
@@ -443,11 +446,27 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => ChildProfileSetupScreen(
-            onComplete: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              AppRoutes.returningUser,
-                  (r) => false,
-            ),
+            onComplete: () async {
+              // A parent must have a PIN before reaching the hub.
+              bool hasPin = true;
+              try {
+                hasPin = await supabase.rpc('has_parent_pin') as bool;
+              } catch (_) {}
+              if (!context.mounted) return;
+              if (hasPin) {
+                Navigator.pushNamedAndRemoveUntil(
+                    context, AppRoutes.returningUser, (r) => false);
+              } else {
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.setPin,
+                  arguments: {
+                    'onComplete': () => Navigator.pushNamedAndRemoveUntil(
+                        context, AppRoutes.returningUser, (r) => false),
+                  },
+                );
+              }
+            },
           ),
         );
 

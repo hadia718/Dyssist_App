@@ -47,14 +47,8 @@ class _SetPinScreenState extends State<SetPinScreen> {
       // 1. Show loading state if desired (optional, but good UX)
 
       try {
-        final user = authService.currentUser;
-        if (user != null) {
-          // 2. Save the PIN to Supabase
-          await supabase
-              .from('profiles')
-              .update({'pin': _confirmPin})
-              .eq('id', user.id);
-        }
+        // 2. Save the PIN (hashed server-side)
+        await supabase.rpc('set_parent_pin', params: {'p_pin': _confirmPin});
 
         // 3. Show success screen
         if (mounted) setState(() => _step = _PINStep.success);

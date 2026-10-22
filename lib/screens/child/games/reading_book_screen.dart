@@ -29,7 +29,9 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../providers/companion_controller.dart';
 import '../../../services/reading_time_storage_service.dart';
 import '../../../theme/app_theme.dart';
 
@@ -107,6 +109,15 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
       _sessionId = sessionId;
       _loading = false;
     });
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'reading_book',
+      'bookTitle': widget.bookTitle,
+      'level': widget.levelNumber,
+      'pageNumber': _index + 1,
+      'totalPages': _pages.length,
+      'description': 'Child is reading "${widget.bookTitle}", tapping words '
+          'to hear them read aloud.',
+    });
 
     // A plain-text book is a single page, so opening it means the child is
     // already on its last page. Finishing is still their choice — it's
@@ -156,6 +167,19 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
     setState(() {
       _index = index;
       _activeWordId = null;
+    });
+
+    final onClosingPage = index >= _pages.length;
+    context.read<CompanionController>().updateScreenContext({
+      'screen': onClosingPage ? 'reading_book_finished' : 'reading_book',
+      'bookTitle': widget.bookTitle,
+      'level': widget.levelNumber,
+      'pageNumber': onClosingPage ? _pages.length : index + 1,
+      'totalPages': _pages.length,
+      'description': onClosingPage
+          ? 'Child just finished reading "${widget.bookTitle}".'
+          : 'Child is reading "${widget.bookTitle}", tapping words to hear '
+          'them read aloud.',
     });
 
     // Reaching the closing page is the only completion signal this activity

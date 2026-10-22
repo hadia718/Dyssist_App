@@ -8,6 +8,10 @@ import 'app_router.dart';
 import 'theme/app_theme.dart';
 import 'providers/font_provider.dart';
 import 'providers/accessibility_provider.dart';
+import 'providers/companion_controller.dart';
+import 'services/child_service.dart';
+import 'widgets/companion/companion_overlay.dart';
+import 'widgets/companion/companion_route_observer.dart';
 
 
 Future<void> main() async {
@@ -37,6 +41,7 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => FontProvider()),
         ChangeNotifierProvider.value(value: accessibility),
+        ChangeNotifierProvider(create: (_) => CompanionController()),
       ],
       child: MyApp(initialRoute: initialRoute),
     ),
@@ -221,6 +226,11 @@ class _DyssistAppState extends State<DyssistApp> {
           .eq('parent_id', userId)
           .maybeSingle();
 
+      // ADD THIS: tell the companion who the current child is.
+      if (existing != null && mounted) {
+        context.read<CompanionController>().setChildId(existing['id'] as String);
+      }
+
       final destination = existing != null
           ? AppRoutes.returningUser
           : AppRoutes.childProfileSetup;
@@ -268,11 +278,26 @@ class _DyssistAppState extends State<DyssistApp> {
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(prefs.textScale),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              Overlay(
+                initialEntries: [
+                  OverlayEntry(
+                    builder: (context) => const Material(
+                      type: MaterialType.transparency,
+                      child: CompanionOverlay(),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
       initialRoute: widget.initialRoute,
       onGenerateRoute: AppRouter.generateRoute,
+      navigatorObservers: [CompanionRouteObserver()],
     );
   }
 }

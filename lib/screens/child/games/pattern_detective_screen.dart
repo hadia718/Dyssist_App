@@ -13,6 +13,8 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 // ─── Models ─────────────────────────────────────────────────────────────────
 
@@ -296,6 +298,13 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   @override
   void initState() {
     super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'pattern_detective_level_select',
+        'description': 'Child is choosing a level in Pattern Detective, no round started yet.',
+      });
+    });
 
     _cardCtrl = AnimationController(
       vsync: this,
@@ -652,6 +661,16 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   void _loadRound() {
     _roundStopwatch.reset();
     _roundStopwatch.start();
+
+    final round = _activeLevel!.rounds[_currentRoundIdx];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'pattern_detective',
+      'level': _activeLevel!.number,
+      'round': _currentRoundIdx + 1,
+      'totalRounds': _activeLevel!.rounds.length,
+      'instruction': round.instruction,
+    });
+
     setState(() {
       _selectedIndices = {};
       _submitted = false;
@@ -690,6 +709,12 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
 
     if (isCorrect) {
       _correctCount += round.correctIndices.length;
+    }
+
+    if (isCorrect) {
+      context.read<CompanionController>().reportCorrectAnswer();
+    } else {
+      context.read<CompanionController>().reportWrongAnswer();
     }
 
     setState(() {
@@ -1462,7 +1487,13 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       children: [
         _topBar(
           level.title,
-          onBack: () => setState(() => _screen = 0),
+          onBack: () {
+            setState(() => _screen = 0);
+            context.read<CompanionController>().updateScreenContext({
+              'screen': 'pattern_detective_level_select',
+              'description': 'Child left mid-round and is back choosing a level in Pattern Detective.',
+            });
+          },
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
@@ -1685,7 +1716,13 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
     return Column(
       key: const ValueKey('results'),
       children: [
-        _topBar('Quest Complete!', onBack: () => setState(() => _screen = 0)),
+        _topBar('Quest Complete!', onBack: () {
+          setState(() => _screen = 0);
+          context.read<CompanionController>().updateScreenContext({
+            'screen': 'pattern_detective_level_select',
+            'description': 'Child just finished a round and is back choosing a level in Pattern Detective.',
+          });
+        }),
         Expanded(
           child: Center(
             child: SingleChildScrollView(
@@ -1796,7 +1833,13 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
                     ),
                     const SizedBox(height: 12),
                     _PressableScale(
-                      onTap: () => setState(() => _screen = 0),
+                      onTap: () {
+                        setState(() => _screen = 0);
+                        context.read<CompanionController>().updateScreenContext({
+                          'screen': 'pattern_detective_level_select',
+                          'description': 'Child just finished a round and is back choosing a level in Pattern Detective.',
+                        });
+                      },
                       child: Container(
                         width: double.infinity,
                         alignment: Alignment.center,

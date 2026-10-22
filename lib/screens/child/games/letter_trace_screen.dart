@@ -79,7 +79,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:provider/provider.dart';
 
+import '../../../providers/companion_controller.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/activity_service.dart';
 import '../../../services/letter_trace_storage_service.dart';
@@ -583,6 +585,20 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       _unlockedLevel = unlocked;
       _loadingProgress = false;
     });
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'letter_trace_lobby',
+      'description': 'Child is at the Letter Trace lobby, choosing between '
+          'Practice and Play Quests.',
+    });
+  }
+
+  void _backToLobby() {
+    setState(() => _screen = 0);
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'letter_trace_lobby',
+      'description': 'Child is at the Letter Trace lobby, choosing between '
+          'Practice and Play Quests.',
+    });
   }
 
   Future<void> _startLevel(int level) async {
@@ -685,7 +701,16 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       if (mounted) setState(() => _unlockedLevel = unlocked);
     }
 
-    if (mounted) setState(() => _screen = 3);
+    if (mounted) {
+      setState(() => _screen = 3);
+      context.read<CompanionController>().updateScreenContext({
+        'screen': 'letter_trace_results',
+        'level': _activeLevel,
+        'passed': allCategoriesPassed,
+        'description': 'Child just finished a Letter Trace round and is '
+            'looking at their results.',
+      });
+    }
   }
 
   // ── Quest scaffold fade (full -> dots -> blank across the level) ────
@@ -749,6 +774,19 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     _cellStopwatch
       ..reset()
       ..start();
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': _isPracticeMode ? 'letter_trace_practice' : 'letter_trace',
+      'level': _activeLevel,
+      'target': unit.displayLabel,
+      'letter': cell.char,
+      'roundNumber': _unitIdx + 1,
+      'totalRounds': _units.length,
+      'description': _isPracticeMode
+          ? 'Child is freely practicing tracing the letter "${cell.char}".'
+          : 'Child is tracing "${unit.displayLabel}" (letter "${cell.char}") '
+          'on the sand tracing surface.',
+    });
 
     if (cell.playAudio) {
       _playCellAudio(cell);
@@ -985,6 +1023,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     );
 
     if (passed) {
+      context.read<CompanionController>().reportCorrectAnswer();
       await _playChime(success: true);
       _overallStreak++;
       if (unit.requiresMasteryGate) {
@@ -1013,6 +1052,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
         return;
       }
     } else {
+      context.read<CompanionController>().reportWrongAnswer();
       await _playChime(success: false);
       _overallStreak = 0;
       _cellStreak = 0;
@@ -2163,7 +2203,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
     return Column(
       children: [
-        _topBar('Results', onBack: () => setState(() => _screen = 0)),
+        _topBar('Results', onBack: () => _backToLobby()),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(24),

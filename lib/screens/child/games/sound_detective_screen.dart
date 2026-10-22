@@ -21,7 +21,9 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:provider/provider.dart';
 
+import '../../../providers/companion_controller.dart';
 import '../../../services/activity_progress_service.dart';
 import '../../../services/activity_service.dart';
 import '../../../services/skill_tags.dart';
@@ -207,11 +209,22 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
       _unlockedLevel = unlocked;
       _loadingProgress = false;
     });
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_detective_level_select',
+      'description': 'Child is choosing a level, no round started yet.',
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════
   // LEVEL LIFECYCLE
   // ═══════════════════════════════════════════════════════════════
+  void _backToLevelSelect() {
+    setState(() => _screen = 0);
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_detective_level_select',
+      'description': 'Child is choosing a level, no round started yet.',
+    });
+  }
 
   Future<void> _startLevel(int level) async {
     setState(() {
@@ -420,6 +433,19 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
       _shakeCandidate = null;
     });
     _resolving = false;
+
+    final item = _items[index];
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_detective',
+      'level': _activeLevel,
+      'word': item.word.wordText,
+      'category': item.category,
+      'roundNumber': index + 1,
+      'totalRounds': _items.length,
+      'description': 'Child is playing Sound Detective, working on the '
+          '"${item.category}" skill with the word "${item.word.wordText}".',
+    });
+
     // Auto-play the prompt once the tiles have rendered.
     Future.delayed(const Duration(milliseconds: 350), () {
       if (!mounted || _itemIndex != index) return;
@@ -532,6 +558,7 @@ String _mapSdSkillTag(String tag) {
       _tally(item.category, true);
       _correctCount++;
       _itemStopwatch.stop();
+      context.read<CompanionController>().reportCorrectAnswer();
       await SoundDetectiveStorageService.logAttempt(
         sessionId: _sessionId,
         wordId: item.word.wordId,
@@ -570,6 +597,7 @@ String _mapSdSkillTag(String tag) {
     // (and therefore level-unlock) are built on.
     _tally(item.category, false);
     _itemStopwatch.stop();
+    context.read<CompanionController>().reportWrongAnswer();
     await SoundDetectiveStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: item.word.wordId,
@@ -632,6 +660,15 @@ String _mapSdSkillTag(String tag) {
 
     if (!mounted) return;
     setState(() => _screen = 2);
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_detective_results',
+      'level': _activeLevel,
+      'correctCount': _correctCount,
+      'totalRounds': _items.length,
+      'passed': allPassed,
+      'description': 'Child just finished a Sound Detective round and is '
+          'looking at their results.',
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -853,7 +890,7 @@ String _mapSdSkillTag(String tag) {
     if (_items.isEmpty) {
       return Column(
         children: [
-          _topBar('Sound Detective', onBack: () => setState(() => _screen = 0)),
+          _topBar('Sound Detective', onBack: () => _backToLevelSelect()),
           const Expanded(
             child: Center(
               child: Padding(
@@ -876,7 +913,7 @@ String _mapSdSkillTag(String tag) {
 
     return Column(
       children: [
-        _topBar('Sound Detective', onBack: () => setState(() => _screen = 0)),
+        _topBar('Sound Detective', onBack: () => _backToLevelSelect()),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -1000,7 +1037,7 @@ String _mapSdSkillTag(String tag) {
 
     return Column(
       children: [
-        _topBar('Sound Detective', onBack: () => setState(() => _screen = 0)),
+        _topBar('Sound Detective', onBack: () => _backToLevelSelect()),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.all(24),
@@ -1061,7 +1098,7 @@ String _mapSdSkillTag(String tag) {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => setState(() => _screen = 0),
+                      onPressed: () => _backToLevelSelect(),
                       child: const Text('Choose Level'),
                     ),
                   ),

@@ -46,6 +46,8 @@ import '../../../services/supabase_client.dart';
 import '../../../services/word_audio_service.dart';
 import '../../../widgets/level_path_widget.dart';
 import '../../../widgets/success_modal.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/companion_controller.dart';
 
 /// Set true to show every word written instead of playing it — a stand-in
 /// for when the bank has no recordings. With recordings in place this stays
@@ -163,6 +165,10 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
         setState(() {
           _error = 'Please log in to play.';
           _phase = _Phase.levelSelect;
+          context.read<CompanionController>().updateScreenContext({
+            'screen': 'sound_to_spell_level_select', // change per game
+            'description': 'Child is choosing a level, no round started yet.',
+          });
         });
         return;
       }
@@ -195,12 +201,20 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
         _error =
         child == null ? 'No child profile found for this account yet.' : null;
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'sound_to_spell_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = 'Could not load Sound to Spell: $e';
         _phase = _Phase.levelSelect;
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'sound_to_spell_level_select', // change per game
+          'description': 'Child is choosing a level, no round started yet.',
+        });
       });
     }
   }
@@ -283,6 +297,14 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
     final startedAt = _index;
     final target = _target;
     final tier = _tier;
+
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'sound_to_spell',
+      'level': _selectedLevel,
+      'word': target,
+      'wordNumber': _index + 1,
+      'totalWords': _words.length,
+    });
 
     setState(() {
       _attemptStage = 0;
@@ -423,6 +445,9 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
         'stage=$_attemptStage correct=$correct');
 
     if (correct) {
+      if (_attemptStage == 0) {
+        context.read<CompanionController>().reportCorrectAnswer();
+      }
       _finish(
         mastery: _attemptStage == 0 ? _Mastery.independent : _Mastery.assisted,
         attempt: attempt,
@@ -431,6 +456,7 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
     }
 
     if (_attemptStage == 0) {
+      context.read<CompanionController>().reportWrongAnswer();
       // Never a red X — the plant just pauses while the word is sounded out.
       setState(() {
         _attemptStage = 1;
@@ -1204,6 +1230,10 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
                               onPressed: () => setState(() {
                                 _selectedLevel = null;
                                 _phase = _Phase.levelSelect;
+                                context.read<CompanionController>().updateScreenContext({
+                                  'screen': 'sound_to_spell_level_select', // change per game
+                                  'description': 'Child is choosing a level, no round started yet.',
+                                });
                               }),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -1235,6 +1265,10 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
               _showSuccessModal = false;
               _selectedLevel = null;
               _phase = _Phase.levelSelect;
+              context.read<CompanionController>().updateScreenContext({
+                'screen': 'sound_to_spell_level_select', // change per game
+                'description': 'Child is choosing a level, no round started yet.',
+              });
             });
           },
         ),

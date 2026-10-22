@@ -4,9 +4,10 @@
 // Modeled on assessment_complete_screen.dart, extended for 7 feature breakdown.
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../services/writing_api_service.dart';
 import '../../services/report_service.dart';
-import '../../services/writing_api_service.dart'; // Make sure this path is correct for your folder structure
+import '../../providers/companion_controller.dart';
 
 class WritingResultsScreen extends StatefulWidget {
   final WritingResult result;
@@ -58,6 +59,16 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'writing_results',
+          'description': 'Child just finished the Writing Quest and is '
+              'viewing their handwriting results breakdown.',
+        });
+      }
+    });
+
     _entryCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),

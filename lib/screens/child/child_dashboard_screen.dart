@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
 import '../../widgets/child_side_nav.dart';
-import '../../widgets/ai_helper_chat.dart';
+//import '../../widgets/ai_helper_chat.dart';
 import '../../widgets/success_modal.dart';
 import '../../widgets/learning_path_preview.dart';
 import '../../widgets/learn_tab.dart';
@@ -22,6 +22,8 @@ import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../providers/accessibility_provider.dart';
 import '../teacher/assignment_details_screen.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 import '../../theme/themed_colors.dart';
 class ChildDashboardScreen extends StatefulWidget {
@@ -43,12 +45,12 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   String _currentView = 'home';
   bool _isMobileMenuOpen = false;
   bool _isSidebarCollapsed = true;
-  bool _isAIChatOpen = false;
+  //bool _isAIChatOpen = false;
   bool _showSuccessModal = false;
   bool _showPinSheet = false;
   String _pin = '';
   String _pinError = '';
-  String? _parentPin; // null = no PIN set (skip verification)
+  bool _hasParentPin = false; // false = no PIN set (skip verification)
   bool _pinLoaded = false;
   String _selectedCategory = 'All';
 
@@ -109,7 +111,45 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       CurvedAnimation(parent: _floatController2, curve: Curves.easeInOut),
     );
     _loadParentPin();
+    final childId = childService.currentChild?['id']?.toString();
+    if (childId != null) {
+      context.read<CompanionController>().setChildId(childId);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportDashboardContext();
+    });
     _loadRecommendation();
+  }
+
+  // Human-readable blurb per tab so the companion can answer
+  // "what is this" / "where am I" without guessing.
+  static const Map<String, String> _tabDescriptions = {
+    'home':    'Child is on the dashboard home tab - the main landing screen '
+        'with quick links to activities, streak/points, and recent progress.',
+    'map':     'Child is viewing the learning map tab - a visual path of '
+        'stations/levels showing what\'s completed, current, and locked.',
+    'learn':   'Child is on the learn tab - browsing learning activities and '
+        'games grouped by category (Writing, Letters, Sounds, Reading, Games).',
+    'rewards': 'Child is on the rewards tab - viewing points, badges, and '
+        'streaks earned so far.',
+    'profile': 'Child is on the profile tab - where they can see and edit '
+        'their name, avatar, and profile picture.',
+  };
+
+  void _reportDashboardContext() {
+    if (!mounted) return;
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'child_dashboard',
+      'tab': _currentView,
+      'description': _tabDescriptions[_currentView] ??
+          'Child is on the main dashboard/home screen.',
+    });
+  }
+
+  void _handleTabChange(String newView) {
+    setState(() => _currentView = newView);
+    _reportDashboardContext();
   }
 
   Future<void> _loadRecommendation() async {
@@ -153,21 +193,25 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   Future<void> _loadParentPin() async {
     try {
-      final user = authService.currentUser;
-      if (user == null) { setState(() => _pinLoaded = true); return; }
-      final data = await supabase
-          .from('profiles')
-          .select('pin')
-          .eq('id', user.id)
-          .maybeSingle();
+      if (authService.currentUser == null) {
+        setState(() => _pinLoaded = true);
+        return;
+      }
+      final has = await supabase.rpc('has_parent_pin') as bool;
       if (mounted) {
         setState(() {
-          _parentPin = data?['pin'] as String?; // null if not set
+          _hasParentPin = has;
           _pinLoaded = true;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _pinLoaded = true);
+      // Fail closed: if we can't tell, require the PIN sheet.
+      if (mounted) {
+        setState(() {
+          _hasParentPin = true;
+          _pinLoaded = true;
+        });
+      }
     }
   }
 
@@ -178,33 +222,41 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     super.dispose();
   }
 
-  void _handleTabChange(String newView) {
-    setState(() => _currentView = newView);
-  }
 
-  void _handlePinInput(String digit) {
-    if (_pin.length < 4) {
+  Future<void> _handlePinInput(String digit) async {
+    if (_pin.length >= 4) return;
+    setState(() {
+      _pin += digit;
+      _pinError = '';
+    });
+    if (_pin.length < 4) return;
+
+    final entered = _pin;
+    String result;
+    try {
+      result = await supabase
+          .rpc('verify_parent_pin', params: {'p_pin': entered}) as String;
+    } catch (_) {
+      result = 'error';
+    }
+    if (!mounted) return;
+
+    if (result == 'ok') {
       setState(() {
-        _pin += digit;
+        _showPinSheet = false;
+        _pin = '';
         _pinError = '';
       });
-      if (_pin.length == 4) {
-        Future.delayed(const Duration(milliseconds: 100), () {
-          if (_pin == (_parentPin ?? '')) {
-            setState(() {
-              _showPinSheet = false;
-              _pin = '';
-              _pinError = '';
-            });
-            widget.onSwitchToParentDashboard?.call();
-          } else {
-            setState(() {
-              _pinError = 'Incorrect PIN. Try again.';
-              _pin = '';
-            });
-          }
-        });
-      }
+      widget.onSwitchToParentDashboard?.call();
+    } else {
+      setState(() {
+        _pinError = result == 'locked'
+            ? 'Too many tries. Please wait a few minutes.'
+            : result == 'error'
+            ? 'Something went wrong. Try again.'
+            : 'Incorrect PIN. Try again.';
+        _pin = '';
+      });
     }
   }
 
@@ -360,15 +412,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               points: _points,
               streak: _streak,
               onSwitchToParentDashboard: widget.onSwitchToParentDashboard,
-              onOpenAIChat: () => setState(() => _isAIChatOpen = true),
+              onOpenAIChat: () => context.read<CompanionController>().openChat(),
             ),
 
           // AI Chat overlay
-          if (_isAIChatOpen)
+          /*if (_isAIChatOpen)
             AIHelperChat(
               isOpen: _isAIChatOpen,
               onClose: () => setState(() => _isAIChatOpen = false),
-            ),
+            ),*/
 
           // Success modal
           if (_showSuccessModal)
@@ -384,33 +436,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           // PIN sheet
           if (_showPinSheet) _buildPinSheetOverlay(),
 
-          // Floating AI Buddy button (home only)
-          if (_currentView == 'home')
-            Positioned(
-              bottom: 96,
-              right: 16,
-              child: GestureDetector(
-                onTap: () => setState(() => _isAIChatOpen = true),
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [ThemedColors.bg(const Color(0xFFEC4899)), ThemedColors.bg(const Color(0xFF8B5CF6))],
-                    ),
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: [
-                      BoxShadow(
-                        color: ThemedColors.bg(const Color(0xFFEC4899)).withOpacity(0.4),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 28),
-                ),
-              ),
-            ),
+
         ],
       ),
     );
@@ -533,9 +559,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               GestureDetector(
                 onTap: () {
                   if (!_pinLoaded) return; // wait until PIN is fetched
-                  if (_parentPin == null || _parentPin!.isEmpty) {
-                    // No PIN set — go directly to parent dashboard
-                    widget.onSwitchToParentDashboard?.call();
+                  if (!_hasParentPin) {
+                    // No PIN yet: a parent must create one from the profile screen.
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            'Ask a parent to set up the Parent PIN first.'),
+                      ),
+                    );
                   } else {
                     setState(() => _showPinSheet = true);
                   }
@@ -1344,7 +1375,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 const Text('🤖', style: TextStyle(fontSize: 48)),
                 const SizedBox(height: 12),
                 GestureDetector(
-                  onTap: () => setState(() => _isAIChatOpen = true),
+                  onTap: () => context.read<CompanionController>().openChat(),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(8)),
@@ -1396,7 +1427,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   Widget _buildMapTab() {
     return MapTabView(
-      onOpenAI: () => setState(() => _isAIChatOpen = true),
+      onOpenAI: () => context.read<CompanionController>().openChat(),
     );
   }
 
@@ -1479,7 +1510,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           );
         }
       },
-      onOpenAI: () => setState(() => _isAIChatOpen = true),
+      onOpenAI: () => context.read<CompanionController>().openChat(),
       initialCategory: _selectedCategory,
     );
   }

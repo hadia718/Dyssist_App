@@ -1,6 +1,8 @@
 // lib/screens/assessment/assessment_hub_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/companion_controller.dart';
 
 // ─── Quest Type ───────────────────────────────────────────────────────────────
 
@@ -94,6 +96,16 @@ class _AssessmentHubScreenState extends State<AssessmentHubScreen>
         Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero)
             .animate(CurvedAnimation(parent: _headerCtrl, curve: Curves.easeOut));
     _headerCtrl.forward();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CompanionController>().updateScreenContext({
+          'screen': 'assessment_hub',
+          'description': 'Child is on the assessment hub, choosing between '
+              'Writing Quest, Sound Games, Letter & Word Fun, and Quick Naming.',
+        });
+      }
+    });
   }
 
   @override
