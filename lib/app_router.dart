@@ -15,6 +15,7 @@ import 'screens/onboarding/ftue_screen.dart';
 import 'screens/onboarding/master_entry_screen.dart';
 import 'screens/onboarding/returning_user_screen.dart';
 import 'screens/onboarding/secure_parent_screen.dart';
+import 'screens/onboarding/link_teacher_onboarding_screen.dart';
 import 'screens/onboarding/set_pin_screen.dart';
 import 'screens/onboarding/sso_name_screen.dart';
 import 'screens/onboarding/parent_onboarding_screen.dart';
@@ -62,7 +63,8 @@ import 'screens/parent/parent_dashboard_detailed.dart';
 import 'screens/parent/parent_side_nav.dart';
 import 'screens/parent/activities_report_screen.dart';
 import 'screens/parent/teacher_directory_screen.dart';
-import 'screens/parent/teacher_consultation_screen.dart';
+import 'screens/shared/chat_room_screen.dart';
+import 'services/messaging_service.dart';
 
 // ── Assistive Tools screens ────────────────────────────────
 import 'screens/assistive/assistive_tools_screen.dart';
@@ -73,8 +75,8 @@ import 'screens/assistive/writing_helper_screen.dart';
 
 // ── Teacher screens ─────────────────────────────────────────
 import 'screens/teacher/teacher_dashboard_screen.dart';
-import 'screens/teacher/teacher_chat_room.dart';
-import 'screens/teacher/teacher_inbox_screen.dart';
+
+
 import 'screens/onboarding/teacher_onboarding_screen.dart';
 
 import 'screens/teacher/teacher_profile_screen.dart';
@@ -85,7 +87,7 @@ import 'widgets/assignments_detail_view.dart';
 import 'screens/teacher/submissions_tracker_screen.dart';
 import 'screens/teacher/student_work_screen.dart';
 import 'screens/teacher/student_history_screen.dart';
-import 'screens/teacher/broadcast_compose_screen.dart';
+
 
 import 'services/assessment_models.dart';
 
@@ -110,6 +112,7 @@ class AppRoutes {
   static const String resetPassword      = '/reset-password';
   static const String secureParent       = '/secure-parent';
   static const String setPin             = '/set-pin';
+  static const String linkTeacher        = '/onboarding/link-teacher';
 
   // Onboarding flows
   static const String parentOnboarding   = '/parent-onboarding';
@@ -143,7 +146,6 @@ class AppRoutes {
   static const String parentDashboardDetail  = '/parent/dashboard-detail';
   static const String progressDashboard      = '/parent/progress';
   static const String activitiesReport       = '/parent/activities-report';
-  /// Parent assignment tracker. Args: {childId, childName, assignmentId?}
   static const String parentAssignments      = '/parent/assignments';
   static const String parentSideNav          = '/parent/side-nav';
 
@@ -445,12 +447,20 @@ class AppRouter {
 
     // ── Onboarding placeholders ──────────────────────────────
 
+      case AppRoutes.linkTeacher:
+        return _route(
+          LinkTeacherOnboardingScreen(
+            onDone: args['onDone'] as VoidCallback,
+          ),
+          settings,
+        );
+
       case AppRoutes.childProfileSetup:
         return MaterialPageRoute(
           settings: settings,
-          builder: (context) => ChildProfileSetupScreen(
-            onComplete: () async {
-              // A parent must have a PIN before reaching the hub.
+          builder: (context) {
+            // A parent must have a PIN before reaching the hub.
+            Future<void> goToHub() async {
               bool hasPin = true;
               try {
                 hasPin = await supabase.rpc('has_parent_pin') as bool;
@@ -469,8 +479,18 @@ class AppRouter {
                   },
                 );
               }
-            },
-          ),
+            }
+
+            return ChildProfileSetupScreen(
+              // Optional step: look for a teacher (or skip), then carry on
+              // exactly as before.
+              onComplete: () => Navigator.pushNamed(
+                context,
+                AppRoutes.linkTeacher,
+                arguments: {'onDone': goToHub},
+              ),
+            );
+          },
         );
 
       case AppRoutes.teacherOnboarding:
@@ -686,7 +706,7 @@ class AppRouter {
       case AppRoutes.activitiesReport:
         return _route(const ActivitiesReportScreen(), settings);
 
-      case AppRoutes.parentAssignments:
+      case AppRoutes.parentAssignments:                       // <-- add this block
         final aArgs = settings.arguments as Map<String, dynamic>? ?? {};
         return MaterialPageRoute(
           settings: settings,
@@ -697,6 +717,8 @@ class AppRouter {
             initialAssignmentId: aArgs['assignmentId']?.toString(),
           ),
         );
+
+      case AppRoutes.parentSideNav:
 
       case AppRoutes.parentSideNav:
         return PageRouteBuilder(
@@ -711,9 +733,9 @@ class AppRouter {
 
       case AppRoutes.teacherConsultation:
         return MaterialPageRoute(
-          builder: (context) => TeacherConsultationScreen(
+          builder: (context) => ChatRoomScreen(
+            link: args['link'] as ChatLink,
             onBack: () => Navigator.pop(context),
-            teacherName: args['teacherName'] as String?,
           ),
           settings: settings,
         );
@@ -735,23 +757,7 @@ class AppRouter {
       case AppRoutes.teacherChat:
         return _placeholder('Teacher Chat', settings);
 
-      case '/teacher-chat-room':
-        final chatArgs = settings.arguments as Map<String, dynamic>;
-        return MaterialPageRoute(
-          builder: (_) => TeacherChatRoom(
-            parent: chatArgs['parent'],
-            onBack: chatArgs['onBack'],
-          ),
-        );
 
-      case '/teacher-inbox':
-        final inboxArgs = settings.arguments as Map<String, dynamic>;
-        return MaterialPageRoute(
-          builder: (_) => TeacherInboxScreen(
-            onSelectParent: inboxArgs['onSelectParent'],
-            onBack: inboxArgs['onBack'],
-          ),
-        );
 
       case AppRoutes.teacherProfile:
         return _route(const TeacherProfileScreen(), settings);
@@ -829,17 +835,7 @@ class AppRouter {
           ),
         );
 
-      case AppRoutes.broadcastCompose:
-        final bArgs = settings.arguments as Map<String, dynamic>? ?? {};
-        final parentIds = List<String>.from(bArgs['parentIds'] ?? ['1', '2', '3', '4']);
-        return MaterialPageRoute(
-          builder: (context) => BroadcastComposeScreen(
-            parentIds: parentIds,
-            onBack: () => Navigator.pop(context),
-            onSendComplete: () => Navigator.popUntil(context, (route) => route.isFirst),
-          ),
-          settings: settings,
-        );
+
 
     // ── Admin (LIVE) ─────────────────────────────────────────
 
@@ -1050,4 +1046,4 @@ class AppRouter {
           ),
         ),
       );
-}
+}

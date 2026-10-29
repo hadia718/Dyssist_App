@@ -1,17 +1,32 @@
 import 'package:flutter/material.dart';
-import '../screens/teacher/teacher_inbox_screen.dart';
-import '../screens/teacher/teacher_chat_room.dart';
-import '../screens/teacher/broadcast_compose_screen.dart';
+import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../app_router.dart';
+import '../screens/shared/chat_room_screen.dart';
+import '../services/messaging_service.dart';
+import '../services/supabase_client.dart';
 import '../theme/themed_colors.dart';
+
+String _timeLabel(DateTime? t) {
+  if (t == null) return '';
+  final l = t.toLocal();
+  final now = DateTime.now();
+  if (l.year == now.year && l.month == now.month && l.day == now.day) {
+    return DateFormat.jm().format(l);
+  }
+  return DateFormat.MMMd().format(l);
+}
+
+
 class TeacherMessagesTab extends StatefulWidget {
   final VoidCallback? onBack;
-  final ParentMessage? initialParent;
+  final String? initialLinkId;
 
   const TeacherMessagesTab({
     super.key,
     this.onBack,
-    this.initialParent,
+    this.initialLinkId,
   });
 
   @override
@@ -19,146 +34,144 @@ class TeacherMessagesTab extends StatefulWidget {
 }
 
 class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
-  late String _view;
-  ParentMessage? _selectedParent;
-  String _searchQuery = '';
-  bool _isDeepLink = false;
-  List<String> _selectedParentIds = ['1'];
-  bool _selectAll = false;
-  bool _chatOpenedFromSelector = false;
-
-  final List<Map<String, dynamic>> _parentsList = [
-    {
-      'id': '1',
-      'parentName': 'Sarah Williams',
-      'studentName': 'Alex',
-      'subtitle': "Alex's Mom",
-      'lastMessage': 'Thank you for the update!',
-      'timestamp': '10:30 AM',
-      'unreadCount': 0,
-      'avatar': '👩',
-      'time': '10:30 AM',
-    },
-    {
-      'id': '2',
-      'parentName': 'Michael Brown',
-      'studentName': 'Emma',
-      'subtitle': "Emma's Dad",
-      'lastMessage': 'Can we schedule a meeting?',
-      'timestamp': 'Yesterday',
-      'unreadCount': 2,
-      'avatar': '👨',
-      'time': 'Yesterday',
-    },
-    {
-      'id': '3',
-      'parentName': 'Jessica Davis',
-      'studentName': 'Liam',
-      'subtitle': "Liam's Mom",
-      'lastMessage': 'Sounds good, thanks!',
-      'timestamp': '2 days ago',
-      'unreadCount': 0,
-      'avatar': '👩',
-      'time': '2 days ago',
-    },
-    {
-      'id': '4',
-      'parentName': 'David Wilson',
-      'studentName': 'Sophia',
-      'subtitle': "Sophia's Dad",
-      'lastMessage': 'How is Sophia progressing?',
-      'timestamp': '3 days ago',
-      'unreadCount': 1,
-      'avatar': '👨',
-      'time': '3 days ago',
-    },
-  ];
+  bool _loading = true;
+  String? _error;
+  List<ChatLink> _links = [];
+  ChatLink? _open;
+  String? _initialLinkId;
+  final Set<String> _busy = {};
+  RealtimeChannel? _channel;
 
   @override
   void initState() {
     super.initState();
-    _selectedParent = widget.initialParent;
-    _view = widget.initialParent != null ? 'chat' : 'inbox';
-    _isDeepLink = widget.initialParent != null;
-  }
-
-  List<Map<String, dynamic>> get _filteredParents =>
-      _parentsList
-          .where((p) =>
-      (p['parentName'] as String)
-          .toLowerCase()
-          .contains(_searchQuery.toLowerCase()) ||
-          (p['studentName'] as String)
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()))
-          .toList();
-
-  ParentMessage _toParentMessage(Map<String, dynamic> p) =>
-      ParentMessage(
-        id: p['id'],
-        parentName: p['parentName'],
-        studentName: p['subtitle'],
-        avatar: p['avatar'],
-        time: p['time'],
-        preview: p['lastMessage'],
-        hasUnread: (p['unreadCount'] as num).toInt() > 0,
-        unreadCount: (p['unreadCount'] as num).toInt(),
-      );
-
-  void _handleSelectParent(Map<String, dynamic> parent) {
-    setState(() {
-      _selectedParent = _toParentMessage(parent);
-      _view = 'chat';
-      _isDeepLink = false;
-      _chatOpenedFromSelector = false;
-    });
-  }
-
-  void _handleBackToInbox() {
-    setState(() {
-      _view = 'inbox';
-      _selectedParent = null;
-    });
-  }
-
-  void _toggleParentSelection(String id) {
-    setState(() {
-      if (_selectedParentIds.contains(id)) {
-        _selectedParentIds = _selectedParentIds.where((i) => i != id).toList();
-      } else {
-        _selectedParentIds = [..._selectedParentIds, id];
-      }
-    });
-  }
-
-  void _toggleSelectAll() {
-    setState(() {
-      if (_selectAll) {
-        _selectedParentIds = [];
-        _selectAll = false;
-      } else {
-        _selectedParentIds =
-            _filteredParents.map((p) => p['id'] as String).toList();
-        _selectAll = true;
-      }
-    });
-  }
-
-  void _handleProceedToChat() {
-    if (_selectedParentIds.length == 1) {
-      final parent = _parentsList.firstWhere(
-              (p) => p['id'] == _selectedParentIds[0],
-          orElse: () => _parentsList.first);
-      setState(() {
-        _selectedParent = _toParentMessage(parent);
-        _view = 'chat';
-        _chatOpenedFromSelector = true;
-      });
-    } else {
-      setState(() => _view = 'broadcast');
+    _initialLinkId = widget.initialLinkId;
+    _load();
+    final uid = supabase.auth.currentUser?.id;
+    if (uid != null) {
+      _channel = supabase
+          .channel('teacher-links-$uid')
+          .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'teacher_links',
+        callback: (_) => _load(silent: true),
+      )
+          .subscribe();
     }
   }
 
+  @override
+  void dispose() {
+    final ch = _channel;
+    if (ch != null) supabase.removeChannel(ch);
+    super.dispose();
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final links = await MessagingService.myLinks();
+      if (!mounted) return;
+      setState(() {
+        _links = links;
+        _loading = false;
+        _error = null;
+
+        if (_initialLinkId != null) {
+          final m =
+          links.where((l) => l.linkId == _initialLinkId && l.isAccepted);
+          if (m.isNotEmpty) _open = m.first;
+          _initialLinkId = null;
+        }
+        // Keep an open chat in sync, close it if the link was ended.
+        final open = _open;
+        if (open != null) {
+          final m = links.where((l) => l.linkId == open.linkId);
+          _open = (m.isEmpty || !m.first.isAccepted) ? null : m.first;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _respond(ChatLink l, String action, String okMessage) async {
+    if (_busy.contains(l.linkId)) return;
+    setState(() => _busy.add(l.linkId));
+    try {
+      await MessagingService.respond(l.linkId, action);
+      _snack(okMessage);
+      await _load(silent: true);
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy.remove(l.linkId));
+    }
+  }
+
+  Future<bool> _confirm(String title, String body, String yes) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child:
+              Text(yes, style: const TextStyle(color: Color(0xFFEF4444)))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _decline(ChatLink l) async {
+    if (!await _confirm(
+        'Decline request?',
+        '${l.parentName} will be told you declined, and cannot ask again for 7 days.',
+        'Decline')) {
+      return;
+    }
+    await _respond(l, 'decline', 'Request declined');
+  }
+
+  Future<void> _remove(ChatLink l) async {
+    if (!await _confirm(
+        'Remove connection?',
+        'You will no longer be connected to ${l.parentName} (${l.childName}) and neither of you can send new messages.',
+        'Remove')) {
+      return;
+    }
+    await _respond(l, 'remove', 'Connection removed');
+  }
+
+
+
+  void _closeChat() {
+    setState(() => _open = null);
+    _load(silent: true);
+  }
+
+  // ─── BUILD ────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -166,38 +179,20 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          if (_view == 'chat') {
-            setState(() { _view = 'inbox'; _selectedParent = null; });
-          } else if (_view == 'selector' || _view == 'broadcast') {
-            setState(() { _view = 'inbox'; _searchQuery = ''; _selectedParentIds = ['1']; _selectAll = false; });
+          if (_open != null) {
+            _closeChat();
           } else {
             widget.onBack?.call();
           }
         },
         child: Builder(builder: (context) {
-          if (_view == 'chat' && _selectedParent != null) {
-            VoidCallback handleChatBack;
-            if (_isDeepLink && widget.onBack != null) {
-              handleChatBack = widget.onBack!;
-            } else if (_chatOpenedFromSelector) {
-              handleChatBack = () =>
-                  setState(() {
-                    _view = 'selector';
-                    _chatOpenedFromSelector = false;
-                  });
-            } else {
-              handleChatBack = _handleBackToInbox;
-            }
-
-            return TeacherChatRoom(
-              parent: _selectedParent!,
-              onBack: handleChatBack,
+          final open = _open;
+          if (open != null) {
+            return ChatRoomScreen(
+              link: open,
+              onBack: _closeChat,
             );
           }
-
-          if (_view == 'selector') return _buildSelector(context);
-          if (_view == 'broadcast') return _buildBroadcastPlaceholder();
-
           return _buildInbox();
         }),
       ),
@@ -207,480 +202,362 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
   Widget _buildInbox() {
     return Column(
       children: [
-        // Header
         Container(
-          color: ThemedColors.bg(Colors.white),
-          padding: const EdgeInsets.all(16),
-          child: Column(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (widget.onBack != null)
-                    GestureDetector(
-                      onTap: () {
-                        print('BACK TAPPED');
-                        print('onBack is null: ${widget.onBack == null}');
-                        widget.onBack?.call();
-                      },
-                      child: Icon(Icons.arrow_back,
-                          size: 24, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
-                    ),
-                  if (widget.onBack != null) const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '💬 Messages',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: ThemedColors.fg(const Color(0xFF333333)),
-                      ),
-                    ),
-                  ),
-                  if (widget.onBack != null) const SizedBox(width: 32),
-                ],
-              ),
-              const SizedBox(height: 16),
-              GestureDetector(
-                onTap: () => setState(() => _view = 'selector'),
-                child: Container(
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: ThemedColors.bg(const Color(0xFF6366F1)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add, color: ThemedColors.fg(Colors.white), size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        'New Message',
-                        style: TextStyle(
-                          color: ThemedColors.fg(Colors.white),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  ),
+              if (widget.onBack != null)
+                GestureDetector(
+                  onTap: widget.onBack,
+                  child: const Icon(Icons.arrow_back,
+                      size: 24, color: Color(0xFF9CA3AF)),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        // List
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: _parentsList.length,
-            itemBuilder: (context, index) {
-              final parent = _parentsList[index];
-              final hasUnread = (parent['unreadCount'] as num).toInt() > 0;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: GestureDetector(
-                  onTap: () => _handleSelectParent(parent),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: ThemedColors.bg(Colors.white),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: hasUnread
-                            ? ThemedColors.line(const Color(0xFFE0E7FF))
-                            : ThemedColors.line(const Color(0xFFE5E7EB)),
-                        width: hasUnread ? 2 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: hasUnread
-                                ? ThemedColors.bg(const Color(0xFFE0E7FF))
-                                : ThemedColors.bg(const Color(0xFFF3F4F6)),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Text(parent['avatar'],
-                                style: const TextStyle(fontSize: 24)),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        parent['parentName'],
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: hasUnread
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                          color: ThemedColors.fg(const Color(0xFF333333)),
-                                        ),
-                                      ),
-                                      Text(
-                                        parent['subtitle'],
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: ThemedColors.fg(const Color(0xFF6B7280)),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    parent['timestamp'],
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: hasUnread
-                                          ? ThemedColors.fg(const Color(0xFF6366F1))
-                                          : ThemedColors.fg(const Color(0xFF9CA3AF)),
-                                      fontWeight: hasUnread
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      parent['lastMessage'],
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: hasUnread
-                                            ? ThemedColors.fg(const Color(0xFF333333))
-                                            : ThemedColors.fg(const Color(0xFF9CA3AF)),
-                                        fontWeight: hasUnread
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                      ),
-                                    ),
-                                  ),
-                                  if (hasUnread)
-                                    Container(
-                                      width: 24,
-                                      height: 24,
-                                      margin: const EdgeInsets.only(left: 8),
-                                      decoration: BoxDecoration(
-                                        color: ThemedColors.bg(const Color(0xFF6366F1)),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          '${parent['unreadCount']}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: ThemedColors.fg(Colors.white),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSelector(BuildContext context) {
-    return Column(
-      children: [
-        // Header
-        Container(
-          color: ThemedColors.bg(Colors.white),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() {
-                      _view = 'inbox';
-                      _searchQuery = '';
-                      _selectedParentIds = ['1'];
-                      _selectAll = false;
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      child: Icon(Icons.arrow_back,
-                          size: 24, color: ThemedColors.fg(const Color(0xFF2D3748))),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Select Recipient',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: ThemedColors.fg(const Color(0xFF333333)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                decoration: BoxDecoration(
-                  color: ThemedColors.bg(const Color(0xFFF9FAFB)),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
-                ),
-                child: Row(
+              if (widget.onBack != null) const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Icon(Icons.search,
-                          size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        decoration: const InputDecoration(
-                          hintText: '🔍 Search parents...',
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 14),
-                        ),
-                      ),
-                    ),
+                    Text('💬 Messages',
+                        style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF333333))),
+                    SizedBox(height: 2),
+                    Text('Parents of your students',
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF6B7280))),
                   ],
                 ),
               ),
             ],
           ),
         ),
+        const Divider(height: 1, color: Color(0xFFE5E7EB)),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+              ? _buildError()
+              : _buildList(),
+        ),
+      ],
+    );
+  }
 
-        // Select All
-        GestureDetector(
-          onTap: _toggleSelectAll,
-          child: Container(
-            color: ThemedColors.bg(const Color(0xFFEFF6FF)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: ThemedColors.bg(const Color(0xFFDBEAFE)),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: ThemedColors.line(const Color(0xFF93C5FD)), width: 2),
-                  ),
-                  child: Icon(Icons.people,
-                      size: 24, color: ThemedColors.fg(const Color(0xFF3B82F6))),
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 40, color: Color(0xFF9CA3AF)),
+            const SizedBox(height: 12),
+            Text(_error ?? 'Something went wrong',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF6B7280))),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: _load, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList() {
+    final requests = _links.where((l) => l.isPending).toList();
+    final accepted = _links.where((l) => l.isAccepted).toList();
+
+    if (requests.isEmpty && accepted.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => _load(silent: true),
+        child: ListView(
+          padding: const EdgeInsets.all(32),
+          children: [
+            const SizedBox(height: 40),
+            const Center(child: Text('💬', style: TextStyle(fontSize: 56))),
+            const SizedBox(height: 16),
+            const Text('No parents connected yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF333333))),
+            const SizedBox(height: 8),
+            const Text(
+              'When a parent sends you a request it will appear here. Make sure your profile is listed in the parent directory so parents can find you.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 15, height: 1.5, color: Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: ElevatedButton.icon(
+                onPressed: () =>
+                    Navigator.pushNamed(context, AppRoutes.teacherProfile),
+                icon: const Icon(Icons.person_outline),
+                label: const Text('Open my profile'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6366F1),
+                  foregroundColor: Colors.white,
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _load(silent: true),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        children: [
+          if (requests.isNotEmpty) ...[
+            _sectionLabel('Requests (${requests.length})'),
+            for (final l in requests) _requestCard(l),
+            const SizedBox(height: 8),
+          ],
+          if (accepted.isNotEmpty) ...[
+            _sectionLabel('Conversations'),
+            for (final l in accepted) _conversationCard(l),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+    child: Text(text.toUpperCase(),
+        style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
+            color: Color(0xFF9CA3AF))),
+  );
+
+  BoxDecoration _cardDecoration({Color? border}) => BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(16),
+    border: border == null ? null : Border.all(color: border, width: 2),
+    boxShadow: [
+      BoxShadow(
+          color: Colors.black.withOpacity(0.06),
+          blurRadius: 8,
+          offset: const Offset(0, 2)),
+    ],
+  );
+
+  Widget _avatar(String emoji, {bool highlight = false}) => Container(
+    width: 48,
+    height: 48,
+    decoration: BoxDecoration(
+      color: highlight ? const Color(0xFFE0E7FF) : const Color(0xFFF3F4F6),
+      shape: BoxShape.circle,
+    ),
+    child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+  );
+
+  Widget _requestCard(ChatLink l) {
+    final busy = _busy.contains(l.linkId);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: _cardDecoration(border: const Color(0xFFE0E7FF)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _avatar('👤', highlight: true),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Select All Parents',
-                          style: TextStyle(
+                      Text(l.parentName,
+                          style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: ThemedColors.fg(const Color(0xFF6366F1)))),
-                      Text('Broadcast to entire class',
-                          style: TextStyle(
-                              fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                              color: Color(0xFF333333))),
+                      const SizedBox(height: 2),
+                      Text('wants to connect for ${l.childEmoji} ${l.childName}',
+                          style: const TextStyle(
+                              fontSize: 13, color: Color(0xFF6B7280))),
                     ],
                   ),
                 ),
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: _selectAll
-                        ? ThemedColors.bg(const Color(0xFF6366F1))
-                        : ThemedColors.bg(Colors.white),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: _selectAll
-                          ? ThemedColors.line(const Color(0xFF6366F1))
-                          : ThemedColors.line(const Color(0xFFD1D5DB)),
-                      width: 2,
+                Text(_timeLabel(l.createdAt),
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF9CA3AF))),
+              ],
+            ),
+            if (l.requestNote != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text('"${l.requestNote}"',
+                    style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        fontStyle: FontStyle.italic,
+                        color: Color(0xFF4B5563))),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: busy ? null : () => _decline(l),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF6B7280),
+                      side: const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
+                    child: const Text('Decline',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                  child: _selectAll
-                      ? Icon(Icons.check,
-                      size: 16, color: ThemedColors.fg(Colors.white))
-                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: busy
+                        ? null
+                        : () => _respond(l, 'accept',
+                        'Connected with ${l.parentName}'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6366F1),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: busy
+                        ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                        : const Text('Accept',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _conversationCard(ChatLink l) {
+    final unread = l.unreadCount > 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => _open = l),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: _cardDecoration(
+                border: unread ? const Color(0xFFE0E7FF) : null),
+            child: Row(
+              children: [
+                _avatar('👤', highlight: unread),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.parentName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight:
+                              unread ? FontWeight.w700 : FontWeight.w600,
+                              color: const Color(0xFF333333))),
+                      Text('Parent of ${l.childEmoji} ${l.childName}',
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF9CA3AF))),
+                      const SizedBox(height: 4),
+                      Text(
+                          l.lastPreview.isNotEmpty
+                              ? l.lastPreview
+                              : 'No messages yet',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight:
+                              unread ? FontWeight.w600 : FontWeight.w400,
+                              color: unread
+                                  ? const Color(0xFF4B5563)
+                                  : const Color(0xFF6B7280))),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(_timeLabel(l.lastAt),
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF9CA3AF))),
+                    const SizedBox(height: 6),
+                    if (unread)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444),
+                            borderRadius: BorderRadius.circular(999)),
+                        child: Text('${l.unreadCount}',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white)),
+                      )
+                    else
+                      const SizedBox(height: 18),
+                  ],
+                ),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert,
+                      size: 20, color: Color(0xFF9CA3AF)),
+                  onSelected: (v) {
+                    if (v == 'remove') _remove(l);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'remove', child: Text('Remove connection')),
+                  ],
                 ),
               ],
             ),
           ),
         ),
-
-        // Parents List
-        Expanded(
-          child: ListView.builder(
-            itemCount: _filteredParents.length,
-            itemBuilder: (context, index) {
-              final parent = _filteredParents[index];
-              final isSelected =
-              _selectedParentIds.contains(parent['id'] as String);
-              return GestureDetector(
-                onTap: () =>
-                    _toggleParentSelection(parent['id'] as String),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: Border(
-                        bottom:
-                        BorderSide(color: ThemedColors.line(const Color(0xFFF3F4F6)))),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? ThemedColors.bg(const Color(0xFFE0E7FF))
-                              : ThemedColors.bg(const Color(0xFFF3F4F6)),
-                          shape: BoxShape.circle,
-                          border: isSelected
-                              ? Border.all(
-                              color: ThemedColors.line(const Color(0xFFC7D2FE)),
-                              width: 2)
-                              : null,
-                        ),
-                        child: Center(
-                          child: Text(parent['avatar'],
-                              style: const TextStyle(fontSize: 24)),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              parent['parentName'],
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                                color: ThemedColors.fg(const Color(0xFF333333)),
-                              ),
-                            ),
-                            Text(
-                              parent['subtitle'],
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  color: ThemedColors.fg(const Color(0xFF6B7280))),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? ThemedColors.bg(const Color(0xFF6366F1))
-                              : ThemedColors.bg(Colors.white),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isSelected
-                                ? ThemedColors.line(const Color(0xFF6366F1))
-                                : ThemedColors.line(const Color(0xFFD1D5DB)),
-                            width: 2,
-                          ),
-                        ),
-                        child: isSelected
-                            ? Icon(Icons.check,
-                            size: 16, color: ThemedColors.fg(Colors.white))
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-
-        // Footer
-        if (_selectedParentIds.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: ThemedColors.bg(Colors.white),
-              border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
-            ),
-            child: GestureDetector(
-              onTap: _handleProceedToChat,
-              child: Container(
-                height: 56,
-                decoration: BoxDecoration(
-                  color: ThemedColors.bg(const Color(0xFF6366F1)),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Write Message (${_selectedParentIds.length} Selected)',
-                      style: TextStyle(
-                        color: ThemedColors.fg(Colors.white),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.arrow_forward,
-                        color: ThemedColors.fg(Colors.white), size: 20),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildBroadcastPlaceholder() {
-    return BroadcastComposeScreen(
-      parentIds: const ['1', '2', '3', '4'],
-      onBack: () => setState(() => _view = 'selector'),
-      onSendComplete: () => setState(() => _view = 'selector'),
+      ),
     );
   }
 }

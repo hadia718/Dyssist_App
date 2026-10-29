@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../services/messaging_service.dart';
+import '../../services/supabase_client.dart';
 import '../../theme/themed_colors.dart';
+
 class TeacherProfileScreen extends StatefulWidget {
   const TeacherProfileScreen({super.key});
 
@@ -9,73 +13,191 @@ class TeacherProfileScreen extends StatefulWidget {
 }
 
 class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
-  bool _showPhotoOptions = false;
-  String? _profilePhoto =
-      'https://images.unsplash.com/photo-1758685848226-eedca8f6bce7?w=400';
+  bool _loading = true;
+  bool _saving = false;
+  String? _loadError;
 
-  final _nameCtrl       = TextEditingController(text: 'Ms. Thompson');
-  final _emailCtrl      = TextEditingController(text: 'teacher@school.edu');
-  final _phoneCtrl      = TextEditingController(text: '+1 (555) 987-6543');
-  final _schoolCtrl     = TextEditingController(text: 'Lincoln Elementary School');
-  final _subjectCtrl    = TextEditingController(text: 'Special Education');
-  final _experienceCtrl = TextEditingController(text: '8 years');
+  final _nameCtrl = TextEditingController();
+  final _schoolCtrl = TextEditingController();
+  final _specializationCtrl = TextEditingController();
+  final _qualificationsCtrl = TextEditingController();
+  final _yearsCtrl = TextEditingController();
+  final _bioCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+
+  bool _showEmail = false;
+  bool _showPhone = false;
+  bool _listed = false;
+  bool _accepting = true;
+
+  String get _email => supabase.auth.currentUser?.email ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _emailCtrl.dispose();
-    _phoneCtrl.dispose();
     _schoolCtrl.dispose();
-    _subjectCtrl.dispose();
-    _experienceCtrl.dispose();
+    _specializationCtrl.dispose();
+    _qualificationsCtrl.dispose();
+    _yearsCtrl.dispose();
+    _bioCtrl.dispose();
+    _phoneCtrl.dispose();
     super.dispose();
   }
 
-  void _handleSave() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated successfully!')),
-    );
-    Navigator.pop(context);
+  String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _handlePhotoUpload(String type) {
+  Future<void> _load() async {
     setState(() {
-      _profilePhoto = type == 'gallery'
-          ? 'https://images.unsplash.com/photo-1623594675959-02360202d4d6?w=400'
-          : 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400';
-      _showPhotoOptions = false;
+      _loading = true;
+      _loadError = null;
     });
+    try {
+      final p = await MessagingService.loadMyTeacherProfile();
+      if (!mounted) return;
+      setState(() {
+        _nameCtrl.text = p.fullName;
+        _schoolCtrl.text = p.school ?? '';
+        _specializationCtrl.text = p.specialization ?? '';
+        _qualificationsCtrl.text = p.qualifications ?? '';
+        _yearsCtrl.text = p.yearsExperience?.toString() ?? '';
+        _bioCtrl.text = p.bio ?? '';
+        _phoneCtrl.text = p.phone ?? '';
+        _showEmail = p.showEmail;
+        _showPhone = p.showPhone;
+        _listed = p.isListed;
+        _accepting = p.acceptingRequests;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = _msg(e);
+      });
+    }
+  }
+
+  String? _orNull(String s) => s.trim().isEmpty ? null : s.trim();
+
+  Future<void> _save() async {
+    FocusScope.of(context).unfocus();
+
+    final name = _nameCtrl.text.trim();
+    final spec = _specializationCtrl.text.trim();
+    final quals = _qualificationsCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+
+    int? years;
+    final yearsText = _yearsCtrl.text.trim();
+    if (yearsText.isNotEmpty) {
+      years = int.tryParse(yearsText);
+      if (years == null || years < 0 || years > 60) {
+        _snack('Years of experience must be a number from 0 to 60');
+        return;
+      }
+    }
+    if (name.isEmpty) {
+      _snack('Please enter your full name');
+      return;
+    }
+    if (_listed && (spec.isEmpty || quals.isEmpty)) {
+      _snack(
+          'Add your specialization and qualifications to appear in the parent directory');
+      return;
+    }
+    if (_showPhone && phone.isEmpty) {
+      _snack('Enter a phone number, or turn off "Show my phone number"');
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await MessagingService.saveMyTeacherProfile(MyTeacherProfile(
+        fullName: name,
+        school: _orNull(_schoolCtrl.text),
+        qualifications: _orNull(quals),
+        specialization: _orNull(spec),
+        bio: _orNull(_bioCtrl.text),
+        phone: _orNull(phone),
+        yearsExperience: years,
+        showEmail: _showEmail,
+        showPhone: _showPhone,
+        isListed: _listed,
+        acceptingRequests: _accepting,
+      ));
+      if (!mounted) return;
+      _snack('Profile saved');
+      Navigator.pop(context);
+    } catch (e) {
+      _snack('Could not save: ${_msg(e)}');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ThemedColors.bg(const Color(0xFFF0F4F8)),
-      body: Stack(
+      backgroundColor: const Color(0xFFF0F4F8),
+      body: Column(
         children: [
-          Column(
-            children: [
-              _buildHeader(context),
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
-                  child: Column(
-                    children: [
-                      _buildPhotoCard(),
-                      const SizedBox(height: 16),
-                      _buildPersonalInfoCard(),
-                      const SizedBox(height: 16),
-                      _buildProfessionalInfoCard(),
-                      const SizedBox(height: 24),
-                      _buildActionButtons(context),
-                    ],
-                  ),
-                ),
+          _buildHeader(context),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _loadError != null
+                ? _buildError()
+                : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 100),
+              keyboardDismissBehavior:
+              ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
+                children: [
+                  _buildPersonalCard(),
+                  const SizedBox(height: 16),
+                  _buildProfessionalCard(),
+                  const SizedBox(height: 16),
+                  _buildContactCard(),
+                  const SizedBox(height: 16),
+                  _buildDirectoryCard(),
+                  const SizedBox(height: 24),
+                  _buildActionButtons(context),
+                ],
               ),
-            ],
+            ),
           ),
-          if (_showPhotoOptions) _buildPhotoDialog(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 40, color: Color(0xFFEF4444)),
+            const SizedBox(height: 12),
+            Text(_loadError ?? 'Something went wrong',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF6B7280))),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: _load, child: const Text('Try again')),
+          ],
+        ),
       ),
     );
   }
@@ -83,6 +205,8 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   // ─── Header ───────────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return Container(
+      width: double.infinity,
+      // AFTER (remove the first const only)
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6)), ThemedColors.bg(const Color(0xFFEC4899))],
@@ -120,139 +244,105 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                   fontWeight: FontWeight.w700,
                   color: ThemedColors.fg(Colors.white))),
           const SizedBox(height: 6),
-          Text(
-            'Manage your professional information and preferences',
-            style: TextStyle(fontSize: 13, color: ThemedColors.fg(Colors.white70)),
+          const Text(
+            'This is what parents see when they look for a teacher',
+            style: TextStyle(fontSize: 13, color: Colors.white70),
           ),
         ],
       ),
     );
   }
 
-  // ─── Photo card ───────────────────────────────────────────
-  Widget _buildPhotoCard() {
+  // ─── Cards ────────────────────────────────────────────────
+  Widget _buildPersonalCard() {
     return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Profile Photo',
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: ThemedColors.fg(const Color(0xFF333333)))),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 3),
-                  color: ThemedColors.bg(const Color(0xFFE2E8F0)),
-                ),
-                child: _profilePhoto != null
-                    ? ClipOval(
-                  child: Image.network(_profilePhoto!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Icon(
-                          Icons.person,
-                          size: 48,
-                          color: ThemedColors.fg(const Color(0xFF94A3B8)))),
-                )
-                    : Icon(Icons.person,
-                    size: 48, color: ThemedColors.fg(const Color(0xFF94A3B8))),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () =>
-                          setState(() => _showPhotoOptions = true),
-                      icon: const Icon(Icons.camera_alt, size: 20),
-                      label: Text(_profilePhoto != null
-                          ? 'Change Photo'
-                          : 'Add Photo'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
-                        foregroundColor: ThemedColors.fg(Colors.white),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Upload a photo to personalize your account',
-                      style: TextStyle(
-                          fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: 'Personal Information',
+      children: [
+        _field('Full Name', _nameCtrl, hint: 'e.g. Ms. Sarah Khan'),
+        const SizedBox(height: 16),
+        _field('Email Address', TextEditingController(text: _email),
+            readOnly: true,
+            helper: 'Your sign-in email. Change it in Settings.'),
+      ],
     );
   }
 
-  // ─── Personal info card ───────────────────────────────────
-  Widget _buildPersonalInfoCard() {
+  Widget _buildProfessionalCard() {
     return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Personal Information',
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: ThemedColors.fg(const Color(0xFF333333)))),
-          const SizedBox(height: 20),
-          _field('Full Name', _nameCtrl),
-          const SizedBox(height: 16),
-          _field('Email Address', _emailCtrl,
-              keyboardType: TextInputType.emailAddress),
-          const SizedBox(height: 16),
-          _field('Phone Number', _phoneCtrl,
-              keyboardType: TextInputType.phone),
-        ],
-      ),
+      title: 'Professional Information',
+      children: [
+        _field('School Name', _schoolCtrl),
+        const SizedBox(height: 16),
+        _field('Specialization', _specializationCtrl,
+            hint: 'e.g. Reading Specialist, Special Education'),
+        const SizedBox(height: 16),
+        _field('Qualifications', _qualificationsCtrl,
+            hint: 'e.g. M.Ed Special Education, Orton-Gillingham certified',
+            maxLines: 3,
+            maxLength: 300),
+        const SizedBox(height: 16),
+        _field('Years of Experience', _yearsCtrl,
+            keyboardType: TextInputType.number,
+            formatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 2),
+        const SizedBox(height: 16),
+        _field('About You', _bioCtrl,
+            hint: 'A short introduction for parents',
+            maxLines: 4,
+            maxLength: 600),
+      ],
     );
   }
 
-  // ─── Professional info card ───────────────────────────────
-  Widget _buildProfessionalInfoCard() {
+  Widget _buildContactCard() {
     return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Professional Information',
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: ThemedColors.fg(const Color(0xFF333333)))),
-          const SizedBox(height: 20),
-          _field('School Name', _schoolCtrl),
-          const SizedBox(height: 16),
-          _field('Subject / Specialty', _subjectCtrl),
-          const SizedBox(height: 16),
-          _field('Years of Experience', _experienceCtrl),
-        ],
-      ),
+      title: 'Contact Details',
+      children: [
+        _field('Phone Number', _phoneCtrl,
+            keyboardType: TextInputType.phone, maxLength: 20),
+        const SizedBox(height: 8),
+        _switchRow(
+          'Show my email to parents',
+          'Parents will see $_email',
+          _showEmail,
+              (v) => setState(() => _showEmail = v),
+        ),
+        _switchRow(
+          'Show my phone number to parents',
+          'Only shown if you enter a number above',
+          _showPhone,
+              (v) => setState(() => _showPhone = v),
+        ),
+      ],
     );
   }
 
-  // ─── Action buttons ───────────────────────────────────────
+  Widget _buildDirectoryCard() {
+    return _card(
+      title: 'Parent Directory',
+      children: [
+        _switchRow(
+          'List me in the parent directory',
+          'Parents can find you and send a request to connect',
+          _listed,
+              (v) => setState(() => _listed = v),
+        ),
+        _switchRow(
+          'Accepting new requests',
+          'Turn off to pause new requests without leaving the directory',
+          _accepting,
+              (v) => setState(() => _accepting = v),
+        ),
+      ],
+    );
+  }
+
   Widget _buildActionButtons(BuildContext context) {
     return Row(
       children: [
         Expanded(
           child: GestureDetector(
-            onTap: _handleSave,
+            onTap: _saving ? null : _save,
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(
@@ -269,7 +359,14 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                 ],
               ),
               child: Center(
-                child: Text('Save Changes',
+                child: _saving
+                    ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
+                // AFTER
+                    : Text('Save Changes',
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -303,72 +400,8 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     );
   }
 
-  // ─── Photo dialog ─────────────────────────────────────────
-  Widget _buildPhotoDialog() {
-    return GestureDetector(
-      onTap: () => setState(() => _showPhotoOptions = false),
-      child: Container(
-        color: ThemedColors.bg(Colors.black).withOpacity(0.5),
-        child: Center(
-          child: GestureDetector(
-            onTap: () {},
-            child: Container(
-              margin: const EdgeInsets.all(24),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: ThemedColors.bg(Colors.white),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Choose Photo Source',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: ThemedColors.fg(const Color(0xFF333333)))),
-                  const SizedBox(height: 20),
-                  _photoOption(
-                      Icons.photo_library_outlined, 'Choose from Gallery',
-                          () => _handlePhotoUpload('gallery')),
-                  const SizedBox(height: 12),
-                  _photoOption(Icons.camera_alt_outlined, 'Take Photo',
-                          () => _handlePhotoUpload('camera')),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _photoOption(IconData icon, String label, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: ThemedColors.fg(const Color(0xFF6366F1))),
-            const SizedBox(width: 12),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333)))),
-          ],
-        ),
-      ),
-    );
-  }
-
   // ─── Helpers ──────────────────────────────────────────────
-  Widget _card({required Widget child}) {
+  Widget _card({required String title, required List<Widget> children}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -383,12 +416,52 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
           ),
         ],
       ),
-      child: child,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF333333))),
+          const SizedBox(height: 20),
+          ...children,
+        ],
+      ),
     );
   }
 
-  Widget _field(String label, TextEditingController ctrl,
-      {TextInputType? keyboardType}) {
+  Widget _switchRow(
+      String title, String subtitle, bool value, ValueChanged<bool> onChanged) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      value: value,
+      onChanged: onChanged,
+      title: Text(title,
+          style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF333333))),
+      subtitle: Text(subtitle,
+          style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+    );
+  }
+
+  Widget _field(
+      String label,
+      TextEditingController ctrl, {
+        String? hint,
+        String? helper,
+        TextInputType? keyboardType,
+        List<TextInputFormatter>? formatters,
+        int maxLines = 1,
+        int? maxLength,
+        bool readOnly = false,
+      }) {
+    OutlineInputBorder border(Color c) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: c, width: 2),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -400,25 +473,25 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: ctrl,
+          readOnly: readOnly,
           keyboardType: keyboardType,
-          style: TextStyle(fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333))),
+          inputFormatters: formatters,
+          maxLines: maxLines,
+          maxLength: maxLength,
+          style: TextStyle(
+              fontSize: 16,
+              color: readOnly ? const Color(0xFF6B7280) : const Color(0xFF333333)),
           decoration: InputDecoration(
+            hintText: hint,
+            helperText: helper,
+            hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
             contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2),
-            ),
+            border: border(const Color(0xFFE2E8F0)),
+            enabledBorder: border(const Color(0xFFE2E8F0)),
+            focusedBorder: border(const Color(0xFF6366F1)),
             filled: true,
-            fillColor: ThemedColors.bg(Colors.white),
+            fillColor: readOnly ? const Color(0xFFF3F4F6) : Colors.white,
           ),
         ),
       ],
