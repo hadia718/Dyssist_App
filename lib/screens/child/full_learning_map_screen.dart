@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
 
+import '../../theme/themed_colors.dart';
 // ── Station Model ──────────────────────────────────────────
 enum StationStatus { completed, current, locked }
 
@@ -72,25 +73,25 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
 
   Color _stationColor(StationStatus s) {
     switch (s) {
-      case StationStatus.completed: return const Color(0xFF6FCF97);
-      case StationStatus.current:   return const Color(0xFFF59E0B);
-      case StationStatus.locked:    return const Color(0xFF9CA3AF);
+      case StationStatus.completed: return ThemedColors.bg(const Color(0xFF6FCF97));
+      case StationStatus.current:   return ThemedColors.bg(const Color(0xFFF59E0B));
+      case StationStatus.locked:    return ThemedColors.fg(const Color(0xFF9CA3AF));
     }
   }
 
   Color _statusBg(StationStatus s) {
     switch (s) {
-      case StationStatus.completed: return const Color(0xFFD1FAE5);
-      case StationStatus.current:   return const Color(0xFFFEF3C7);
-      case StationStatus.locked:    return const Color(0xFFF3F4F6);
+      case StationStatus.completed: return ThemedColors.bg(const Color(0xFFD1FAE5));
+      case StationStatus.current:   return ThemedColors.bg(const Color(0xFFFEF3C7));
+      case StationStatus.locked:    return ThemedColors.bg(const Color(0xFFF3F4F6));
     }
   }
 
   Color _statusFg(StationStatus s) {
     switch (s) {
-      case StationStatus.completed: return const Color(0xFF059669);
-      case StationStatus.current:   return const Color(0xFFD97706);
-      case StationStatus.locked:    return const Color(0xFF6B7280);
+      case StationStatus.completed: return ThemedColors.bg(const Color(0xFF059669));
+      case StationStatus.current:   return ThemedColors.bg(const Color(0xFFD97706));
+      case StationStatus.locked:    return ThemedColors.fg(const Color(0xFF6B7280));
     }
   }
 
@@ -106,7 +107,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF8F9FC)),
       body: SafeArea(
         child: Stack(
           children: [
@@ -142,24 +143,24 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back,
-                color: Color(0xFF6366F1), size: 24),
+            icon: Icon(Icons.arrow_back,
+                color: ThemedColors.fg(const Color(0xFF6366F1)), size: 24),
             onPressed: widget.onBack,
           ),
           const SizedBox(width: 4),
-          const Text(
+          Text(
             '🗺️ Your Learning Journey',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF333333),
+              color: ThemedColors.fg(const Color(0xFF333333)),
             ),
           ),
         ],
@@ -172,15 +173,15 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        gradient: LinearGradient(
+          colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6366F1).withOpacity(0.3),
+            color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -189,11 +190,11 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Your Progress',
+          Text('Your Progress',
               style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white)),
+                  color: ThemedColors.fg(Colors.white))),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -205,24 +206,24 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Overall',
+                    Text('Overall',
                         style: TextStyle(
                             fontSize: 14,
-                            color: Colors.white70)),
+                            color: ThemedColors.fg(Colors.white70))),
                     const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: LinearProgressIndicator(
                         value: 0.35,
                         minHeight: 12,
-                        backgroundColor: Colors.white30,
-                        valueColor: const AlwaysStoppedAnimation(Colors.white),
+                        backgroundColor: ThemedColors.bg(Colors.white30),
+                        valueColor: AlwaysStoppedAnimation(ThemedColors.bg(Colors.white)),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text('35% Complete',
+                    Text('35% Complete',
                         style: TextStyle(
-                            fontSize: 12, color: Colors.white70)),
+                            fontSize: 12, color: ThemedColors.fg(Colors.white70))),
                   ],
                 ),
               ),
@@ -238,13 +239,13 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(fontSize: 14, color: Colors.white70)),
+            style: TextStyle(fontSize: 14, color: ThemedColors.fg(Colors.white70))),
         const SizedBox(height: 4),
         Text(value,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
-                color: Colors.white)),
+                color: ThemedColors.fg(Colors.white))),
       ],
     );
   }
@@ -278,17 +279,17 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isCurrent
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFFE5E7EB),
+                  ? ThemedColors.line(const Color(0xFFF59E0B))
+                  : ThemedColors.line(const Color(0xFFE5E7EB)),
               width: isCurrent ? 2 : 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.06),
+                color: ThemedColors.bg(Colors.black).withOpacity(0.06),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -306,7 +307,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                     decoration: BoxDecoration(
                       color: color,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
+                      border: Border.all(color: ThemedColors.line(Colors.white), width: 3),
                       boxShadow: [
                         BoxShadow(
                           color: color.withOpacity(0.4),
@@ -338,10 +339,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                       children: [
                         Text(
                           station.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333),
+                            color: ThemedColors.fg(const Color(0xFF333333)),
                           ),
                         ),
                         if (isCurrent) ...[
@@ -350,22 +351,22 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
+                              color: ThemedColors.bg(const Color(0xFFFEF3C7)),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Text('Current',
+                            child: Text('Current',
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFFD97706))),
+                                    color: ThemedColors.fg(const Color(0xFFD97706)))),
                           ),
                         ],
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(station.subtitle,
-                        style: const TextStyle(
-                            fontSize: 13, color: Color(0xFF6B7280))),
+                        style: TextStyle(
+                            fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     if (station.status != StationStatus.locked) ...[
                       const SizedBox(height: 8),
                       ClipRRect(
@@ -373,7 +374,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                         child: LinearProgressIndicator(
                           value: station.progress / 100,
                           minHeight: 6,
-                          backgroundColor: const Color(0xFFE5E7EB),
+                          backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
                           valueColor: AlwaysStoppedAnimation(color),
                         ),
                       ),
@@ -390,7 +391,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
               const SizedBox(width: 8),
               Icon(
                 isLocked ? Icons.chevron_right : Icons.chevron_right,
-                color: const Color(0xFF9CA3AF),
+                color: ThemedColors.fg(const Color(0xFF9CA3AF)),
               ),
             ],
           ),
@@ -405,30 +406,30 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
         return Container(
           width: 24,
           height: 24,
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: ThemedColors.bg(Colors.white),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.check_circle,
-              size: 22, color: Color(0xFF6FCF97)),
+          child: Icon(Icons.check_circle,
+              size: 22, color: ThemedColors.fg(const Color(0xFF6FCF97))),
         );
       case StationStatus.locked:
         return Container(
           width: 24,
           height: 24,
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: ThemedColors.bg(Colors.white),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.lock,
-              size: 14, color: Color(0xFF9CA3AF)),
+          child: Icon(Icons.lock,
+              size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
         );
       case StationStatus.current:
         return Container(
           width: 24,
           height: 24,
-          decoration: const BoxDecoration(
-            color: Color(0xFFEF4444),
+          decoration: BoxDecoration(
+            color: ThemedColors.bg(const Color(0xFFEF4444)),
             shape: BoxShape.circle,
           ),
         );
@@ -440,11 +441,11 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.06),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -453,27 +454,27 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Legend',
+          Text('Legend',
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 12),
           Row(
             children: [
-              _legendDot(const Color(0xFF6FCF97), 'Completed'),
+              _legendDot(ThemedColors.bg(const Color(0xFF6FCF97)), 'Completed'),
               const SizedBox(width: 16),
-              _legendDot(const Color(0xFFF59E0B), 'In Progress'),
+              _legendDot(ThemedColors.bg(const Color(0xFFF59E0B)), 'In Progress'),
               const SizedBox(width: 16),
-              _legendDot(const Color(0xFF9CA3AF), 'Locked'),
+              _legendDot(ThemedColors.fg(const Color(0xFF9CA3AF)), 'Locked'),
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             '💡 Tap any station to see details and progress',
             style: TextStyle(
                 fontSize: 13,
-                color: Color(0xFF6B7280),
+                color: ThemedColors.fg(const Color(0xFF6B7280)),
                 fontStyle: FontStyle.italic),
           ),
         ],
@@ -491,8 +492,8 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
         ),
         const SizedBox(width: 6),
         Text(label,
-            style: const TextStyle(
-                fontSize: 13, color: Color(0xFF6B7280))),
+            style: TextStyle(
+                fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
       ],
     );
   }
@@ -504,7 +505,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
         setState(() => _selectedStation = null);
         _reportMapContext();
       },
-      child: Container(color: Colors.black54),
+      child: Container(color: ThemedColors.bg(Colors.black54)),
     );
   }
 
@@ -517,14 +518,14 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: ThemedColors.bg(Colors.white),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: [
             BoxShadow(
-              color: Color(0x1F000000),
+              color: ThemedColors.bg(const Color(0x1F000000)),
               blurRadius: 24,
-              offset: Offset(0, -4),
+              offset: const Offset(0, -4),
             ),
           ],
         ),
@@ -537,7 +538,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
               width: 48,
               height: 6,
               decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
+                color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -546,7 +547,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
             Align(
               alignment: Alignment.topRight,
               child: IconButton(
-                icon: const Icon(Icons.close, color: Color(0xFF6B7280)),
+                icon: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280))),
                 onPressed: () {
                   setState(() => _selectedStation = null);
                   _reportMapContext();
@@ -580,25 +581,25 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(station.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF333333))),
+                          color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 6),
                   Text(station.subtitle,
-                      style: const TextStyle(
-                          fontSize: 16, color: Color(0xFF6B7280))),
+                      style: TextStyle(
+                          fontSize: 16, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   const SizedBox(height: 20),
                   // Progress bar
                   if (!isLocked) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Progress',
+                        Text('Progress',
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF333333))),
+                                color: ThemedColors.fg(const Color(0xFF333333)))),
                         Text('${station.progress}%',
                             style: TextStyle(
                                 fontSize: 14,
@@ -612,7 +613,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                       child: LinearProgressIndicator(
                         value: station.progress / 100,
                         minHeight: 12,
-                        backgroundColor: const Color(0xFFE5E7EB),
+                        backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
                         valueColor: AlwaysStoppedAnimation(color),
                       ),
                     ),
@@ -647,10 +648,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                         padding:
                         const EdgeInsets.symmetric(vertical: 16),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             colors: [
-                              Color(0xFF6366F1),
-                              Color(0xFF8B5CF6)
+                              ThemedColors.bg(const Color(0xFF6366F1)),
+                              ThemedColors.bg(const Color(0xFF8B5CF6))
                             ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -658,7 +659,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF6366F1)
+                              color: ThemedColors.bg(const Color(0xFF6366F1))
                                   .withOpacity(0.4),
                               blurRadius: 16,
                               offset: const Offset(0, 4),
@@ -670,10 +671,10 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                               ? 'Replay Station'
                               : 'Continue Learning',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white),
+                              color: ThemedColors.fg(Colors.white)),
                         ),
                       ),
                     ),

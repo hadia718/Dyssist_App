@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/notification_service.dart';
 
+import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
 // Screen
 // ─────────────────────────────────────────
@@ -50,10 +51,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   // ── helpers ──────────────────────────────────────────────────────────────
   Color _accentColor(int? score) {
-    if (score == null) return const Color(0xFF48BB78);
-    if (score >= 80) return const Color(0xFF48BB78);
-    if (score >= 60) return const Color(0xFFF59E0B);
-    return const Color(0xFFEF4444);
+    if (score == null) return ThemedColors.bg(const Color(0xFF48BB78));
+    if (score >= 80) return ThemedColors.bg(const Color(0xFF48BB78));
+    if (score >= 60) return ThemedColors.bg(const Color(0xFFF59E0B));
+    return ThemedColors.bg(const Color(0xFFEF4444));
   }
 
   String _gradeLabel(int? score) {
@@ -69,7 +70,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F1E8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF5F1E8)),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _fetch,
@@ -82,10 +83,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 _buildHeader(),
                 const SizedBox(height: 24),
                 if (_loading)
-                  const Center(
+                  Center(
                     child: Padding(
-                      padding: EdgeInsets.only(top: 60),
-                      child: CircularProgressIndicator(color: Color(0xFF5B9BD5)),
+                      padding: const EdgeInsets.only(top: 60),
+                      child: CircularProgressIndicator(color: ThemedColors.bg(const Color(0xFF5B9BD5))),
                     ),
                   )
                 else if (_notifications.isEmpty)
@@ -109,10 +110,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
       children: [
         TextButton.icon(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748), size: 22),
-          label: const Text(
+          icon: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF2D3748)), size: 22),
+          label: Text(
             'Back to Dashboard',
-            style: TextStyle(color: Color(0xFF2D3748), fontSize: 17, fontWeight: FontWeight.w500),
+            style: TextStyle(color: ThemedColors.fg(const Color(0xFF2D3748)), fontSize: 17, fontWeight: FontWeight.w500),
           ),
           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
         ),
@@ -120,19 +121,19 @@ class _NotificationScreenState extends State<NotificationScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Flexible(
+            Flexible(
               child: Text(
                 'Notifications 🔔',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: Color(0xFF2D3748)),
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF2D3748))),
               ),
             ),
             if (_unreadCount > 0)
               TextButton.icon(
                 onPressed: _markAllRead,
-                icon: const Icon(Icons.done_all, size: 16, color: Color(0xFF5B9BD5)),
-                label: const Text(
+                icon: Icon(Icons.done_all, size: 16, color: ThemedColors.fg(const Color(0xFF5B9BD5))),
+                label: Text(
                   'Mark all read',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF5B9BD5)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF5B9BD5))),
                 ),
                 style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
               ),
@@ -143,7 +144,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           _unreadCount > 0
               ? '$_unreadCount new notification${_unreadCount > 1 ? 's' : ''}'
               : 'All caught up!',
-          style: const TextStyle(fontSize: 14, color: Color(0xFF718096)),
+          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF718096))),
         ),
       ],
     );
@@ -160,15 +161,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
           children: [
             Container(
               width: 80, height: 80,
-              decoration: const BoxDecoration(color: Color(0xFFE6F9F0), shape: BoxShape.circle),
-              child: const Icon(Icons.notifications_none, color: Color(0xFF48BB78), size: 40),
+              decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE6F9F0)), shape: BoxShape.circle),
+              child: Icon(Icons.notifications_none, color: ThemedColors.fg(const Color(0xFF48BB78)), size: 40),
             ),
             const SizedBox(height: 16),
-            const Text('No notifications yet 🎉',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF2D3748))),
+            Text('No notifications yet 🎉',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF2D3748)))),
             const SizedBox(height: 8),
-            const Text('Pull down to refresh.',
-                style: TextStyle(fontSize: 14, color: Color(0xFF718096))),
+            Text('Pull down to refresh.',
+                style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF718096)))),
           ],
         ),
       ),
@@ -204,14 +205,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: n.isRead ? Colors.white : const Color(0xFFFFFBEB),
+          color: n.isRead ? ThemedColors.bg(Colors.white) : ThemedColors.bg(const Color(0xFFFFFBEB)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: n.isRead ? const Color(0xFFE5E7EB) : const Color(0xFFFDE68A),
+            color: n.isRead ? ThemedColors.line(const Color(0xFFE5E7EB)) : ThemedColors.line(const Color(0xFFFDE68A)),
             width: n.isRead ? 1 : 2,
           ),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 14, offset: const Offset(0, 4))
+            BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 14, offset: const Offset(0, 4))
           ],
         ),
         child: ClipRRect(
@@ -249,7 +250,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: n.isRead ? FontWeight.w600 : FontWeight.w700,
-                                  color: const Color(0xFF1A202C),
+                                  color: ThemedColors.fg(const Color(0xFF1A202C)),
                                   height: 1.35,
                                 ),
                               ),
@@ -277,8 +278,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         if (!n.isRead)
                           Container(
                             width: 10, height: 10,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFEF4444),
+                            decoration: BoxDecoration(
+                              color: ThemedColors.bg(const Color(0xFFEF4444)),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -322,16 +323,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF3F4F6),
+                                color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFD1D5DB)),
+                                border: Border.all(color: ThemedColors.line(const Color(0xFFD1D5DB))),
                               ),
                               child: Text(
                                 riskLevel,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4B5563),
+                                  color: ThemedColors.fg(const Color(0xFF4B5563)),
                                 ),
                               ),
                             ),
@@ -340,16 +341,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
+                                color: ThemedColors.bg(const Color(0xFFF0FDF4)),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFBBF7D0)),
+                                border: Border.all(color: ThemedColors.line(const Color(0xFFBBF7D0))),
                               ),
                               child: Text(
                                 grade,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF15803D),
+                                  color: ThemedColors.fg(const Color(0xFF15803D)),
                                 ),
                               ),
                             ),
@@ -364,22 +365,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.access_time, size: 12, color: Color(0xFF9CA3AF)),
+                            Icon(Icons.access_time, size: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                             const SizedBox(width: 4),
                             Text(
                               n.relativeTime,
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+                              style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                             ),
                           ],
                         ),
                         if (!n.isRead)
                           GestureDetector(
                             onTap: () => _markRead(n.id),
-                            child: const Text(
+                            child: Text(
                               'Mark as read',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF5B9BD5),
+                                color: ThemedColors.fg(const Color(0xFF5B9BD5)),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

@@ -25,6 +25,7 @@ import 'package:intl/intl.dart';
 
 import '../services/recommendation_api_service.dart';
 
+import '../theme/themed_colors.dart';
 class WhyButton extends StatelessWidget {
   /// The row to explain. Either is enough; the id is preferred because it
   /// pins the explanation to the exact row the card was drawn from.
@@ -253,7 +254,7 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(f.question,
-                  style: const TextStyle(fontSize: 14, color: Colors.white)),
+                  style: TextStyle(fontSize: 14, color: ThemedColors.fg(Colors.white))),
             ),
           ),
           const SizedBox(height: 8),
@@ -263,7 +264,7 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
               constraints: const BoxConstraints(maxWidth: 620),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: f.pending
@@ -278,8 +279,8 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
                           fontSize: 14,
                           height: 1.5,
                           color: f.error != null
-                              ? const Color(0xFF92400E)
-                              : const Color(0xFF374151)),
+                              ? ThemedColors.fg(const Color(0xFF92400E))
+                              : ThemedColors.fg(const Color(0xFF374151))),
                     ),
             ),
           ),
@@ -300,9 +301,9 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
         maxChildSize: 0.92,
         expand: false,
         builder: (context, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: ThemedColors.bg(Colors.white),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
@@ -311,7 +312,7 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -335,10 +336,10 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
                       _followUpField(),
                     ],
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Every number here comes from your child\'s saved practice '
                       'history, not from a guess.',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                      style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                     ),
                   ],
                 ),
@@ -363,21 +364,21 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
           child: Icon(Icons.psychology_alt, color: widget.color, size: 22),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Why this suggestion?',
+              const Text('Why this suggestion?',
                   style:
                       TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               Text('Based on saved practice results',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                  style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
         ),
         IconButton(
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close, color: Color(0xFF9CA3AF)),
+          icon: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
         ),
       ],
     );
@@ -388,12 +389,12 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: ThemedColors.bg(const Color(0xFFF9FAFB)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
       ),
       child: Text(line,
-          style: const TextStyle(fontSize: 13, color: Color(0xFF374151))),
+          style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF374151)))),
     );
   }
 
@@ -408,18 +409,18 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF7ED),
+          color: ThemedColors.bg(const Color(0xFFFFF7ED)),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.wifi_off, size: 18, color: Color(0xFFF97316)),
+            Icon(Icons.wifi_off, size: 18, color: ThemedColors.fg(const Color(0xFFF97316))),
             const SizedBox(width: 10),
             Expanded(
               child: Text(_error!,
-                  style: const TextStyle(
-                      fontSize: 13, color: Color(0xFF92400E), height: 1.5)),
+                  style: TextStyle(
+                      fontSize: 13, color: ThemedColors.fg(const Color(0xFF92400E)), height: 1.5)),
             ),
           ],
         ),
@@ -427,8 +428,8 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
     }
     return Text(
       _explanation ?? '',
-      style: const TextStyle(
-          fontSize: 15, color: Color(0xFF374151), height: 1.6),
+      style: TextStyle(
+          fontSize: 15, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.6),
     );
   }
 
@@ -482,19 +483,19 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: ThemedColors.bg(const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('THE NUMBERS BEHIND THIS',
+          Text('THE NUMBERS BEHIND THIS',
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.1,
-                  color: Color(0xFF64748B))),
+                  color: ThemedColors.fg(const Color(0xFF64748B)))),
           const SizedBox(height: 10),
           for (final (label, value) in rows)
             Padding(
@@ -505,17 +506,17 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
                   Expanded(
                     flex: 4,
                     child: Text(label,
-                        style: const TextStyle(
-                            fontSize: 13, color: Color(0xFF6B7280))),
+                        style: TextStyle(
+                            fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ),
                   Expanded(
                     flex: 5,
                     child: Text(value,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF334155))),
+                            color: ThemedColors.fg(const Color(0xFF334155)))),
                   ),
                 ],
               ),
@@ -536,17 +537,17 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
             decoration: InputDecoration(
               hintText: 'Ask a follow-up question…',
               hintStyle:
-                  const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                  TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
               isDense: true,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB))),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(24),
-                borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB))),
               ),
             ),
           ),
@@ -556,8 +557,8 @@ class _WhyExplanationSheetState extends State<WhyExplanationSheet> {
           onPressed: (_loading || _asking) ? null : _ask,
           style: IconButton.styleFrom(
             backgroundColor: widget.color,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: const Color(0xFFD1D5DB),
+            foregroundColor: ThemedColors.fg(Colors.white),
+            disabledBackgroundColor: ThemedColors.bg(const Color(0xFFD1D5DB)),
           ),
           icon: const Icon(Icons.arrow_upward, size: 18),
         ),

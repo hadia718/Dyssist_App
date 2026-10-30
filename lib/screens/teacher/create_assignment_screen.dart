@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../services/recommendation_api_service.dart' show activityDisplayName;
 import '../../services/teacher_assignment_service.dart';
 
+import '../../theme/themed_colors.dart';
 /// A teacher picks a game and level for one or more children. It becomes
 /// that child's Today's Challenge on their home screen until they play it.
 ///
@@ -221,7 +222,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: ThemedColors.bg(Colors.white),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -236,8 +237,8 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('🧩 Dyssist Game',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text('🧩 Dyssist Game',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
@@ -289,7 +290,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF0F4F8)),
       body: SafeArea(
         child: Column(
           children: [
@@ -326,7 +327,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
 
   Widget _header() {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
@@ -336,17 +337,17 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
-              child: const Icon(Icons.arrow_back, size: 20, color: Color(0xFF6B7280)),
+              child: Icon(Icons.arrow_back, size: 20, color: ThemedColors.fg(const Color(0xFF6B7280))),
             ),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Text('Create Assignment',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
           ),
           GestureDetector(
             onTap: () {
@@ -362,14 +363,14 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               decoration: BoxDecoration(
-                color: _canSubmit ? _accent : const Color(0xFFE5E7EB),
+                color: _canSubmit ? _accent : ThemedColors.bg(const Color(0xFFE5E7EB)),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(_saving ? 'Saving…' : 'Assign',
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: _canSubmit ? Colors.white : const Color(0xFF9CA3AF))),
+                      color: _canSubmit ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF9CA3AF)))),
             ),
           ),
         ],
@@ -404,8 +405,8 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Add Materials',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text('Add Materials',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,7 +414,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               Expanded(
                 child: _materialTile(
                   icon: _uploading ? Icons.hourglass_top : Icons.attach_file,
-                  iconBg: const Color(0xFFE0E7FF),
+                  iconBg: ThemedColors.bg(const Color(0xFFE0E7FF)),
                   iconColor: _accent,
                   title: '📄 Upload File',
                   subtitle: _uploading ? 'Uploading…' : _file?.name ?? 'PDF, DOC, etc.',
@@ -425,8 +426,8 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               Expanded(
                 child: _materialTile(
                   icon: Icons.link,
-                  iconBg: const Color(0xFFDBEAFE),
-                  iconColor: const Color(0xFF3B82F6),
+                  iconBg: ThemedColors.bg(const Color(0xFFDBEAFE)),
+                  iconColor: ThemedColors.bg(const Color(0xFF3B82F6)),
                   title: '🔗 Add Link',
                   subtitle: _link ?? 'External resource',
                   selected: _link != null,
@@ -437,8 +438,8 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               Expanded(
                 child: _materialTile(
                   icon: Icons.sports_esports_outlined,
-                  iconBg: const Color(0xFFF3E8FF),
-                  iconColor: const Color(0xFF9333EA),
+                  iconBg: ThemedColors.bg(const Color(0xFFF3E8FF)),
+                  iconColor: ThemedColors.bg(const Color(0xFF9333EA)),
                   title: '🧩 Dyssist Game',
                   subtitle: game ?? 'From library',
                   selected: game != null,
@@ -451,12 +452,12 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Icon(Icons.description_outlined, size: 18, color: Color(0xFF6B7280)),
+                Icon(Icons.description_outlined, size: 18, color: ThemedColors.fg(const Color(0xFF6B7280))),
                 const SizedBox(width: 6),
-                Expanded(child: Text(_file!.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xFF333333)))),
+                Expanded(child: Text(_file!.name, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF333333))))),
                 GestureDetector(
                   onTap: () => setState(() => _file = null),
-                  child: const Icon(Icons.close, size: 18, color: Color(0xFF9CA3AF)),
+                  child: Icon(Icons.close, size: 18, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                 ),
               ],
             ),
@@ -464,7 +465,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
           const SizedBox(height: 12),
           Container(
             decoration: BoxDecoration(
-              color: _requireSubmission ? const Color(0xFFE0E7FF) : const Color(0xFFF8FAFC),
+              color: _requireSubmission ? ThemedColors.bg(const Color(0xFFE0E7FF)) : ThemedColors.bg(const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: _requireSubmission ? _accent : _border, width: 2),
             ),
@@ -472,16 +473,16 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               value: _requireSubmission,
               activeColor: _accent,
               onChanged: (v) => setState(() => _requireSubmission = v),
-              title: const Text('📤 Students submit a file',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-              subtitle: const Text('They upload their work and you can open it from the assignment.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              title: Text('📤 Students submit a file',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+              subtitle: Text('They upload their work and you can open it from the assignment.',
+                  style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ),
           ),
           if (!_hasMaterial) ...[
             const SizedBox(height: 10),
-            const Text('Add a file, a link or a Dyssist game, or ask students to submit a file.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+            Text('Add a file, a link or a Dyssist game, or ask students to submit a file.',
+                style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
           ],
         ],
       ),
@@ -502,9 +503,9 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEEF2FF) : Colors.white,
+          color: selected ? ThemedColors.bg(const Color(0xFFEEF2FF)) : ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: selected ? _accent : const Color(0xFFD1D5DB), width: 2),
+          border: Border.all(color: selected ? _accent : ThemedColors.line(const Color(0xFFD1D5DB)), width: 2),
         ),
         child: Column(
           children: [
@@ -517,7 +518,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
             const SizedBox(height: 10),
             Text(title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
             const SizedBox(height: 2),
             Text(subtitle,
                 textAlign: TextAlign.center,
@@ -525,7 +526,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: 12,
-                    color: selected ? _accent : const Color(0xFF6B7280),
+                    color: selected ? _accent : ThemedColors.fg(const Color(0xFF6B7280)),
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
           ],
         ),
@@ -547,15 +548,15 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
+                color: ThemedColors.bg(const Color(0xFFFEF2F2)),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFCA5A5)),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFFCA5A5))),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text("Couldn't load students: $_loadError",
-                        style: const TextStyle(fontSize: 13, color: Color(0xFFB91C1C))),
+                        style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFFB91C1C)))),
                   ),
                   TextButton(
                     onPressed: () {
@@ -600,7 +601,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
           if (_audience == _Audience.individual) ...[
             const SizedBox(height: 6),
             if (_children.isEmpty)
-              const Text('No students found.', style: TextStyle(color: Color(0xFF6B7280)))
+              Text('No students found.', style: TextStyle(color: ThemedColors.fg(const Color(0xFF6B7280))))
             else
               Wrap(
                 spacing: 8,
@@ -637,7 +638,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFE0E7FF) : const Color(0xFFF8FAFC),
+          color: selected ? ThemedColors.bg(const Color(0xFFE0E7FF)) : ThemedColors.bg(const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: selected ? _accent : _border, width: 2),
         ),
@@ -648,9 +649,9 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('$emoji $title',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                  Text(subtitle, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
             ),
@@ -659,7 +660,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 width: 28,
                 height: 28,
                 decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
-                child: const Icon(Icons.check, color: Colors.white, size: 16),
+                child: Icon(Icons.check, color: ThemedColors.fg(Colors.white), size: 16),
               ),
           ],
         ),
@@ -684,7 +685,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: ThemedColors.bg(Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: _border, width: 2),
                     ),
@@ -692,7 +693,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                       _dueDate == null ? 'Pick a date' : DateFormat('MMM d, yyyy').format(_dueDate!),
                       style: TextStyle(
                           fontSize: 14,
-                          color: _dueDate == null ? const Color(0xFF9CA3AF) : const Color(0xFF333333)),
+                          color: _dueDate == null ? ThemedColors.fg(const Color(0xFF9CA3AF)) : ThemedColors.fg(const Color(0xFF333333))),
                     ),
                   ),
                 ),
@@ -723,7 +724,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _border, width: 2),
       ),
@@ -732,11 +733,11 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   }
 
   Widget _label(String text) => Text(text,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF4B5563)));
+      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF4B5563))));
 
   InputDecoration _input(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF9CA3AF)),
+        hintStyle: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

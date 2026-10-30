@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 class StudentWorkScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF9FAFB)),
       body: SafeArea(
         child: Column(
           children: [
@@ -93,18 +94,18 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Row(
         children: [
           GestureDetector(
             onTap: widget.onBack,
-            child: const Padding(
-              padding: EdgeInsets.all(4),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
               child: Icon(Icons.arrow_back,
-                  size: 26, color: Color(0xFF6366F1)),
+                  size: 26, color: ThemedColors.fg(const Color(0xFF6366F1))),
             ),
           ),
           const SizedBox(width: 12),
@@ -114,17 +115,17 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               children: [
                 Text(
                   widget.assignmentTitle ?? 'Assignment Review',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333)),
+                      color: ThemedColors.fg(const Color(0xFF333333))),
                 ),
                 if (widget.assignmentDueDate != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     'Due: ${widget.assignmentDueDate}',
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF6B7280)),
+                    style: TextStyle(
+                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
                   ),
                 ],
               ],
@@ -138,13 +139,13 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
   // ── Student Header ────────────────────────────────────────────────────────
 
   Widget _buildStudentHeader() {
-    final statusBg     = widget.turnedIn ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2);
-    final statusBorder = widget.turnedIn ? const Color(0xFFBBF7D0) : const Color(0xFFFCA5A5);
+    final statusBg     = widget.turnedIn ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2));
+    final statusBorder = widget.turnedIn ? ThemedColors.bg(const Color(0xFFBBF7D0)) : ThemedColors.bg(const Color(0xFFFCA5A5));
 
     return Container(
       padding: const EdgeInsets.only(bottom: 16),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
       ),
       child: Row(
         children: [
@@ -169,22 +170,22 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.studentName,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF333333))),
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
                 if (widget.submittedAt != null) ...[
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.access_time,
-                          size: 14, color: Color(0xFF6B7280)),
+                      Icon(Icons.access_time,
+                          size: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
                       const SizedBox(width: 4),
                       Text('Submitted ${widget.submittedAt}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF6B7280))),
+                              color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                 ],
@@ -197,21 +198,21 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               padding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFD1FAE5),
+                color: ThemedColors.bg(const Color(0xFFD1FAE5)),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                    color: const Color(0xFFBBF7D0), width: 2),
+                    color: ThemedColors.line(const Color(0xFFBBF7D0)), width: 2),
               ),
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.check_circle,
-                      size: 16, color: Color(0xFF065F46)),
-                  SizedBox(width: 4),
+                      size: 16, color: ThemedColors.fg(const Color(0xFF065F46))),
+                  const SizedBox(width: 4),
                   Text('Submitted',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF065F46))),
+                          color: ThemedColors.fg(const Color(0xFF065F46)))),
                 ],
               ),
             ),
@@ -238,18 +239,18 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F9FF),
+        color: ThemedColors.bg(const Color(0xFFF0F9FF)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFBAE6FD), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFBAE6FD)), width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('🎮 Phonics Game Results',
+          Text('🎮 Phonics Game Results',
               style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
 
           // Score row
@@ -257,19 +258,19 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
             children: [
               Expanded(child: _scoreTile(
                   icon: Icons.emoji_events,
-                  iconColor: const Color(0xFF0EA5E9),
+                  iconColor: ThemedColors.bg(const Color(0xFF0EA5E9)),
                   value: '$_phonicsScore',
                   label: 'Total Score')),
               const SizedBox(width: 10),
               Expanded(child: _scoreTile(
                   icon: Icons.star,
-                  iconColor: const Color(0xFFF59E0B),
+                  iconColor: ThemedColors.bg(const Color(0xFFF59E0B)),
                   value: '$_accuracy%',
                   label: 'Accuracy')),
               const SizedBox(width: 10),
               Expanded(child: _scoreTile(
                   icon: Icons.access_time,
-                  iconColor: const Color(0xFF8B5CF6),
+                  iconColor: ThemedColors.bg(const Color(0xFF8B5CF6)),
                   value: _timeSpent,
                   label: 'Time Spent')),
             ],
@@ -281,16 +282,16 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Questions Answered',
+              Text('Questions Answered',
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
               Text('$_questionsCorrect/$_questionsAttempted',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF0EA5E9))),
+                      color: ThemedColors.fg(const Color(0xFF0EA5E9)))),
             ],
           ),
           const SizedBox(height: 8),
@@ -305,9 +306,9 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               child: LinearProgressIndicator(
                 value: value,
                 minHeight: 8,
-                backgroundColor: const Color(0xFFE0E7EB),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFF0EA5E9)),
+                backgroundColor: ThemedColors.bg(const Color(0xFFE0E7EB)),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                    ThemedColors.bg(const Color(0xFF0EA5E9))),
               ),
             ),
           ),
@@ -321,17 +322,17 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               Expanded(child: _feedbackBox(
                 title: '✅ Strengths',
                 items: _strengths,
-                bg: const Color(0xFFD1FAE5),
-                border: const Color(0xFFBBF7D0),
-                textColor: const Color(0xFF065F46),
+                bg: ThemedColors.bg(const Color(0xFFD1FAE5)),
+                border: ThemedColors.bg(const Color(0xFFBBF7D0)),
+                textColor: ThemedColors.bg(const Color(0xFF065F46)),
               )),
               const SizedBox(width: 10),
               Expanded(child: _feedbackBox(
                 title: '📝 Needs Work',
                 items: _needsWork,
-                bg: const Color(0xFFFEF3C7),
-                border: const Color(0xFFFDE68A),
-                textColor: const Color(0xFF92400E),
+                bg: ThemedColors.bg(const Color(0xFFFEF3C7)),
+                border: ThemedColors.bg(const Color(0xFFFDE68A)),
+                textColor: ThemedColors.bg(const Color(0xFF92400E)),
               )),
             ],
           ),
@@ -349,7 +350,7 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -357,17 +358,17 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
           Icon(icon, size: 24, color: iconColor),
           const SizedBox(height: 6),
           Text(value,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                   height: 1)),
           const SizedBox(height: 4),
           Text(label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B7280))),
+                  color: ThemedColors.fg(const Color(0xFF6B7280)))),
         ],
       ),
     );
@@ -415,12 +416,12 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -429,26 +430,26 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.emoji_events,
-                  size: 20, color: Color(0xFF6366F1)),
-              SizedBox(width: 8),
+                  size: 20, color: ThemedColors.fg(const Color(0xFF6366F1))),
+              const SizedBox(width: 8),
               Text('Grade Assignment',
                   style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
             ],
           ),
           const SizedBox(height: 16),
 
           // Score input
-          const Text('Score (out of 100)',
+          Text('Score (out of 100)',
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF6B7280))),
+                  color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 8),
           TextField(
             controller: _gradeCtrl,
@@ -457,18 +458,18 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
                 fontSize: 15, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
               hintText: '85',
-              hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+              hintStyle: TextStyle(color: ThemedColors.fg(const Color(0xFF9CA3AF))),
               contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14, vertical: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                    color: Color(0xFFE5E7EB), width: 2),
+                borderSide: BorderSide(
+                    color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                    color: Color(0xFFE5E7EB), width: 2),
+                borderSide: BorderSide(
+                    color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
             ),
           ),
@@ -476,16 +477,16 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
           const SizedBox(height: 16),
 
           // Feedback input
-          const Row(
+          Row(
             children: [
               Icon(Icons.chat_bubble_outline,
-                  size: 16, color: Color(0xFF6B7280)),
-              SizedBox(width: 6),
+                  size: 16, color: ThemedColors.fg(const Color(0xFF6B7280))),
+              const SizedBox(width: 6),
               Text('Feedback for Student',
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF6B7280))),
+                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
           const SizedBox(height: 8),
@@ -496,18 +497,18 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
             decoration: InputDecoration(
               hintText:
               'Great work on the phonics exercises! Keep practicing blending sounds...',
-              hintStyle: const TextStyle(
-                  color: Color(0xFF9CA3AF), fontSize: 13),
+              hintStyle: TextStyle(
+                  color: ThemedColors.fg(const Color(0xFF9CA3AF)), fontSize: 13),
               contentPadding: const EdgeInsets.all(14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                    color: Color(0xFFE5E7EB), width: 2),
+                borderSide: BorderSide(
+                    color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                    color: Color(0xFFE5E7EB), width: 2),
+                borderSide: BorderSide(
+                    color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
               ),
             ),
           ),
@@ -521,22 +522,22 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
             child: ElevatedButton(
               onPressed: () {},
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.check_circle,
-                      size: 20, color: Colors.white),
-                  SizedBox(width: 8),
+                      size: 20, color: ThemedColors.fg(Colors.white)),
+                  const SizedBox(width: 8),
                   Text('Save Grade & Feedback',
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white)),
+                          color: ThemedColors.fg(Colors.white))),
                 ],
               ),
             ),
@@ -553,9 +554,9 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: ThemedColors.bg(const Color(0xFFFEF3C7)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFDE68A), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFFDE68A)), width: 2),
       ),
       child: Column(
         children: [
@@ -563,40 +564,40 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: const Color(0xFFFEE2E2),
+              color: ThemedColors.bg(const Color(0xFFFEE2E2)),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: const Color(0xFFFCA5A5), width: 3),
+                  color: ThemedColors.line(const Color(0xFFFCA5A5)), width: 3),
             ),
             child: const Center(
               child: Text('⏰', style: TextStyle(fontSize: 48)),
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Work Not Submitted',
+          Text('Work Not Submitted',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF92400E))),
+                  color: ThemedColors.fg(const Color(0xFF92400E)))),
           const SizedBox(height: 8),
           Text(
             "${widget.studentName} hasn't turned in this assignment yet.",
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: Color(0xFF92400E)),
+                color: ThemedColors.fg(const Color(0xFF92400E))),
           ),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () {},
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF92400E),
+              backgroundColor: ThemedColors.bg(Colors.white),
+              foregroundColor: ThemedColors.bg(const Color(0xFF92400E)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(
-                    color: Color(0xFFFDE68A), width: 2),
+                side: BorderSide(
+                    color: ThemedColors.line(const Color(0xFFFDE68A)), width: 2),
               ),
               elevation: 0,
               padding: const EdgeInsets.symmetric(

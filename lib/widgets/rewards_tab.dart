@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/achievement_service.dart';
+import '../theme/themed_colors.dart';
 
 class RewardsTabView extends StatelessWidget {
   final int totalPoints;
@@ -26,7 +27,7 @@ class RewardsTabView extends StatelessWidget {
     };
 
     return Container(
-      color: const Color(0xFFF8F9FC),
+      color: ThemedColors.bg(const Color(0xFFF8F9FC)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         child: Column(
@@ -36,12 +37,18 @@ class RewardsTabView extends StatelessWidget {
             const SizedBox(height: 20),
             _PointsSummaryCard(points: totalPoints),
             const SizedBox(height: 24),
-            const Text('🎖️ Badge Collection',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            Text('🎖️ Badge Collection',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: ThemedColors.fg(const Color(0xFF333333)))),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Earned badges are coloured. Locked badges show your progress. Unclaimed badges can be collected here.',
-              style: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF6B7280)),
+              style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: ThemedColors.fg(const Color(0xFF6B7280))),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -62,18 +69,21 @@ class RewardsTabView extends StatelessWidget {
               }).toList(),
             ),
             const SizedBox(height: 28),
-            const Text('🌟 Recent Achievements',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            Text('🌟 Recent Achievements',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: ThemedColors.fg(const Color(0xFF333333)))),
             const SizedBox(height: 12),
             if (earnedAchievements.isEmpty)
               const _EmptyAchievementsCard()
             else
               ...earnedAchievements.take(10).map(
                     (a) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _AchievementRow(achievement: a, onClaim: onClaim),
-                    ),
-                  ),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _AchievementRow(achievement: a, onClaim: onClaim),
+                ),
+              ),
           ],
         ),
       ),
@@ -86,14 +96,23 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('🏆 My Rewards',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-        SizedBox(height: 6),
-        Text('See what you have earned and what comes next.',
-            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+        Text(
+          '🏆 My Rewards',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            color: ThemedColors.fg(const Color(0xFF333333)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'See what you have earned and what comes next.',
+          style: TextStyle(
+              fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
+        ),
       ],
     );
   }
@@ -109,14 +128,21 @@ class _PointsSummaryCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        gradient: LinearGradient(
+          colors: [
+            ThemedColors.bg(const Color(0xFF6366F1)),
+            ThemedColors.bg(const Color(0xFF8B5CF6)),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(color: Color(0x666366F1), blurRadius: 24, offset: Offset(0, 8)),
+        boxShadow: [
+          BoxShadow(
+            color: ThemedColors.bg(const Color(0x666366F1)),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
         ],
       ),
       child: Row(
@@ -125,10 +151,22 @@ class _PointsSummaryCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Total Star-Shards', style: TextStyle(fontSize: 14, color: Color(0xE6FFFFFF))),
+              Text(
+                'Total Star-Shards',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: ThemedColors.fg(const Color(0xE6FFFFFF)),
+                ),
+              ),
               const SizedBox(height: 4),
-              Text('⭐ ${_fmt(points)}',
-                  style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white)),
+              Text(
+                '⭐ ${_fmt(points)}',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w700,
+                  color: ThemedColors.fg(Colors.white),
+                ),
+              ),
             ],
           ),
           const Text('🎉', style: TextStyle(fontSize: 48)),
@@ -193,27 +231,50 @@ class _BadgeCardState extends State<_BadgeCard> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: earned ? _badgeColor(d.code) : const Color(0xFFF3F4F6),
+          color: earned
+              ? ThemedColors.bg(_badgeColor(d.code))
+              : ThemedColors.bg(const Color(0xFFF3F4F6)),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: earned ? const Color(0xFF6366F1).withValues(alpha: 0.35) : const Color(0xFFE5E7EB),
+            color: earned
+                ? ThemedColors.line(const Color(0xFF6366F1))
+                .withValues(alpha: 0.35)
+                : ThemedColors.line(const Color(0xFFE5E7EB)),
             width: earned ? 2 : 1,
           ),
           boxShadow: earned
-              ? const [BoxShadow(color: Color(0x1F6366F1), blurRadius: 12, offset: Offset(0, 3))]
+              ? [
+            BoxShadow(
+              color: ThemedColors.bg(const Color(0x1F6366F1)),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ]
               : null,
         ),
         child: Column(
           children: [
             Text(d.emoji, style: const TextStyle(fontSize: 38)),
             const SizedBox(height: 8),
-            Text(d.name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+            Text(
+              d.name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: ThemedColors.fg(const Color(0xFF333333)),
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(d.description,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 11, height: 1.35, color: Color(0xFF6B7280))),
+            Text(
+              d.description,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.35,
+                color: ThemedColors.fg(const Color(0xFF6B7280)),
+              ),
+            ),
             const SizedBox(height: 10),
             if (!earned && progress != null) ...[
               ClipRRect(
@@ -221,30 +282,46 @@ class _BadgeCardState extends State<_BadgeCard> {
                 child: LinearProgressIndicator(
                   value: progress.fraction,
                   minHeight: 6,
-                  backgroundColor: const Color(0xFFD1D5DB),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
+                  backgroundColor: ThemedColors.bg(const Color(0xFFD1D5DB)),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                      ThemedColors.bg(const Color(0xFF8B5CF6))),
                 ),
               ),
               const SizedBox(height: 5),
-              Text('🔒 ${progress.progressLabel}',
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+              Text(
+                '🔒 ${progress.progressLabel}',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: ThemedColors.fg(const Color(0xFF6B7280)),
+                ),
+              ),
             ] else if (earned && !claimed) ...[
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _claiming ? null : _claim,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFF2994A),
+                    backgroundColor: ThemedColors.bg(const Color(0xFFF2994A)),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     visualDensity: VisualDensity.compact,
                   ),
-                  child: Text(_claiming ? 'Collecting...' : 'COLLECT BADGE',
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    _claiming ? 'Collecting...' : 'COLLECT BADGE',
+                    style: const TextStyle(
+                        fontSize: 10, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ] else ...[
-              const Text('✓ EARNED',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6366F1))),
+              Text(
+                '✓ EARNED',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: ThemedColors.fg(const Color(0xFF6366F1)),
+                ),
+              ),
             ],
           ],
         ),
@@ -254,13 +331,20 @@ class _BadgeCardState extends State<_BadgeCard> {
 
   static Color _badgeColor(String code) {
     switch (code) {
-      case 'first_steps': return const Color(0xFFD6E9F8);
-      case 'reading_star': return const Color(0xFFFFF9E6);
-      case 'word_wizard': return const Color(0xFFE8D6F8);
-      case 'dragon_slayer': return const Color(0xFFF8E6D6);
-      case 'streak_master': return const Color(0xFFFFE5DC);
-      case 'perfect_score': return const Color(0xFFD6F8E8);
-      default: return const Color(0xFFF3F4F6);
+      case 'first_steps':
+        return const Color(0xFFD6E9F8);
+      case 'reading_star':
+        return const Color(0xFFFFF9E6);
+      case 'word_wizard':
+        return const Color(0xFFE8D6F8);
+      case 'dragon_slayer':
+        return const Color(0xFFF8E6D6);
+      case 'streak_master':
+        return const Color(0xFFFFE5DC);
+      case 'perfect_score':
+        return const Color(0xFFD6F8E8);
+      default:
+        return const Color(0xFFF3F4F6);
     }
   }
 }
@@ -293,16 +377,26 @@ class _AchievementRowState extends State<_AchievementRow> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+        boxShadow: [
+          BoxShadow(
+            color: ThemedColors.bg(const Color(0x14000000)),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
             width: 48,
             height: 48,
-            decoration: BoxDecoration(color: const Color(0xFFFFF9E6), borderRadius: BorderRadius.circular(24)),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(const Color(0xFFFFF9E6)),
+              borderRadius: BorderRadius.circular(24),
+            ),
             alignment: Alignment.center,
             child: Text(a.definition.emoji, style: const TextStyle(fontSize: 24)),
           ),
@@ -311,25 +405,49 @@ class _AchievementRowState extends State<_AchievementRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(a.definition.name,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                Text(
+                  a.definition.name,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: ThemedColors.fg(const Color(0xFF333333)),
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text('${_formatDate(a.earnedAt)} • +${a.definition.bonusPoints} shards',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                Text(
+                  '${_formatDate(a.earnedAt)} • +${a.definition.bonusPoints} shards',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: ThemedColors.fg(const Color(0xFF6B7280)),
+                  ),
+                ),
               ],
             ),
           ),
           if (!a.isClaimed && widget.onClaim != null)
-            TextButton(onPressed: _claiming ? null : _claim, child: Text(_claiming ? '...' : 'Collect'))
+            TextButton(
+              onPressed: _claiming ? null : _claim,
+              child: Text(_claiming ? '...' : 'Collect'),
+            )
           else
-            const Text('Collected', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
+            Text(
+              'Collected',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: ThemedColors.fg(const Color(0xFF10B981)),
+              ),
+            ),
         ],
       ),
     );
   }
 
   static String _formatDate(DateTime date) {
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 }
@@ -342,11 +460,17 @@ class _EmptyAchievementsCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-      child: const Text(
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
         'Complete activities to earn your first badge. Your progress is shown above.',
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+        style: TextStyle(
+          fontSize: 13,
+          color: ThemedColors.fg(const Color(0xFF6B7280)),
+        ),
       ),
     );
   }

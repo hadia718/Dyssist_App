@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/themed_colors.dart';
 class TeacherSettingsScreen extends StatefulWidget {
   const TeacherSettingsScreen({super.key});
 
@@ -66,7 +67,7 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF0F4F8)),
       body: Stack(
         children: [
           Column(
@@ -101,9 +102,9 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
   // ─── Header ───────────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)],
+          colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6)), ThemedColors.bg(const Color(0xFFEC4899))],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -117,25 +118,25 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
+                color: ThemedColors.bg(Colors.white).withOpacity(0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.arrow_back, color: Colors.white, size: 18),
-                  SizedBox(width: 6),
-                  Text('Back', style: TextStyle(color: Colors.white, fontSize: 14)),
+                  Icon(Icons.arrow_back, color: ThemedColors.fg(Colors.white), size: 18),
+                  const SizedBox(width: 6),
+                  Text('Back', style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 14)),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Settings',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+          Text('Settings',
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
           const SizedBox(height: 6),
-          const Text('Customize your experience and manage your preferences',
-              style: TextStyle(fontSize: 13, color: Colors.white70)),
+          Text('Customize your experience and manage your preferences',
+              style: TextStyle(fontSize: 13, color: ThemedColors.fg(Colors.white70))),
         ],
       ),
     );
@@ -149,10 +150,10 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         children: [
           Row(children: [
             Icon(_isDarkMode ? Icons.dark_mode : Icons.light_mode,
-                color: const Color(0xFF6366F1), size: 22),
+                color: ThemedColors.fg(const Color(0xFF6366F1)), size: 22),
             const SizedBox(width: 10),
-            const Text('Appearance',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+            Text('Appearance',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
           ]),
           const SizedBox(height: 20),
           _settingRow(
@@ -172,11 +173,11 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [
-            Icon(Icons.notifications_outlined, color: Color(0xFF6366F1), size: 22),
-            SizedBox(width: 10),
+          Row(children: [
+            Icon(Icons.notifications_outlined, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 22),
+            const SizedBox(width: 10),
             Text('Notifications',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
           ]),
           const SizedBox(height: 20),
           _settingRow(
@@ -210,11 +211,11 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [
-            Icon(Icons.shield_outlined, color: Color(0xFF6366F1), size: 22),
-            SizedBox(width: 10),
+          Row(children: [
+            Icon(Icons.shield_outlined, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 22),
+            const SizedBox(width: 10),
             Text('Security',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
           ]),
           const SizedBox(height: 20),
           // Change Password
@@ -226,12 +227,12 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
               ),
-              child: const Text('Change Password',
-                  style: TextStyle(fontSize: 16, color: Color(0xFF333333))),
+              child: Text('Change Password',
+                  style: TextStyle(fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333)))),
             ),
           ),
           const SizedBox(height: 16),
@@ -239,40 +240,40 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: ThemedColors.bg(const Color(0xFFF9FAFB)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Text('Two-Factor Authentication',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  Text('Two-Factor Authentication',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                   if (_twoFactorEnabled) ...[
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
+                        color: ThemedColors.bg(const Color(0xFF10B981)),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Text('Enabled',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+                      child: Text('Enabled',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
                     ),
                   ],
                 ]),
                 const SizedBox(height: 4),
-                const Text('Add an extra layer of security to your account',
-                    style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+                Text('Add an extra layer of security to your account',
+                    style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 const SizedBox(height: 12),
                 if (_twoFactorEnabled) ...[
                   _outlineBtn('Disable Two-Factor Authentication',
-                      color: const Color(0xFFEF4444),
+                      color: ThemedColors.bg(const Color(0xFFEF4444)),
                       onTap: () => setState(() => _showDisableConfirm = true)),
                   const SizedBox(height: 8),
                   _outlineBtn('View Backup Codes',
-                      color: const Color(0xFF6366F1),
+                      color: ThemedColors.bg(const Color(0xFF6366F1)),
                       onTap: () => setState(() => _showBackupCodes = true)),
                 ] else
                   _gradientBtn('Enable Two-Factor Authentication',
@@ -303,21 +304,21 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+          gradient: LinearGradient(
+            colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
           ),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF6366F1).withOpacity(0.3),
+              color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Text('Save Settings',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
         ),
       ),
     );
@@ -336,11 +337,11 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
               _twoFactorStep == 'qr' ? 'Set Up Two-Factor Authentication'
                   : _twoFactorStep == 'verify' ? 'Verify Your Code'
                   : 'Success!',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333)),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))),
             ),
             GestureDetector(
               onTap: () => setState(() => _showTwoFactorModal = false),
-              child: const Icon(Icons.close, color: Color(0xFF6B7280)),
+              child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280))),
             ),
           ]),
           const SizedBox(height: 8),
@@ -348,7 +349,7 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
             _twoFactorStep == 'qr' ? 'Scan the QR code with your authenticator app'
                 : _twoFactorStep == 'verify' ? 'Enter the 6-digit code from your authenticator app'
                 : 'Two-Factor Authentication has been enabled',
-            style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+            style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
           ),
           const SizedBox(height: 20),
           if (_twoFactorStep == 'qr') _buildQRStep(),
@@ -366,18 +367,18 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
           width: double.infinity,
           height: 200,
           decoration: BoxDecoration(
-            color: const Color(0xFFF9FAFB),
+            color: ThemedColors.bg(const Color(0xFFF9FAFB)),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
           ),
-          child: const Column(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.qr_code, size: 64, color: Color(0xFF6B7280)),
-              SizedBox(height: 8),
-              Text('QR Code', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+              Icon(Icons.qr_code, size: 64, color: ThemedColors.fg(const Color(0xFF6B7280))),
+              const SizedBox(height: 8),
+              Text('QR Code', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               Text('Scan with your authenticator app',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+                  style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
             ],
           ),
         ),
@@ -385,35 +386,35 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFEFF6FF),
+            color: ThemedColors.bg(const Color(0xFFEFF6FF)),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDBEAFE)),
+            border: Border.all(color: ThemedColors.line(const Color(0xFFDBEAFE))),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('How to set up:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1E40AF))),
-              SizedBox(height: 6),
+              Text('How to set up:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF1E40AF)))),
+              const SizedBox(height: 6),
               Text('1. Download Google Authenticator or Authy\n2. Scan the QR code above\n3. Enter the 6-digit code to verify',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF1E40AF), height: 1.6)),
+                  style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF1E40AF)), height: 1.6)),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        const Text('Or enter this key manually:',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
+        Text('Or enter this key manually:',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFB),
+                color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
               ),
               child: Text(_secretKey,
-                  style: const TextStyle(fontSize: 14, fontFamily: 'monospace', color: Color(0xFF333333))),
+                  style: TextStyle(fontSize: 14, fontFamily: 'monospace', color: ThemedColors.fg(const Color(0xFF333333)))),
             ),
           ),
           const SizedBox(width: 8),
@@ -427,11 +428,11 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _secretKeyCopied ? const Color(0xFF10B981) : const Color(0xFF6366F1),
+                color: _secretKeyCopied ? ThemedColors.bg(const Color(0xFF10B981)) : ThemedColors.bg(const Color(0xFF6366F1)),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(_secretKeyCopied ? Icons.check : Icons.copy,
-                  color: Colors.white, size: 20),
+                  color: ThemedColors.fg(Colors.white), size: 20),
             ),
           ),
         ]),
@@ -447,14 +448,14 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
       children: [
         Container(
           width: 64, height: 64,
-          decoration: const BoxDecoration(color: Color(0xFFEFF6FF), shape: BoxShape.circle),
-          child: const Icon(Icons.key, color: Color(0xFF6366F1), size: 32),
+          decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEFF6FF)), shape: BoxShape.circle),
+          child: Icon(Icons.key, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 32),
         ),
         const SizedBox(height: 20),
-        const Align(
+        Align(
           alignment: Alignment.centerLeft,
           child: Text('Enter 6-digit code:',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333)))),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -468,7 +469,7 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
             hintText: '000000',
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             contentPadding: const EdgeInsets.symmetric(vertical: 16),
           ),
@@ -490,16 +491,16 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
       children: [
         Container(
           width: 80, height: 80,
-          decoration: const BoxDecoration(color: Color(0xFFD1FAE5), shape: BoxShape.circle),
-          child: const Icon(Icons.check, color: Color(0xFF10B981), size: 40),
+          decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1FAE5)), shape: BoxShape.circle),
+          child: Icon(Icons.check, color: ThemedColors.fg(const Color(0xFF10B981)), size: 40),
         ),
         const SizedBox(height: 16),
-        const Text('All Set!',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+        Text('All Set!',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 8),
-        const Text('Your account is now protected with Two-Factor Authentication',
+        Text('Your account is now protected with Two-Factor Authentication',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+            style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
       ],
     );
   }
@@ -512,11 +513,11 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Disable Two-Factor Authentication?',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text('Disable Two-Factor Authentication?',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 8),
-          const Text('Are you sure? Your account will be less secure.',
-              style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+          Text('Are you sure? Your account will be less secure.',
+              style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 20),
           Row(children: [
             Expanded(child: _outlineBtn('Cancel',
@@ -530,11 +531,11 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444),
+                  color: ThemedColors.bg(const Color(0xFFEF4444)),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Center(child: Text('Disable',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white))),
+                child: Center(child: Text('Disable',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white)))),
               ),
             )),
           ]),
@@ -551,18 +552,18 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Backup Codes',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text('Backup Codes',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 8),
-          const Text('Save these codes in a secure location. Each code can only be used once.',
-              style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+          Text('Save these codes in a secure location. Each code can only be used once.',
+              style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: ThemedColors.bg(const Color(0xFFF9FAFB)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2),
             ),
             child: GridView.count(
               crossAxisCount: 2,
@@ -573,14 +574,14 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
               childAspectRatio: 3,
               children: _backupCodes.map((code) => Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: ThemedColors.bg(Colors.white),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0))),
                 ),
                 child: Center(
                   child: Text(code,
-                      style: const TextStyle(fontSize: 13, fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                      style: TextStyle(fontSize: 13, fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                 ),
               )).toList(),
             ),
@@ -599,8 +600,8 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: _backupCodesCopied
-                        ? [const Color(0xFF10B981), const Color(0xFF10B981)]
-                        : [const Color(0xFF6366F1), const Color(0xFF8B5CF6)],
+                        ? [ThemedColors.bg(const Color(0xFF10B981)), ThemedColors.bg(const Color(0xFF10B981))]
+                        : [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -608,10 +609,10 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(_backupCodesCopied ? Icons.check : Icons.copy,
-                        color: Colors.white, size: 18),
+                        color: ThemedColors.fg(Colors.white), size: 18),
                     const SizedBox(width: 8),
                     Text(_backupCodesCopied ? 'Copied!' : 'Copy All',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
                   ],
                 )),
               ),
@@ -630,9 +631,9 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: child,
     );
@@ -645,13 +646,13 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
+              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 4),
-              Text(subtitle, style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+              Text(subtitle, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
         ),
-        Switch(value: value, onChanged: onChanged, activeColor: const Color(0xFF6366F1)),
+        Switch(value: value, onChanged: onChanged, activeColor: ThemedColors.bg(const Color(0xFF6366F1))),
       ],
     );
   }
@@ -665,14 +666,14 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: onTap != null
-                ? [const Color(0xFF6366F1), const Color(0xFF8B5CF6)]
-                : [const Color(0xFFE2E8F0), const Color(0xFFE2E8F0)],
+                ? [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))]
+                : [ThemedColors.bg(const Color(0xFFE2E8F0)), ThemedColors.bg(const Color(0xFFE2E8F0))],
           ),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Center(child: Text(label,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600,
-                color: onTap != null ? Colors.white : const Color(0xFF9CA3AF)))),
+                color: onTap != null ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF9CA3AF))))),
       ),
     );
   }
@@ -684,9 +685,9 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color == const Color(0xFF6B7280) ? const Color(0xFFE2E8F0) : color, width: 2),
+          border: Border.all(color: color == ThemedColors.line(const Color(0xFF6B7280)) ? ThemedColors.line(const Color(0xFFE2E8F0)) : color, width: 2),
         ),
         child: Center(child: Text(label,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color))),
@@ -698,14 +699,14 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
     return GestureDetector(
       onTap: onDismiss,
       child: Container(
-        color: Colors.black.withOpacity(0.5),
+        color: ThemedColors.bg(Colors.black).withOpacity(0.5),
         child: Center(
           child: GestureDetector(
             onTap: () {},
             child: Container(
               margin: const EdgeInsets.all(24),
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(20)),
               child: SingleChildScrollView(child: child),
             ),
           ),

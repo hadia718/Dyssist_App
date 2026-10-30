@@ -5,6 +5,7 @@ import '../widgets/audio_settings_sheet.dart';
 import '../widgets/display_text_sheet.dart';
 
 
+import '../theme/themed_colors.dart';
 class ChildSideNav extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onClose;
@@ -78,6 +79,19 @@ class _ChildSideNavState extends State<ChildSideNav>
 
   bool _isActive(String view) => widget.currentView == view;
 
+  /// The Display sheet is drawn over the current screen, so it must be
+  /// pushed as a see-through route (a normal page route shows black behind).
+  void _openDisplaySheet() {
+    Navigator.of(context).push(PageRouteBuilder(
+      opaque: false,
+      barrierDismissible: true,
+      pageBuilder: (ctx, _, __) =>
+          DisplayTextSheet(onBack: () => Navigator.pop(ctx)),
+      transitionsBuilder: (_, anim, __, child) =>
+          FadeTransition(opacity: anim, child: child),
+    ));
+  }
+
   void _handleNavigate(String view) {
     if (!widget.permanent) widget.onClose();
     switch (view) {
@@ -93,9 +107,7 @@ class _ChildSideNavState extends State<ChildSideNav>
         ));
         break;
       case 'display':
-        Navigator.push(context, MaterialPageRoute(
-          builder: (ctx) => DisplayTextSheet(onBack: () => Navigator.pop(ctx)),
-        ));
+        _openDisplaySheet();
         break;
       default:
         widget.onNavigate(view);
@@ -113,31 +125,31 @@ class _ChildSideNavState extends State<ChildSideNav>
   // ─── COLLAPSED (icon-only) ───────────────────────────────
   Widget _buildCollapsed() {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       child: Column(
         children: [
           // Toggle button
           Container(
             height: 64,
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             ),
             alignment: Alignment.center,
             child: IconButton(
               onPressed: widget.onToggleCollapse,
-              icon: const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6), size: 24),
+              icon: Icon(Icons.chevron_right, color: ThemedColors.fg(const Color(0xFF8B5CF6)), size: 24),
             ),
           ),
 
           // Avatar
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             ),
             child: CircleAvatar(
               radius: 24,
-              backgroundColor: const Color(0xFFD6F8E8),
+              backgroundColor: ThemedColors.bg(const Color(0xFFD6F8E8)),
               child: Text(
                 _getAvatarEmoji(childService.currentChild?['avatar'] ?? 'dino'),
                 style: const TextStyle(fontSize: 28),
@@ -162,12 +174,12 @@ class _ChildSideNavState extends State<ChildSideNav>
 
           // Logout
           Container(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             ),
             child: IconButton(
               onPressed: widget.onLogout,
-              icon: const Icon(Icons.logout, color: Color(0xFFE53E3E)),
+              icon: Icon(Icons.logout, color: ThemedColors.fg(const Color(0xFFE53E3E))),
               tooltip: 'Logout',
             ),
           ),
@@ -187,14 +199,14 @@ class _ChildSideNavState extends State<ChildSideNav>
           height: 48,
           margin: const EdgeInsets.symmetric(vertical: 2),
           decoration: BoxDecoration(
-            color: isActive ? const Color(0xFFEEF2FF) : Colors.transparent,
+            color: isActive ? ThemedColors.bg(const Color(0xFFEEF2FF)) : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           alignment: Alignment.center,
           child: Icon(
             icon,
             size: 24,
-            color: isActive ? const Color(0xFF6366F1) : const Color(0xFF8B5CF6),
+            color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF8B5CF6)),
           ),
         ),
       ),
@@ -204,31 +216,31 @@ class _ChildSideNavState extends State<ChildSideNav>
   // ─── EXPANDED (full sidebar) ─────────────────────────────
   Widget _buildExpanded() {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       child: Column(
         children: [
           // Header
           Container(
             height: 64,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)],
+                  shaderCallback: (bounds) => LinearGradient(
+                    colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6)), ThemedColors.bg(const Color(0xFFEC4899))],
                   ).createShader(bounds),
-                  child: const Text(
+                  child: Text(
                     'Dyssist',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white)),
                   ),
                 ),
                 IconButton(
                   onPressed: widget.onToggleCollapse,
-                  icon: const Icon(Icons.chevron_left, color: Color(0xFF8B5CF6)),
+                  icon: Icon(Icons.chevron_left, color: ThemedColors.fg(const Color(0xFF8B5CF6))),
                 ),
               ],
             ),
@@ -246,9 +258,7 @@ class _ChildSideNavState extends State<ChildSideNav>
                   _divider('⚙️ SETTINGS & PREFERENCES'),
                   _menuItem(Icons.text_fields, 'Aa Display & Text', 'display', onTap: () {
                     if (!widget.permanent) widget.onClose();
-                    Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => DisplayTextSheet(onBack: () => Navigator.pop(context)),
-                    ));
+                    _openDisplaySheet();
                   }),
                   _menuItem(Icons.volume_up, '🔊 Audio & Voice', 'audio', onTap: () {
                     if (!widget.permanent) widget.onClose();
@@ -271,7 +281,7 @@ class _ChildSideNavState extends State<ChildSideNav>
                     },
                   ),
                   _divider(),
-                  _menuItem(Icons.logout, 'Logout', '', onTap: widget.onLogout, iconColor: const Color(0xFFE53E3E)),
+                  _menuItem(Icons.logout, 'Logout', '', onTap: widget.onLogout, iconColor: ThemedColors.bg(const Color(0xFFE53E3E))),
                 ],
               ),
             ),
@@ -280,12 +290,12 @@ class _ChildSideNavState extends State<ChildSideNav>
           // Footer
           Container(
             height: 64,
-            decoration: const BoxDecoration(
-              color: Color(0xFFF9FAFB),
-              border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(const Color(0xFFF9FAFB)),
+              border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             ),
             alignment: Alignment.center,
-            child: const Text('Dyssist v1.0.0', style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
+            child: Text('Dyssist v1.0.0', style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
           ),
         ],
       ),
@@ -300,7 +310,7 @@ class _ChildSideNavState extends State<ChildSideNav>
         // Scrim
         GestureDetector(
           onTap: widget.onClose,
-          child: Container(color: Colors.black.withOpacity(0.4)),
+          child: Container(color: ThemedColors.bg(Colors.black).withOpacity(0.4)),
         ),
 
         // Drawer
@@ -311,7 +321,7 @@ class _ChildSideNavState extends State<ChildSideNav>
             child: Container(
               width: 280,
               height: double.infinity,
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               child: Column(
                 children: [
                   // Header with profile
@@ -341,7 +351,7 @@ class _ChildSideNavState extends State<ChildSideNav>
                             },
                           ),
                           _divider(),
-                          _menuItem(Icons.logout, 'Logout', '', onTap: widget.onLogout, iconColor: const Color(0xFFE53E3E)),
+                          _menuItem(Icons.logout, 'Logout', '', onTap: widget.onLogout, iconColor: ThemedColors.bg(const Color(0xFFE53E3E))),
                         ],
                       ),
                     ),
@@ -350,16 +360,16 @@ class _ChildSideNavState extends State<ChildSideNav>
                   // Footer
                   Container(
                     height: 80,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF9FAFB),
-                      border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+                    decoration: BoxDecoration(
+                      color: ThemedColors.bg(const Color(0xFFF9FAFB)),
+                      border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Text('About Dyssist', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-                        SizedBox(height: 4),
-                        Text('Version 1.0.0', style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+                      children: [
+                        Text('About Dyssist', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                        const SizedBox(height: 4),
+                        Text('Version 1.0.0', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
                       ],
                     ),
                   ),
@@ -375,11 +385,11 @@ class _ChildSideNavState extends State<ChildSideNav>
   Widget _buildMobileHeader() {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFF3E8FF), Color(0xFFDBEAFE)],
+          colors: [ThemedColors.bg(const Color(0xFFF3E8FF)), ThemedColors.bg(const Color(0xFFDBEAFE))],
         ),
       ),
       child: Column(
@@ -388,11 +398,11 @@ class _ChildSideNavState extends State<ChildSideNav>
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: const Color(0xFFD6F8E8),
+              color: ThemedColors.bg(const Color(0xFFD6F8E8)),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF6366F1).withOpacity(0.25),
+                  color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.25),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -405,16 +415,16 @@ class _ChildSideNavState extends State<ChildSideNav>
             ),
           ),
           const SizedBox(height: 4),
-          Text(widget.userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+          Text(widget.userName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF1E293B)))),
           const SizedBox(height: 2),
-          Text('Level ${widget.level} Explorer', style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+          Text('Level ${widget.level} Explorer', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF64748B)))),
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _badge('🔥 ${widget.streak} Days', const Color(0xFFFEF3F2), const Color(0xFFF97316)),
+              _badge('🔥 ${widget.streak} Days', ThemedColors.bg(const Color(0xFFFEF3F2)), ThemedColors.bg(const Color(0xFFF97316))),
               const SizedBox(width: 8),
-              _badge('⭐ ${widget.points}', const Color(0xFFFEF9C3), const Color(0xFFCA8A04)),
+              _badge('⭐ ${widget.points}', ThemedColors.bg(const Color(0xFFFEF9C3)), ThemedColors.bg(const Color(0xFFCA8A04))),
             ],
           ),
         ],
@@ -425,13 +435,13 @@ class _ChildSideNavState extends State<ChildSideNav>
   Widget _buildProfileSection() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFF3E8FF), Color(0xFFDBEAFE)],
+          colors: [ThemedColors.bg(const Color(0xFFF3E8FF)), ThemedColors.bg(const Color(0xFFDBEAFE))],
         ),
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Column(
         children: [
@@ -439,9 +449,9 @@ class _ChildSideNavState extends State<ChildSideNav>
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: const Color(0xFFD6F8E8),
+              color: ThemedColors.bg(const Color(0xFFD6F8E8)),
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: const Color(0xFF6366F1).withOpacity(0.25), blurRadius: 12, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.25), blurRadius: 12, offset: const Offset(0, 4))],
             ),
             alignment: Alignment.center,
             child: Text(
@@ -450,16 +460,16 @@ class _ChildSideNavState extends State<ChildSideNav>
             ),
           ),
           const SizedBox(height: 8),
-          Text(widget.userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+          Text(widget.userName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF1E293B)))),
           const SizedBox(height: 2),
-          Text('Level ${widget.level} Explorer', style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+          Text('Level ${widget.level} Explorer', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF64748B)))),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _badge('🔥 ${widget.streak}', const Color(0xFFFEF3F2), const Color(0xFFF97316)),
+              _badge('🔥 ${widget.streak}', ThemedColors.bg(const Color(0xFFFEF3F2)), ThemedColors.bg(const Color(0xFFF97316))),
               const SizedBox(width: 8),
-              _badge('⭐ ${widget.points}', const Color(0xFFFEF9C3), const Color(0xFFCA8A04)),
+              _badge('⭐ ${widget.points}', ThemedColors.bg(const Color(0xFFFEF9C3)), ThemedColors.bg(const Color(0xFFCA8A04))),
             ],
           ),
         ],
@@ -503,17 +513,17 @@ class _ChildSideNavState extends State<ChildSideNav>
         height: 56,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFFEEF2FF) : Colors.transparent,
+          color: isActive ? ThemedColors.bg(const Color(0xFFEEF2FF)) : Colors.transparent,
           border: Border(
             left: BorderSide(
-              color: isActive ? const Color(0xFF6366F1) : Colors.transparent,
+              color: isActive ? ThemedColors.line(const Color(0xFF6366F1)) : Colors.transparent,
               width: 4,
             ),
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 24, color: isActive ? const Color(0xFF6366F1) : iconColor),
+            Icon(icon, size: 24, color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : iconColor),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -521,11 +531,11 @@ class _ChildSideNavState extends State<ChildSideNav>
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
-                  color: isActive ? const Color(0xFF6366F1) : const Color(0xFF333333),
+                  color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF333333)),
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right, size: 20, color: Color(0xFF9CA3AF)),
+            Icon(Icons.chevron_right, size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
           ],
         ),
       ),
@@ -540,19 +550,19 @@ class _ChildSideNavState extends State<ChildSideNav>
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            Icon(icon, size: 24, color: const Color(0xFF8B5CF6)),
+            Icon(icon, size: 24, color: ThemedColors.fg(const Color(0xFF8B5CF6))),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                  Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Text(subtitle, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, size: 20, color: Color(0xFF9CA3AF)),
+            Icon(Icons.chevron_right, size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
           ],
         ),
       ),
@@ -570,10 +580,10 @@ class _ChildSideNavState extends State<ChildSideNav>
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF9CA3AF), letterSpacing: 0.5),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF9CA3AF)), letterSpacing: 0.5),
               ),
             ),
-          const Divider(height: 1, color: Color(0xFFE5E7EB)),
+          Divider(height: 1, color: ThemedColors.line(const Color(0xFFE5E7EB))),
         ],
       ),
     );

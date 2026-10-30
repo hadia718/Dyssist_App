@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
 
+import '../../theme/themed_colors.dart';
 enum _InputSource { type, photo, draw }
 
 class WritingHelperScreen extends StatefulWidget {
@@ -85,7 +86,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
   Future<void> _showUploadOptions() async {
     final imgSource = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: ThemedColors.bg(Colors.white),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -98,18 +99,18 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
               width: 48,
               height: 6,
               decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
+                color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
             const SizedBox(height: 16),
             ListTile(
-              leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF10B981)),
+              leading: Icon(Icons.camera_alt_outlined, color: ThemedColors.fg(const Color(0xFF10B981))),
               title: const Text('Take a Photo'),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF10B981)),
+              leading: Icon(Icons.photo_library_outlined, color: ThemedColors.fg(const Color(0xFF10B981))),
               title: const Text('Choose from Gallery'),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),
@@ -271,7 +272,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
         };
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF8F9FC)),
       body: SafeArea(
         child: Column(
           children: [
@@ -324,14 +325,14 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
     return Container(
       height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF10B981), size: 26),
+            icon: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF10B981)), size: 26),
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
@@ -363,10 +364,10 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFF10B981) : Colors.white,
+              color: selected ? ThemedColors.bg(const Color(0xFF10B981)) : ThemedColors.bg(Colors.white),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? const Color(0xFF10B981) : const Color(0xFFE5E7EB),
+                color: selected ? ThemedColors.line(const Color(0xFF10B981)) : ThemedColors.line(const Color(0xFFE5E7EB)),
                 width: 2,
               ),
             ),
@@ -375,7 +376,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
               textAlign: TextAlign.center,
               style: AppTextStyles.caption.copyWith(
                 fontSize: 14,
-                color: selected ? Colors.white : const Color(0xFF6B7280),
+                color: selected ? ThemedColors.bg(Colors.white) : ThemedColors.fg(const Color(0xFF6B7280)),
               ),
             ),
           ),
@@ -404,19 +405,19 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFFD1FAE5) : Colors.transparent,
+              color: selected ? ThemedColors.bg(const Color(0xFFD1FAE5)) : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               children: [
                 Icon(icon,
                     size: 20,
-                    color: selected ? const Color(0xFF10B981) : const Color(0xFF9CA3AF)),
+                    color: selected ? ThemedColors.fg(const Color(0xFF10B981)) : ThemedColors.fg(const Color(0xFF9CA3AF))),
                 const SizedBox(height: 4),
                 Text(label,
                     style: AppTextStyles.caption.copyWith(
                       fontSize: 12,
-                      color: selected ? const Color(0xFF10B981) : const Color(0xFF9CA3AF),
+                      color: selected ? ThemedColors.bg(const Color(0xFF10B981)) : ThemedColors.fg(const Color(0xFF9CA3AF)),
                     )),
               ],
             ),
@@ -428,9 +429,9 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
       ),
       child: Row(
         children: [
@@ -463,12 +464,12 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFD1FAE5), width: 2),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFD1FAE5)), width: 2),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.08),
+                color: ThemedColors.bg(Colors.black).withOpacity(0.08),
                 blurRadius: 12,
                 offset: const Offset(0, 4))
           ],
@@ -479,10 +480,10 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFFD1FAE5),
+                color: ThemedColors.bg(const Color(0xFFD1FAE5)),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(Icons.upload_outlined, color: Color(0xFF10B981), size: 32),
+              child: Icon(Icons.upload_outlined, color: ThemedColors.fg(const Color(0xFF10B981)), size: 32),
             ),
             const SizedBox(height: 16),
             const Text('Upload Image or File 📁',
@@ -506,9 +507,9 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD1FAE5), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFD1FAE5)), width: 2),
       ),
       child: Column(
         children: [
@@ -520,9 +521,9 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
           const SizedBox(height: 12),
           TextButton.icon(
             onPressed: (_isCheckingBySource[_InputSource.photo] ?? false) ? null : _clearImage,
-            icon: const Icon(Icons.close, color: Color(0xFFEF4444), size: 18),
+            icon: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFFEF4444)), size: 18),
             label: Text('Remove photo',
-                style: AppTextStyles.caption.copyWith(color: const Color(0xFFEF4444))),
+                style: AppTextStyles.caption.copyWith(color: ThemedColors.bg(const Color(0xFFEF4444)))),
           ),
         ],
       ),
@@ -561,9 +562,9 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
               height: 260,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFD1FAE5), width: 2),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFD1FAE5)), width: 2),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(18),
@@ -581,9 +582,9 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             alignment: Alignment.centerRight,
             child: TextButton.icon(
               onPressed: (_isCheckingBySource[_InputSource.draw] ?? false) ? null : _clearCanvas,
-              icon: const Icon(Icons.refresh, color: Color(0xFFEF4444), size: 18),
+              icon: Icon(Icons.refresh, color: ThemedColors.fg(const Color(0xFFEF4444)), size: 18),
               label: Text('Clear',
-                  style: AppTextStyles.caption.copyWith(color: const Color(0xFFEF4444))),
+                  style: AppTextStyles.caption.copyWith(color: ThemedColors.bg(const Color(0xFFEF4444)))),
             ),
           ),
       ],
@@ -610,18 +611,18 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             hintStyle: AppTextStyles.bodySmall,
             contentPadding: const EdgeInsets.all(16),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: ThemedColors.bg(Colors.white),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(20),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(20),
-              borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(20),
-              borderSide: const BorderSide(color: Color(0xFF10B981), width: 2),
+              borderSide: BorderSide(color: ThemedColors.line(const Color(0xFF10B981)), width: 2),
             ),
           ),
         ),
@@ -639,20 +640,20 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: enabled ? const Color(0xFF10B981) : const Color(0xFF9CA3AF),
+          color: enabled ? ThemedColors.bg(const Color(0xFF10B981)) : ThemedColors.fg(const Color(0xFF9CA3AF)),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (isChecking)
-              const SizedBox(
+              SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                child: CircularProgressIndicator(color: ThemedColors.bg(Colors.white), strokeWidth: 2),
               )
             else
-              const Icon(Icons.check_circle_outline, color: Colors.white, size: 22),
+              Icon(Icons.check_circle_outline, color: ThemedColors.fg(Colors.white), size: 22),
             const SizedBox(width: 10),
             Text(
               isChecking ? 'Checking...' : 'Check Writing',
@@ -672,17 +673,17 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEE2E2),
+        color: ThemedColors.bg(const Color(0xFFFEE2E2)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFCA5A5), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFFCA5A5)), width: 2),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 20),
+          Icon(Icons.error_outline, color: ThemedColors.fg(const Color(0xFFEF4444)), size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(message,
-                style: AppTextStyles.bodySmall.copyWith(color: const Color(0xFF991B1B))),
+                style: AppTextStyles.bodySmall.copyWith(color: ThemedColors.bg(const Color(0xFF991B1B)))),
           ),
         ],
       ),
@@ -697,16 +698,16 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: ThemedColors.bg(const Color(0xFFFEF3C7)),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFCD34D), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFFCD34D)), width: 2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome, color: Color(0xFFF59E0B), size: 22),
+              Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFFF59E0B)), size: 22),
               const SizedBox(width: 12),
               Text(
                   'Found ${changes.length} suggestion${changes.length > 1 ? 's' : ''}:',
@@ -727,13 +728,13 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
                         const TextSpan(text: '"'),
                         TextSpan(
                             text: c.original,
-                            style: const TextStyle(
-                                color: Color(0xFFEF4444), fontWeight: FontWeight.w700)),
+                            style: TextStyle(
+                                color: ThemedColors.fg(const Color(0xFFEF4444)), fontWeight: FontWeight.w700)),
                         const TextSpan(text: '" → "'),
                         TextSpan(
                             text: c.corrected,
-                            style: const TextStyle(
-                                color: Color(0xFF10B981), fontWeight: FontWeight.w700)),
+                            style: TextStyle(
+                                color: ThemedColors.fg(const Color(0xFF10B981)), fontWeight: FontWeight.w700)),
                         const TextSpan(text: '"'),
                       ],
                     ),
@@ -758,12 +759,12 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD1FAE5), width: 2),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFD1FAE5)), width: 2),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))
+              color: ThemedColors.bg(Colors.black).withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))
         ],
       ),
       child: Column(
@@ -771,7 +772,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 20),
+              Icon(Icons.check_circle, color: ThemedColors.fg(const Color(0xFF10B981)), size: 20),
               const SizedBox(width: 10),
               Text('Corrected Text:',
                   style: AppTextStyles.h4.copyWith(fontSize: 16)),
@@ -782,7 +783,7 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
+              color: ThemedColors.bg(const Color(0xFFF0FDF4)),
               borderRadius: BorderRadius.circular(12),
             ),
             child: RichText(
@@ -821,10 +822,10 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
       }
       spans.add(TextSpan(
         text: text.substring(match.start, match.end),
-        style: const TextStyle(
-          color: Color(0xFF047857),
+        style: TextStyle(
+          color: ThemedColors.fg(const Color(0xFF047857)),
           fontWeight: FontWeight.w700,
-          backgroundColor: Color(0xFFD1FAE5),
+          backgroundColor: ThemedColors.bg(const Color(0xFFD1FAE5)),
         ),
       ));
       last = match.end;
@@ -846,7 +847,7 @@ class _WritingCanvasPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF333333)
+      ..color = ThemedColors.fg(const Color(0xFF333333))
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round

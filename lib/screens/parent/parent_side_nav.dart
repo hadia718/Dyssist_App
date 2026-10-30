@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../services/parent_dashboard_service.dart';
 import '../../services/parent_progress_report_service.dart';
+import '../../theme/themed_colors.dart';
 class ParentSideNav extends StatefulWidget {
   const ParentSideNav({super.key});
 
@@ -103,7 +104,7 @@ class _ParentSideNavState extends State<ParentSideNav>
           GestureDetector(
             onTap: _close,
             child: Container(
-              color: Colors.black.withOpacity(0.30),
+              color: ThemedColors.bg(Colors.black).withOpacity(0.30),
             ),
           ),
           // Drawer panel
@@ -115,16 +116,16 @@ class _ParentSideNavState extends State<ParentSideNav>
                 width: MediaQuery.of(context).size.width * 0.78,
                 constraints: const BoxConstraints(maxWidth: 340),
                 height: double.infinity,
-                color: const Color(0xFFF5F1E8),
+                color: ThemedColors.bg(const Color(0xFFF5F1E8)),
                 child: SafeArea(
                   child: Column(
                     children: [
                       _buildHeader(),
-                      const Divider(
-                          height: 1, color: Color(0xFFE2E8F0)),
+                      Divider(
+                          height: 1, color: ThemedColors.line(const Color(0xFFE2E8F0))),
                       Expanded(child: _buildMenu()),
-                      const Divider(
-                          height: 1, color: Color(0xFFE2E8F0)),
+                      Divider(
+                          height: 1, color: ThemedColors.line(const Color(0xFFE2E8F0))),
                       _buildFooter(),
                     ],
                   ),
@@ -148,28 +149,28 @@ class _ParentSideNavState extends State<ParentSideNav>
           Container(
             width: 42,
             height: 42,
-            decoration: const BoxDecoration(
-              color: Color(0xFF6366F1),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(const Color(0xFF6366F1)),
               shape: BoxShape.circle,
             ),
-            child: const Center(
+            child: Center(
               child: Text('D',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: ThemedColors.fg(Colors.white),
                       fontSize: 20,
                       fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(width: 12),
-          const Text('Dyssist',
+          Text('Dyssist',
               style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF2D3748))),
+                  color: ThemedColors.fg(const Color(0xFF2D3748)))),
           const Spacer(),
           IconButton(
-            icon: const Icon(Icons.close,
-                color: Color(0xFF718096), size: 26),
+            icon: Icon(Icons.close,
+                color: ThemedColors.fg(const Color(0xFF718096)), size: 26),
             onPressed: _close,
           ),
         ],
@@ -182,50 +183,50 @@ class _ParentSideNavState extends State<ParentSideNav>
   // ─────────────────────────────────────────
   Widget _buildMenu() {
     final items = [
-      _NavItem(
+      const _NavItem(
         id: 'profile',
         label: 'Profile',
         icon: Icons.person_outline,
         route: '/profile',
       ),
-      _NavItem(
+      const _NavItem(
         id: 'child',
         label: 'Child Dashboard',
         icon: Icons.people_outline,
         route: '/child/dashboard',
       ),
-      _NavItem(
+      const _NavItem(
         id: 'settings',
         label: 'Settings',
         icon: Icons.settings_outlined,
         route: '/settings',
       ),
-      _NavItem(
+      const _NavItem(
         id: 'notifications',
         label: 'Notifications',
         icon: Icons.notifications_outlined,
         route: '/notifications',
       ),
-      _NavItem(
+      const _NavItem(
         id: 'consultation',
         label: 'Teacher Consultation',
         icon: Icons.message_outlined,
         route: '/teacher/directory',  // ← goes to teacher list first
         highlight: true,
       ),
-      _NavItem(
+      const _NavItem(
         id: 'download',
         label: 'Download Report',
         icon: Icons.download_outlined,
         route: '',
       ),
-      _NavItem(
+      const _NavItem(
         id: 'display',
         label: 'Display Settings',
         icon: Icons.text_fields_outlined,
         route: '',
       ),
-      _NavItem(
+      const _NavItem(
         id: 'logout',
         label: 'Logout',
         icon: Icons.logout,
@@ -246,16 +247,16 @@ class _ParentSideNavState extends State<ParentSideNav>
 
   Widget _menuTile(_NavItem item) {
     Color bg = Colors.transparent;
-    Color fg = const Color(0xFF2D3748);
-    Color iconColor = const Color(0xFF6366F1);
+    Color fg = ThemedColors.fg(const Color(0xFF2D3748));
+    Color iconColor = ThemedColors.bg(const Color(0xFF6366F1));
 
     if (item.highlight) {
-      bg = const Color(0xFFEEF2FF);
-      fg = const Color(0xFF6366F1);
+      bg = ThemedColors.bg(const Color(0xFFEEF2FF));
+      fg = ThemedColors.bg(const Color(0xFF6366F1));
     } else if (item.isLogout) {
-      bg = const Color(0xFFFFF5F5);
-      fg = const Color(0xFFE53E3E);
-      iconColor = const Color(0xFFE53E3E);
+      bg = ThemedColors.bg(const Color(0xFFFFF5F5));
+      fg = ThemedColors.bg(const Color(0xFFE53E3E));
+      iconColor = ThemedColors.bg(const Color(0xFFE53E3E));
     }
 
     return Padding(
@@ -319,12 +320,12 @@ class _ParentSideNavState extends State<ParentSideNav>
           Container(
             width: 48,
             height: 48,
-            decoration: const BoxDecoration(
-              color: Color(0xFFE2E8F0),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(const Color(0xFFE2E8F0)),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.person,
-                color: Color(0xFF718096), size: 26),
+            child: Icon(Icons.person,
+                color: ThemedColors.fg(const Color(0xFF718096)), size: 26),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -334,15 +335,16 @@ class _ParentSideNavState extends State<ParentSideNav>
                 Text(_accountName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF2D3748))),
+                        color: ThemedColors.fg(const Color(0xFF2D3748)))),
                 Text(_accountEmail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13, color: Color(0xFF718096))),
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: ThemedColors.fg(const Color(0xFF718096)))),
               ],
             ),
           ),

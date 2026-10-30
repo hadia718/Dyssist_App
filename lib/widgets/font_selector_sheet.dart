@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/font_provider.dart';
 
+import '../theme/themed_colors.dart';
 class FontSelectorSheet extends StatelessWidget {
   const FontSelectorSheet({super.key});
 
@@ -26,9 +27,9 @@ class FontSelectorSheet extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -39,18 +40,18 @@ class FontSelectorSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
+                color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
+          Text(
             'Choose Display Font 🔤',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF333333),
+              color: ThemedColors.fg(const Color(0xFF333333)),
             ),
           ),
           const SizedBox(height: 16),
@@ -65,12 +66,12 @@ class FontSelectorSheet extends StatelessWidget {
                   fontSize: 16,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? const Color(0xFF6366F1)
-                      : const Color(0xFF333333),
+                      ? ThemedColors.fg(const Color(0xFF6366F1))
+                      : ThemedColors.fg(const Color(0xFF333333)),
                 ),
               ),
               trailing: isSelected
-                  ? const Icon(Icons.check_circle, color: Color(0xFF6366F1))
+                  ? Icon(Icons.check_circle, color: ThemedColors.fg(const Color(0xFF6366F1)))
                   : null,
               onTap: () {
                 fontProvider.setFont(entry.key);

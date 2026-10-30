@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/child_service.dart';
 import '../services/achievement_service.dart';
 
+import '../theme/themed_colors.dart';
 // ─── ProfileTabView ───────────────────────────────────────────────────────────
 
 class ProfileTabView extends StatelessWidget {
@@ -39,13 +40,13 @@ class ProfileTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stats = [
-      _StatItem(label: 'Level',       value: '$level',        emoji: '📊', color: const Color(0xFFD6E9F8)),
-      _StatItem(label: 'Star-Shards', value: _fmt(points),    emoji: '⭐', color: const Color(0xFFFFF9E6)),
-      _StatItem(label: 'Day Streak',  value: '$streak days',  emoji: '🔥', color: const Color(0xFFFFE5DC)),
+      _StatItem(label: 'Level',       value: '$level',        emoji: '📊', color: ThemedColors.bg(const Color(0xFFD6E9F8))),
+      _StatItem(label: 'Star-Shards', value: _fmt(points),    emoji: '⭐', color: ThemedColors.bg(const Color(0xFFFFF9E6))),
+      _StatItem(label: 'Day Streak',  value: '$streak days',  emoji: '🔥', color: ThemedColors.bg(const Color(0xFFFFE5DC))),
     ];
 
     return Container(
-      color: const Color(0xFFF8F9FC),
+      color: ThemedColors.bg(const Color(0xFFF8F9FC)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
         child: Column(
@@ -124,7 +125,7 @@ class _StatItem {
 class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -132,13 +133,13 @@ class _Header extends StatelessWidget {
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF333333),
+            color: ThemedColors.fg(const Color(0xFF333333)),
           ),
         ),
-        SizedBox(height: 8),
+        const SizedBox(height: 8),
         Text(
           'Your learning journey',
-          style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
         ),
       ],
     );
@@ -199,18 +200,18 @@ class _ProfileCardState extends State<_ProfileCard>
           width: double.infinity,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFE8F4FD), Color(0xFFF3E8FF)],
+            gradient: LinearGradient(
+              colors: [ThemedColors.bg(const Color(0xFFE8F4FD)), ThemedColors.bg(const Color(0xFFF3E8FF))],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
-            boxShadow: const [
+            border: Border.all(color: ThemedColors.line(Colors.white).withValues(alpha: 0.8)),
+            boxShadow: [
               BoxShadow(
-                color: Color(0x338B5CF6),
+                color: ThemedColors.bg(const Color(0x338B5CF6)),
                 blurRadius: 24,
-                offset: Offset(0, 8),
+                offset: const Offset(0, 8),
               ),
             ],
           ),
@@ -221,13 +222,13 @@ class _ProfileCardState extends State<_ProfileCard>
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD6F8E8),
+                  color: ThemedColors.bg(const Color(0xFFD6F8E8)),
                   shape: BoxShape.circle,
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x4D8B5CF6),
+                      color: ThemedColors.bg(const Color(0x4D8B5CF6)),
                       blurRadius: 16,
-                      offset: Offset(0, 4),
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
@@ -240,16 +241,16 @@ class _ProfileCardState extends State<_ProfileCard>
               // Name
               Text(
                 childService.currentChild?['name'] ?? 'Alex',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Super Learner 🌟',
-                style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
               ),
               const SizedBox(height: 16),
 
@@ -258,8 +259,8 @@ class _ProfileCardState extends State<_ProfileCard>
                 padding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                  gradient: LinearGradient(
+                    colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -267,10 +268,10 @@ class _ProfileCardState extends State<_ProfileCard>
                 ),
                 child: Text(
                   'Level ${widget.level}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: ThemedColors.fg(Colors.white),
                   ),
                 ),
               ),
@@ -361,11 +362,11 @@ class _StatCardState extends State<_StatCard>
           decoration: BoxDecoration(
             color: s.color,
             borderRadius: BorderRadius.circular(12),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x14000000),
+                color: ThemedColors.bg(const Color(0x14000000)),
                 blurRadius: 8,
-                offset: Offset(0, 2),
+                offset: const Offset(0, 2),
               ),
             ],
           ),
@@ -375,17 +376,17 @@ class _StatCardState extends State<_StatCard>
               const SizedBox(height: 4),
               Text(
                 s.value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 s.label,
-                style: const TextStyle(
-                    fontSize: 11, color: Color(0xFF6B7280)),
+                style: TextStyle(
+                    fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280))),
               ),
             ],
           ),
@@ -427,25 +428,25 @@ class _ProgressSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x14000000),
+            color: ThemedColors.bg(const Color(0x14000000)),
             blurRadius: 8,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '📈 Your Progress',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF333333),
+              color: ThemedColors.fg(const Color(0xFF333333)),
             ),
           ),
           const SizedBox(height: 12),
@@ -455,13 +456,13 @@ class _ProgressSection extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Level $level Progress',
-                  style: const TextStyle(
-                      fontSize: 13, color: Color(0xFF6B7280))),
+                  style: TextStyle(
+                      fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               Text('${(progress * 100).round()}%',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF6366F1))),
+                      color: ThemedColors.fg(const Color(0xFF6366F1)))),
             ],
           ),
           const SizedBox(height: 8),
@@ -470,14 +471,14 @@ class _ProgressSection extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               minHeight: 10,
-              backgroundColor: const Color(0xFFE5E7EB),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+              backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF6366F1))),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            '$pointsToNextLevel more points to Level ${level + 1}!',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+    '$pointsToNextLevel more points to Level ${level + 1}!',
+    style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280))),
           ),
           const SizedBox(height: 16),
 
@@ -488,15 +489,15 @@ class _ProgressSection extends StatelessWidget {
                 child: Column(
                   children: [
                     Text('$activitiesThisWeek',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF6366F1),
+                          color: ThemedColors.fg(const Color(0xFF6366F1)),
                         )),
                     const SizedBox(height: 2),
-                    const Text('Activities Done',
+    Text('Activities Done',
                         style: TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
+                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
@@ -504,15 +505,15 @@ class _ProgressSection extends StatelessWidget {
                 child: Column(
                   children: [
                     Text('$learningMinutesThisWeek min',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF10B981),
+                          color: ThemedColors.fg(const Color(0xFF10B981)),
                         )),
                     const SizedBox(height: 2),
-                    const Text('Learning Time',
+    Text('Learning Time',
                         style: TextStyle(
-                            fontSize: 12, color: Color(0xFF6B7280))),
+                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
@@ -541,10 +542,14 @@ class _RecentBadgesCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 8, offset: Offset(0, 2)),
+        boxShadow: [
+          BoxShadow(
+            color: ThemedColors.bg(const Color(0x14000000)),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: Column(
@@ -553,9 +558,13 @@ class _RecentBadgesCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 '🏆 Recent Badges',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333)),
+    style: TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: ThemedColors.fg(const Color(0xFF333333)),
+    ),
               ),
               TextButton(
                 onPressed: onViewAll,
@@ -564,18 +573,22 @@ class _RecentBadgesCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text(
+                child: Text(
                   'View All',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6366F1)),
+                  style: TextStyle(
+                  fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: ThemedColors.fg(const Color(0xFF6366F1)),
+    ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           if (recent.isEmpty)
-            const Text(
+            Text(
               'Complete learning activities to earn your first badge.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+              style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280))),
             )
           else
             Row(
@@ -636,13 +649,13 @@ class _BadgeIconState extends State<_BadgeIcon>
         width: 60,
         height: 60,
         decoration: BoxDecoration(
-          color: const Color(0xFFF3E8FF),
+          color: ThemedColors.bg(const Color(0xFFF3E8FF)),
           borderRadius: BorderRadius.circular(12),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Color(0x338B5CF6),
+              color: ThemedColors.bg(const Color(0x338B5CF6)),
               blurRadius: 8,
-              offset: Offset(0, 2),
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -695,31 +708,31 @@ class _MotivationalCardState extends State<_MotivationalCard>
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFD6F8E8), Color(0xFFE8F4FD)],
+            gradient: LinearGradient(
+              colors: [ThemedColors.bg(const Color(0xFFD6F8E8)), ThemedColors.bg(const Color(0xFFE8F4FD))],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(20),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x14000000),
+                color: ThemedColors.bg(const Color(0x14000000)),
                 blurRadius: 8,
-                offset: Offset(0, 2),
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          child: const Column(
+          child: Column(
             children: [
-              Text('💪', style: TextStyle(fontSize: 32)),
-              SizedBox(height: 8),
+              const Text('💪', style: TextStyle(fontSize: 32)),
+              const SizedBox(height: 8),
               Text(
                 '"You\'re doing amazing! Keep learning and growing every day!" 🌟',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF333333),
+                  color: ThemedColors.fg(const Color(0xFF333333)),
                   fontStyle: FontStyle.italic,
                   height: 1.6,
                 ),

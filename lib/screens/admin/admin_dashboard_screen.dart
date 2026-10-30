@@ -7,6 +7,7 @@ import '../../screens/shared/settings_screen.dart';
 import '../../services/admin_service.dart';
 import 'admin_content_review_tab.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Data Models ────────────────────────────────────────────────────────────
 
 
@@ -104,7 +105,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F3F9),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF1F3F9)),
       body: Stack(
         children: [
           if (isMobile)
@@ -116,7 +117,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (isMobile && _isMobileMenuOpen)
             GestureDetector(
               onTap: () => setState(() => _isMobileMenuOpen = false),
-              child: Container(color: Colors.black54),
+              child: Container(color: ThemedColors.bg(Colors.black54)),
             ),
 
           // Mobile slide-in drawer
@@ -168,9 +169,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         SizedBox(
           width: 256,
           child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(right: BorderSide(color: Color(0xFFE2E8F0))),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(Colors.white),
+              border: Border(right: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)))),
             ),
             child: _SidebarContent(
               currentView: _currentView,
@@ -233,10 +234,10 @@ class _MobileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-        boxShadow: [BoxShadow(color: Color(0x0D000000), blurRadius: 3, offset: Offset(0, 1))],
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)))),
+        boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x0D000000)), blurRadius: 3, offset: const Offset(0, 1))],
       ),
       child: SafeArea(
         bottom: false,
@@ -250,23 +251,23 @@ class _MobileHeader extends StatelessWidget {
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
                 child: Icon(
                   isMobileMenuOpen ? Icons.close : Icons.menu,
-                  color: const Color(0xFF6366F1),
+                  color: ThemedColors.fg(const Color(0xFF6366F1)),
                 ),
               ),
             ),
             ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+              shaderCallback: (bounds) => LinearGradient(
+                colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
               ).createShader(bounds),
-              child: const Text(
+              child: Text(
                 'Admin Center',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white)),
               ),
             ),
             CircleAvatar(
               radius: 18,
-              backgroundColor: const Color(0xFF6366F1),
-              child: Text(_initials(name), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+              backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+              child: Text(_initials(name), style: TextStyle(color: ThemedColors.fg(Colors.white), fontWeight: FontWeight.w600, fontSize: 13)),
             ),
           ],
         ),
@@ -301,23 +302,23 @@ class _SidebarContent extends StatelessWidget {
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xFFF3F4F6), Color(0xFFE5E7EB)]),
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [ThemedColors.bg(const Color(0xFFF3F4F6)), ThemedColors.bg(const Color(0xFFE5E7EB))]),
+              border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)))),
             ),
             child: Column(
               children: [
                 ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                  shaderCallback: (bounds) => LinearGradient(
+                    colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                   ).createShader(bounds),
-                  child: const Text(
+                  child: Text(
                     'Dyssist',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white)),
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text('Admin Command Center', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                Text('Admin Command Center', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           ),
@@ -335,19 +336,19 @@ class _SidebarContent extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isActive ? const Color(0xFFEEF2FF) : Colors.transparent,
+                      color: isActive ? ThemedColors.bg(const Color(0xFFEEF2FF)) : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
-                        Icon(item['icon'] as IconData, size: 20, color: isActive ? const Color(0xFF6366F1) : const Color(0xFF6B7280)),
+                        Icon(item['icon'] as IconData, size: 20, color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF6B7280))),
                         const SizedBox(width: 12),
                         Text(
                           item['label'] as String,
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                            color: isActive ? const Color(0xFF6366F1) : const Color(0xFF333333),
+                            color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF333333)),
                           ),
                         ),
                       ],
@@ -360,17 +361,17 @@ class _SidebarContent extends StatelessWidget {
         ),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: Color(0xFFF9FAFB),
-            border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+          decoration: BoxDecoration(
+            color: ThemedColors.bg(const Color(0xFFF9FAFB)),
+            border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE2E8F0)))),
           ),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: onLogout,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFEE2E2),
-                foregroundColor: const Color(0xFFDC2626),
+                backgroundColor: ThemedColors.bg(const Color(0xFFFEE2E2)),
+                foregroundColor: ThemedColors.bg(const Color(0xFFDC2626)),
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -418,29 +419,29 @@ class _DashboardContent extends StatelessWidget {
             Expanded(
               child: Text(
                 adminName.isEmpty ? 'Welcome' : 'Welcome, $adminName',
-                style: TextStyle(fontSize: isMobile ? 20 : 28, fontWeight: FontWeight.w700, color: const Color(0xFF333333)),
+                style: TextStyle(fontSize: isMobile ? 20 : 28, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))),
               ),
             ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(20)),
-              child: const Text('ADMINISTRATOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6366F1))),
+              decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEEF2FF)), borderRadius: BorderRadius.circular(20)),
+              child: Text('ADMINISTRATOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF6366F1)))),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        const Text('Overview of real activity in the app', style: TextStyle(fontSize: 15, color: Color(0xFF6B7280))),
+        Text('Overview of real activity in the app', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         const SizedBox(height: 24),
 
         // Filters
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE0E7FF), width: 2),
-            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4))],
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 2),
+            boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x14000000)), blurRadius: 16, offset: const Offset(0, 4))],
           ),
           child: Column(
             children: [
@@ -464,17 +465,17 @@ class _DashboardContent extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEE2E2),
+              color: ThemedColors.bg(const Color(0xFFFEE2E2)),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline, color: Color(0xFFDC2626)),
+                Icon(Icons.error_outline, color: ThemedColors.fg(const Color(0xFFDC2626))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     overviewError!,
-                    style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600),
+                    style: TextStyle(color: ThemedColors.fg(const Color(0xFFDC2626)), fontWeight: FontWeight.w600),
                   ),
                 ),
                 TextButton(onPressed: onRetry, child: const Text('Retry')),
@@ -504,21 +505,21 @@ class _DashboardContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151)))),
         const SizedBox(height: 8),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFF9FAFB),
+            color: ThemedColors.bg(const Color(0xFFF9FAFB)),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: value,
               isExpanded: true,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF333333)),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333))),
               items: options.entries
                   .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
                   .toList(),
@@ -543,32 +544,32 @@ class _DashboardContent extends StatelessWidget {
         title: 'Active Children',
         value: ready ? '${_n('active_children')}' : '…',
         icon: Icons.child_care_outlined,
-        iconColor: const Color(0xFF6366F1),
-        bgColor: const Color(0xFFEEF2FF),
+        iconColor: ThemedColors.bg(const Color(0xFF6366F1)),
+        bgColor: ThemedColors.bg(const Color(0xFFEEF2FF)),
         isHealthy: true,
       ),
       _StatusCard(
         title: 'Lesson Sessions',
         value: ready ? '${_n('sessions')}' : '…',
         icon: Icons.play_circle_outline,
-        iconColor: const Color(0xFF8B5CF6),
-        bgColor: const Color(0xFFF3E8FF),
+        iconColor: ThemedColors.bg(const Color(0xFF8B5CF6)),
+        bgColor: ThemedColors.bg(const Color(0xFFF3E8FF)),
         isHealthy: true,
       ),
       _StatusCard(
         title: 'Avg. Accuracy',
         value: !ready ? '…' : (acc == null ? '—' : '${acc.toStringAsFixed(1)}%'),
         icon: Icons.track_changes_outlined,
-        iconColor: const Color(0xFF10B981),
-        bgColor: const Color(0xFFD1FAE5),
+        iconColor: ThemedColors.bg(const Color(0xFF10B981)),
+        bgColor: ThemedColors.bg(const Color(0xFFD1FAE5)),
         isHealthy: true,
       ),
       _StatusCard(
         title: 'Children at Risk · $moderate moderate',
         value: ready ? '$atRisk' : '…',
         icon: Icons.warning_amber_outlined,
-        iconColor: const Color(0xFFF59E0B),
-        bgColor: const Color(0xFFFEF3C7),
+        iconColor: ThemedColors.bg(const Color(0xFFF59E0B)),
+        bgColor: ThemedColors.bg(const Color(0xFFFEF3C7)),
         isHealthy: atRisk == 0,
       ),
     ];
@@ -581,9 +582,9 @@ class _DashboardContent extends StatelessWidget {
     int r(String k) => (roles[k] as num?)?.toInt() ?? 0;
 
     final items = <DemographicItem>[
-      DemographicItem(name: 'Parents', value: r('parent'), color: const Color(0xFF8B5CF6), percentage: 0),
-      DemographicItem(name: 'Teachers', value: r('teacher'), color: const Color(0xFF10B981), percentage: 0),
-      DemographicItem(name: 'Admins', value: r('admin'), color: const Color(0xFFF59E0B), percentage: 0),
+      DemographicItem(name: 'Parents', value: r('parent'), color: ThemedColors.bg(const Color(0xFF8B5CF6)), percentage: 0),
+      DemographicItem(name: 'Teachers', value: r('teacher'), color: ThemedColors.bg(const Color(0xFF10B981)), percentage: 0),
+      DemographicItem(name: 'Admins', value: r('admin'), color: ThemedColors.bg(const Color(0xFFF59E0B)), percentage: 0),
     ];
     final totalUsers = items.fold<int>(0, (s, e) => s + e.value);
     final totalChildren = _n('total_children');
@@ -591,21 +592,21 @@ class _DashboardContent extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4))],
+        boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x14000000)), blurRadius: 16, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('👥 Users by Role', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+          Text('👥 Users by Role', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 4),
-          const Text('All-time totals (not affected by the timeframe)', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+          Text('All-time totals (not affected by the timeframe)', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 16),
           SizedBox(
             height: 200,
             child: totalUsers == 0
-                ? const Center(child: Text('No users yet', style: TextStyle(color: Color(0xFF6B7280))))
+                ? Center(child: Text('No users yet', style: TextStyle(color: ThemedColors.fg(const Color(0xFF6B7280)))))
                 : Stack(
               alignment: Alignment.center,
               children: [
@@ -613,8 +614,8 @@ class _DashboardContent extends StatelessWidget {
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('$totalUsers', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
-                    const Text('Accounts', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                    Text('$totalUsers', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
+                    Text('Accounts', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ],
@@ -627,18 +628,18 @@ class _DashboardContent extends StatelessWidget {
               children: [
                 Container(width: 12, height: 12, decoration: BoxDecoration(color: item.color, shape: BoxShape.circle)),
                 const SizedBox(width: 8),
-                Expanded(child: Text(item.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
-                Text('${item.value}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                Expanded(child: Text(item.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))),
+                Text('${item.value}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
               ],
             ),
           )),
           const Divider(height: 24),
           Row(
             children: [
-              const Icon(Icons.child_care_outlined, size: 18, color: Color(0xFF6366F1)),
+              Icon(Icons.child_care_outlined, size: 18, color: ThemedColors.fg(const Color(0xFF6366F1))),
               const SizedBox(width: 8),
-              const Expanded(child: Text('Children registered', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
-              Text('$totalChildren', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+              Expanded(child: Text('Children registered', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))),
+              Text('$totalChildren', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
             ],
           ),
         ],
@@ -667,9 +668,9 @@ class _StatusCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4))],
+        boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0x14000000)), blurRadius: 16, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,15 +686,15 @@ class _StatusCard extends StatelessWidget {
               ),
               Icon(
                 isHealthy ? Icons.check_circle_outline : Icons.error_outline,
-                color: isHealthy ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                color: isHealthy ? ThemedColors.fg(const Color(0xFF10B981)) : ThemedColors.fg(const Color(0xFFEF4444)),
                 size: 20,
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
+          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 4),
-          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+          Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         ],
       ),
     );

@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../../services/teacher_assignment_service.dart';
 import '../../services/notification_service.dart';
 
+import '../../theme/themed_colors.dart';
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
 class _Student {
@@ -172,10 +173,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     _Student(id: 10, name: 'Ava Rodriguez', age: 8, grade: 3, progress: 58, status: 'needs attention', lastActive: 'Yesterday, 2:00 PM', email: 'ava.parent@email.com', avatar: '👧', groupId: 1),
   ];
 
-  final List<_Group> _groups = const [
-    _Group(id: 1, name: 'Grade 3 - Group A', studentCount: 12, avgProgress: 75, color: Color(0xFFA5B4FC), emoji: '📘'),
-    _Group(id: 2, name: 'Advanced Readers', studentCount: 8, avgProgress: 88, color: Color(0xFFA7F3D0), emoji: '📗'),
-    _Group(id: 3, name: 'Phonics Focus', studentCount: 10, avgProgress: 68, color: Color(0xFFFDE68A), emoji: '📙'),
+  // A getter so the colours follow the current theme.
+  List<_Group> get _groups => [
+    _Group(id: 1, name: 'Grade 3 - Group A', studentCount: 12, avgProgress: 75, color: ThemedColors.bg(const Color(0xFFA5B4FC)), emoji: '📘'),
+    _Group(id: 2, name: 'Advanced Readers', studentCount: 8, avgProgress: 88, color: ThemedColors.bg(const Color(0xFFA7F3D0)), emoji: '📗'),
+    _Group(id: 3, name: 'Phonics Focus', studentCount: 10, avgProgress: 68, color: ThemedColors.bg(const Color(0xFFFDE68A)), emoji: '📙'),
   ];
 
   List<_AssignmentBatch> _assignments = [];
@@ -321,7 +323,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     final isMessages = _activeView == 'messages' || _activeView == 'assignment-history';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF0F4F8)),
       body: Stack(
           children: [
       Column(
@@ -375,7 +377,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   Widget _buildHeader() {
     final unread = _notifications.where((n) => !n.read).length;
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -387,13 +389,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   GestureDetector(
                     onTap: () => setState(() => _showNavigationSidebar = true),
-                    child: const Icon(Icons.menu, color: Color(0xFF6366F1), size: 26),
+                    child: Icon(Icons.menu, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 26),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Good morning, Ms. Thompson!',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Color(0xFF333333)),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333))),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -407,13 +409,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         ? RichText(
                       text: TextSpan(
                         children: [
-                          TextSpan(text: _currentClass!.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF333333))),
-                          TextSpan(text: ' • ${_filteredStudents.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                          TextSpan(text: _currentClass!.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: ThemedColors.fg(const Color(0xFF333333)))),
+                          TextSpan(text: ' • ${_filteredStudents.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                         ],
                       ),
                       overflow: TextOverflow.ellipsis,
                     )
-                        : Text('${_classSkills.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                        : Text('${_classSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ),
                   // Notifications button
                   Stack(
@@ -423,7 +425,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         onTap: () => _handleViewChange('notifications'),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          child: const Icon(Icons.notifications_outlined, color: Color(0xFF6B7280), size: 26),
+                          child: Icon(Icons.notifications_outlined, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 26),
                         ),
                       ),
                       if (unread > 0)
@@ -433,8 +435,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                           child: Container(
                             width: 20,
                             height: 20,
-                            decoration: BoxDecoration(color: const Color(0xFFEF4444), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                            child: Center(child: Text('$unread', style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.w700))),
+                            decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEF4444)), shape: BoxShape.circle, border: Border.all(color: ThemedColors.line(Colors.white), width: 2)),
+                            child: Center(child: Text('$unread', style: TextStyle(fontSize: 9, color: ThemedColors.fg(Colors.white), fontWeight: FontWeight.w700))),
                           ),
                         ),
                     ],
@@ -446,11 +448,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFC7D2FE),
+                        color: ThemedColors.bg(const Color(0xFFC7D2FE)),
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF6366F1), width: 2.5),
+                        border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2.5),
                       ),
-                      child: const Center(child: Text('MT', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF4338CA)))),
+                      child: Center(child: Text('MT', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF4338CA))))),
                     ),
                   ),
                 ],
@@ -474,7 +476,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     ];
 
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       child: Column(
         children: [
           SingleChildScrollView(
@@ -492,21 +494,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       children: [
                         Row(
                           children: [
-                            Icon(tab['icon'] as IconData, size: 16, color: isActive ? const Color(0xFF6366F1) : const Color(0xFF6B7280)),
+                            Icon(tab['icon'] as IconData, size: 16, color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF6B7280))),
                             const SizedBox(width: 6),
                             Text(
                               tab['label'] as String,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                                color: isActive ? const Color(0xFF6366F1) : const Color(0xFF6B7280),
+                                color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF6B7280)),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 2),
                         if (isActive)
-                          Container(height: 3, width: 60, decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(4))),
+                          Container(height: 3, width: 60, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(4))),
                       ],
                     ),
                   ),
@@ -514,7 +516,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               }).toList(),
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFE5E7EB)),
+          Divider(height: 1, color: ThemedColors.line(const Color(0xFFE5E7EB))),
         ],
       ),
     );
@@ -529,11 +531,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         // Stats Row
         Row(
           children: [
-            _buildStatCard('Total Students', '${_classSkills.length}', 'Registered', '👥', const Color(0xFFE0E7FF), const Color(0xFFC7D2FE)),
+            _buildStatCard('Total Students', '${_classSkills.length}', 'Registered', '👥', ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFFC7D2FE))),
             const SizedBox(width: 8),
-            _buildStatCard('Class Average', '76%', '+5% improvement', '📈', const Color(0xFFFCE7F3), const Color(0xFFFBCFE8)),
+            _buildStatCard('Class Average', '76%', '+5% improvement', '📈', ThemedColors.bg(const Color(0xFFFCE7F3)), ThemedColors.bg(const Color(0xFFFBCFE8))),
             const SizedBox(width: 8),
-            _buildStatCard('Active Today', '4', 'Students online', '🔥', const Color(0xFFDBEAFE), const Color(0xFFBFDBFE)),
+            _buildStatCard('Active Today', '4', 'Students online', '🔥', ThemedColors.bg(const Color(0xFFDBEAFE)), ThemedColors.bg(const Color(0xFFBFDBFE))),
           ],
         ),
         const SizedBox(height: 16),
@@ -574,10 +576,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             children: [
               Text(emoji, style: const TextStyle(fontSize: 22)),
               const SizedBox(height: 4),
-              Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
+              Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6B7280))),
-              Text(subtitle, style: const TextStyle(fontSize: 9, color: Color(0xFF9CA3AF)), overflow: TextOverflow.ellipsis),
+              Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              Text(subtitle, style: TextStyle(fontSize: 9, color: ThemedColors.fg(const Color(0xFF9CA3AF))), overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
@@ -600,10 +602,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE0E7FF), width: 3),
-        boxShadow: [BoxShadow(color: const Color(0xFFA5B4FC).withOpacity(0.15), blurRadius: 32, offset: const Offset(0, 8))],
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3),
+        boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFFA5B4FC)).withOpacity(0.15), blurRadius: 32, offset: const Offset(0, 8))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,16 +614,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             children: [
               Container(
                 width: 44, height: 44,
-                decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFC7D2FE), width: 3)),
-                child: const Icon(Icons.bar_chart, color: Color(0xFF6366F1), size: 22),
+                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFC7D2FE)), width: 3)),
+                child: Icon(Icons.bar_chart, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 22),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Class Skill Spread', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                    Text('Individual student positioning', style: TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+                    Text('Class Skill Spread', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                    Text('Individual student positioning', style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
@@ -629,12 +631,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 onTap: () => setState(() => _showAIExplanation = 'performance'),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFC7D2FE), width: 3)),
-                  child: const Row(
+                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFC7D2FE)), width: 3)),
+                  child: Row(
                     children: [
-                      Icon(Icons.auto_awesome, size: 14, color: Color(0xFF4338CA)),
-                      SizedBox(width: 4),
-                      Text('AI Explain', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                      Icon(Icons.auto_awesome, size: 14, color: ThemedColors.fg(const Color(0xFF4338CA))),
+                      const SizedBox(width: 4),
+                      Text('AI Explain', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
                     ],
                   ),
                 ),
@@ -648,11 +650,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Center(child: CircularProgressIndicator()),
             )
           else if (!hasAny)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
                 child: Text('No games played yet. Scores appear here once students play.',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ),
             )
           else ...[
@@ -661,8 +663,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             alignment: Alignment.centerRight,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(20)),
-              child: const Text('MASTERY ZONE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF065F46), letterSpacing: 0.5)),
+              decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1FAE5)), borderRadius: BorderRadius.circular(20)),
+              child: Text('MASTERY ZONE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF065F46)), letterSpacing: 0.5)),
             ),
           ),
           const SizedBox(height: 12),
@@ -673,7 +675,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(subjects[idx], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF374151))),
+                  Text(subjects[idx], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF374151)))),
                   const SizedBox(height: 6),
                   SizedBox(
                     height: 32,
@@ -684,12 +686,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                           clipBehavior: Clip.none,
                           children: [
                             // Track line
-                            Positioned(top: 15, left: 0, right: 0, child: Container(height: 2, color: const Color(0xFFE5E7EB))),
+                            Positioned(top: 15, left: 0, right: 0, child: Container(height: 2, color: ThemedColors.bg(const Color(0xFFE5E7EB)))),
                             // Mastery zone
                             Positioned(
                               top: 0, bottom: 0,
                               left: w * 0.75, right: 0,
-                              child: Container(decoration: BoxDecoration(color: const Color(0xFFD1FAE5).withOpacity(0.4), borderRadius: BorderRadius.circular(8))),
+                              child: Container(decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1FAE5)).withOpacity(0.4), borderRadius: BorderRadius.circular(8))),
                             ),
                             // Dots
                             ...scores[idx].map((dot) {
@@ -703,10 +705,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                                   child: Container(
                                     width: 12, height: 12,
                                     decoration: BoxDecoration(
-                                      color: isStruggling ? const Color(0xFFFB923C) : const Color(0xFF8B5CF6),
+                                      color: isStruggling ? ThemedColors.bg(const Color(0xFFFB923C)) : ThemedColors.bg(const Color(0xFF8B5CF6)),
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2),
-                                      boxShadow: [BoxShadow(color: (isStruggling ? const Color(0xFFFB923C) : const Color(0xFF8B5CF6)).withOpacity(0.4), blurRadius: 6)],
+                                      border: Border.all(color: ThemedColors.line(Colors.white), width: 2),
+                                      boxShadow: [BoxShadow(color: (isStruggling ? ThemedColors.bg(const Color(0xFFFB923C)) : ThemedColors.bg(const Color(0xFF8B5CF6))).withOpacity(0.4), blurRadius: 6)],
                                     ),
                                   ),
                                 ),
@@ -722,14 +724,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             );
           }),
           // Legend
-          const Divider(color: Color(0xFFF3F4F6)),
+          Divider(color: ThemedColors.line(const Color(0xFFF3F4F6))),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildDotLegend(const Color(0xFF8B5CF6), 'On Track (60%+)'),
+              _buildDotLegend(ThemedColors.bg(const Color(0xFF8B5CF6)), 'On Track (60%+)'),
               const SizedBox(width: 24),
-              _buildDotLegend(const Color(0xFFFB923C), 'Needs Attention (<60%)'),
+              _buildDotLegend(ThemedColors.bg(const Color(0xFFFB923C)), 'Needs Attention (<60%)'),
             ],
           ),
           ],
@@ -740,11 +742,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
+                  color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                 ),
-                child: const Text('View Student Details →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF4B5563))),
+                child: Text('View Student Details →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4B5563)))),
               ),
             ),
           ),
@@ -758,7 +760,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151)))),
       ],
     );
   }
@@ -768,10 +770,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFFEF3C7), width: 3),
-        boxShadow: [BoxShadow(color: const Color(0xFFFEF3C7).withOpacity(0.3), blurRadius: 32, offset: const Offset(0, 8))],
+        border: Border.all(color: ThemedColors.line(const Color(0xFFFEF3C7)), width: 3),
+        boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFFFEF3C7)).withOpacity(0.3), blurRadius: 32, offset: const Offset(0, 8))],
       ),
       child: Column(
         children: [
@@ -779,23 +781,23 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             children: [
               Container(
                 width: 36, height: 36,
-                decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFDE68A), width: 3)),
-                child: const Icon(Icons.notifications_outlined, color: Color(0xFFD97706), size: 18),
+                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3C7)), borderRadius: BorderRadius.circular(10), border: Border.all(color: ThemedColors.line(const Color(0xFFFDE68A)), width: 3)),
+                child: Icon(Icons.notifications_outlined, color: ThemedColors.fg(const Color(0xFFD97706)), size: 18),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Alerts 🔔', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                    Text('New notifications', style: TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+                    Text('Alerts 🔔', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                    Text('New notifications', style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFFCA5A5), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFEE2E2), width: 3)),
-                child: Text('${unread.length} NEW', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF7F1D1D))),
+                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFCA5A5)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFFEE2E2)), width: 3)),
+                child: Text('${unread.length} NEW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF7F1D1D)))),
               ),
             ],
           ),
@@ -808,11 +810,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDE68A),
+                color: ThemedColors.bg(const Color(0xFFFDE68A)),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFFCD34D), width: 3),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFFCD34D)), width: 3),
               ),
-              child: const Center(child: Text('View All Notifications →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF92400E)))),
+              child: Center(child: Text('View All Notifications →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF92400E))))),
             ),
           ),
         ],
@@ -826,9 +828,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: n.read ? const Color(0xFFF9FAFB) : const Color(0xFFFEF3C7),
+        color: n.read ? ThemedColors.bg(const Color(0xFFF9FAFB)) : ThemedColors.bg(const Color(0xFFFEF3C7)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: n.read ? const Color(0xFFF3F4F6) : const Color(0xFFFDE68A), width: 3),
+        border: Border.all(color: n.read ? ThemedColors.line(const Color(0xFFF3F4F6)) : ThemedColors.line(const Color(0xFFFDE68A)), width: 3),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -841,7 +843,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               children: [
                 RichText(
                   text: TextSpan(
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF333333), fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF333333)), fontWeight: FontWeight.w600),
                     children: [
                       TextSpan(text: n.student, style: const TextStyle(fontWeight: FontWeight.w800)),
                       TextSpan(text: ' ${n.message}'),
@@ -849,7 +851,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(n.time, style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+                Text(n.time, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           ),
@@ -862,18 +864,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFE0E7FF),
+        color: ThemedColors.bg(const Color(0xFFE0E7FF)),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFC7D2FE), width: 3),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFC7D2FE)), width: 3),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('⚡ Quick Actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+          Text('⚡ Quick Actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
           const SizedBox(height: 12),
-          _buildActionButton('👥', 'New Group', Colors.white, const Color(0xFF4338CA), const Color(0xFFC7D2FE), () => setState(() => _showCreateGroup = true)),
+          _buildActionButton('👥', 'New Group', ThemedColors.bg(Colors.white), ThemedColors.bg(const Color(0xFF4338CA)), ThemedColors.bg(const Color(0xFFC7D2FE)), () => setState(() => _showCreateGroup = true)),
           const SizedBox(height: 8),
-          _buildActionButton('📝', 'New Assignment', const Color(0xFFC7D2FE), const Color(0xFF312E81), const Color(0xFFA5B4FC), _openCreateAssignment),
+          _buildActionButton('📝', 'New Assignment', ThemedColors.bg(const Color(0xFFC7D2FE)), ThemedColors.bg(const Color(0xFF312E81)), ThemedColors.bg(const Color(0xFFA5B4FC)), _openCreateAssignment),
         ],
       ),
     );
@@ -901,9 +903,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: ThemedColors.bg(const Color(0xFFFEF3C7)),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFFDE68A), width: 3),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFFDE68A)), width: 3),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -912,30 +914,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             children: [
               Container(
                 width: 40, height: 40,
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFDE68A), width: 3)),
+                decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(10), border: Border.all(color: ThemedColors.line(const Color(0xFFFDE68A)), width: 3)),
                 child: const Center(child: Text('🤖', style: TextStyle(fontSize: 20))),
               ),
               const SizedBox(width: 10),
-              const Text('AI Smart Tip of the Day', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF78350F))),
+              Text('AI Smart Tip of the Day', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF78350F)))),
             ],
           ),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Your class shows 23% better engagement during morning sessions (9-11 AM). Try scheduling complex activities during this golden hour! ⏰',
-            style: TextStyle(fontSize: 12, color: Color(0xFF92400E), height: 1.5),
+            style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF92400E)), height: 1.5),
           ),
           const SizedBox(height: 10),
           GestureDetector(
             onTap: () => setState(() => _showAIExplanation = 'ai-insight'),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFDE68A), width: 3)),
-              child: const Row(
+              decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFFDE68A)), width: 3)),
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Learn More', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFD97706))),
-                  SizedBox(width: 4),
-                  Icon(Icons.bolt, size: 14, color: Color(0xFFD97706)),
+                  Text('Learn More', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFFD97706)))),
+                  const SizedBox(width: 4),
+                  Icon(Icons.bolt, size: 14, color: ThemedColors.fg(const Color(0xFFD97706))),
                 ],
               ),
             ),
@@ -951,9 +953,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('👥 Students', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+        Text('👥 Students', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
         const SizedBox(height: 4),
-        Text('${_classSkills.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+        Text('${_classSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         const SizedBox(height: 16),
         if (_classSkillsLoading)
           const Padding(
@@ -961,9 +963,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Center(child: CircularProgressIndicator()),
           )
         else if (_classSkills.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)))),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))))),
           )
         else
           ..._classSkills.map((s) => _buildStudentListItem(s)),
@@ -980,18 +982,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFF3F4F6), width: 2),
+          border: Border.all(color: ThemedColors.line(const Color(0xFFF3F4F6)), width: 2),
         ),
         child: Row(
           children: [
             Container(
               width: 44, height: 44,
-              decoration: BoxDecoration(color: const Color(0xFFE0E7FF), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), shape: BoxShape.circle),
               child: Center(
                 child: Text(student.name.isEmpty ? '?' : student.name[0].toUpperCase(),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
               ),
             ),
             const SizedBox(width: 12),
@@ -999,7 +1001,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(student.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text(student.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                   Text(
                     [
                       if (student.age != null) 'Age ${student.age}',
@@ -1007,7 +1009,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                           ? 'No games played yet'
                           : '${student.gamesPlayed} ${student.gamesPlayed == 1 ? 'game' : 'games'} played',
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280))),
                   ),
                 ],
               ),
@@ -1016,15 +1018,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: overall == null
-                    ? const Color(0xFFD1D5DB)
-                    : needsAttention ? const Color(0xFFFCA5A5) : const Color(0xFFA5B4FC),
+                    ? ThemedColors.bg(const Color(0xFFD1D5DB))
+                    : needsAttention ? ThemedColors.bg(const Color(0xFFFCA5A5)) : ThemedColors.bg(const Color(0xFFA5B4FC)),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(overall == null ? '–' : '$overall%',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
             ),
             const SizedBox(width: 6),
-            const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF)),
+            Icon(Icons.chevron_right, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
           ],
         ),
       ),
@@ -1039,12 +1041,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Assignments', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                  Text('Manage and track learning activities', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                  Text('Assignments', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Text('Manage and track learning activities', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
             ),
@@ -1052,12 +1054,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               onTap: _openCreateAssignment,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(10)),
-                child: const Row(
+                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(10)),
+                child: Row(
                   children: [
-                    Icon(Icons.add, color: Colors.white, size: 18),
-                    SizedBox(width: 6),
-                    Text('New', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                    Icon(Icons.add, color: ThemedColors.fg(Colors.white), size: 18),
+                    const SizedBox(width: 6),
+                    Text('New', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
                   ],
                 ),
               ),
@@ -1075,12 +1077,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
             ),
-            child: const Text('Nothing assigned yet. Tap "New" to set a game for your students.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+            child: Text('Nothing assigned yet. Tap "New" to set a game for your students.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           )
         else
           ..._assignments.map((a) => _buildAssignmentCard(a)),
@@ -1103,10 +1105,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:0.04), blurRadius: 14, offset: const Offset(0, 4))],
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+        boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withValues(alpha:0.04), blurRadius: 14, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1119,29 +1121,29 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   gradient: LinearGradient(colors: look.$2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(look.$1, color: Colors.white, size: 22),
+                child: Icon(look.$1, color: ThemedColors.fg(Colors.white), size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.displayTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                    Text(a.displayTitle, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                     if (a.title != null)
-                      Text(a.activityLabel, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                      Text(a.activityLabel, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     if (a.note != null)
-                      Text('"${a.note}"', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                      Text('"${a.note}"', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isCompleted ? const Color(0xFFD1FAE5) : const Color(0xFFE0E7FF),
+                  color: isCompleted ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFE0E7FF)),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(isCompleted ? 'Completed' : 'Active',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isCompleted ? const Color(0xFF047857) : const Color(0xFF4338CA))),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isCompleted ? ThemedColors.fg(const Color(0xFF047857)) : ThemedColors.fg(const Color(0xFF4338CA)))),
               ),
             ],
           ),
@@ -1153,21 +1155,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.people_outline, size: 14, color: Color(0xFF9CA3AF)),
+                  Icon(Icons.people_outline, size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   const SizedBox(width: 4),
-                  Text(batch.students, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                  Text(batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF9CA3AF)),
+                  Icon(Icons.calendar_today_outlined, size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   const SizedBox(width: 4),
                   Text(
                     a.dueDate == null
                         ? 'Assigned ${DateFormat('MMM d, yyyy').format(a.createdAt.toLocal())}'
                         : 'Due: ${DateFormat('MMM d, yyyy').format(a.dueDate!)}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280))),
                   ),
                 ],
               ),
@@ -1178,14 +1180,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: batch.completed / batch.total,
-              backgroundColor: const Color(0xFFE5E7EB),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+              backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF6366F1))),
               minHeight: 8,
             ),
           ),
           const SizedBox(height: 4),
           Text('$pct% Complete (${batch.completed}/${batch.total})',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280), fontWeight: FontWeight.w600)),
+              style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)), fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           GestureDetector(
             onTap: () => _openAssignment(batch),
@@ -1193,15 +1195,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1).withOpacity(0.1),
+                color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
-                  SizedBox(width: 4),
-                  Icon(Icons.open_in_new, size: 14, color: Color(0xFF4338CA)),
+                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
+                  const SizedBox(width: 4),
+                  Icon(Icons.open_in_new, size: 14, color: ThemedColors.fg(const Color(0xFF4338CA))),
                 ],
               ),
             ),
@@ -1238,11 +1240,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Container(
                 width: 44, height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
+                  color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                 ),
-                child: const Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 22),
+                child: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 22),
               ),
             ),
             const SizedBox(width: 14),
@@ -1250,11 +1252,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(a.displayTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text(a.displayTitle, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 2),
                   Text(
                     [if (a.title != null) a.activityLabel, due].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280))),
                   ),
                 ],
               ),
@@ -1262,31 +1264,31 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           ],
         ),
         const SizedBox(height: 14),
-        const Divider(height: 1, color: Color(0xFFE5E7EB)),
+        Divider(height: 1, color: ThemedColors.line(const Color(0xFFE5E7EB))),
         const SizedBox(height: 16),
         Row(
           children: [
             _detailStatTile(Icons.check_circle, '${batch.completed}', 'Turned In',
-                const Color(0xFFD1FAE5), const Color(0xFFA7F3D0), const Color(0xFF059669), const Color(0xFF065F46)),
+                ThemedColors.bg(const Color(0xFFD1FAE5)), ThemedColors.bg(const Color(0xFFA7F3D0)), ThemedColors.bg(const Color(0xFF059669)), ThemedColors.bg(const Color(0xFF065F46))),
             const SizedBox(width: 10),
             _detailStatTile(Icons.error, '$missing', 'Missing',
-                const Color(0xFFFEE2E2), const Color(0xFFFCA5A5), const Color(0xFFDC2626), const Color(0xFF991B1B)),
+                ThemedColors.bg(const Color(0xFFFEE2E2)), ThemedColors.bg(const Color(0xFFFCA5A5)), ThemedColors.bg(const Color(0xFFDC2626)), ThemedColors.bg(const Color(0xFF991B1B))),
             const SizedBox(width: 10),
             _detailStatTile(Icons.emoji_events, '${batch.total}', 'Assigned',
-                const Color(0xFFE0E7FF), const Color(0xFFC7D2FE), const Color(0xFF6366F1), const Color(0xFF4338CA)),
+                ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFFC7D2FE)), ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF4338CA))),
           ],
         ),
         const SizedBox(height: 16),
         // Completion progress
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(20), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
           child: Column(
             children: [
               Row(
                 children: [
-                  const Expanded(child: Text('Completion Progress', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333)))),
-                  Text('$pct%', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF6366F1))),
+                  Expanded(child: Text('Completion Progress', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))),
+                  Text('$pct%', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF6366F1)))),
                 ],
               ),
               const SizedBox(height: 12),
@@ -1295,8 +1297,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 child: LinearProgressIndicator(
                   value: batch.completed / batch.total,
                   minHeight: 12,
-                  backgroundColor: const Color(0xFFE5E7EB),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                  backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+                  valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF6366F1))),
                 ),
               ),
             ],
@@ -1307,30 +1309,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+            decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(20), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (a.note != null) ...[
-                  const Text('Instructions', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  Text('Instructions', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   const SizedBox(height: 4),
-                  Text(a.note!, style: const TextStyle(fontSize: 14, color: Color(0xFF333333), height: 1.4)),
+                  Text(a.note!, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF333333)), height: 1.4)),
                   const SizedBox(height: 10),
                 ],
                 if (a.link != null) ...[
-                  const Text('🔗 Link', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  Text('🔗 Link', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   const SizedBox(height: 4),
-                  SelectableText(a.link!, style: const TextStyle(fontSize: 14, color: Color(0xFF4338CA))),
+                  SelectableText(a.link!, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF4338CA)))),
                   const SizedBox(height: 10),
                 ],
                 if (a.fileUrl != null) ...[
-                  Text('📄 ${a.fileName ?? 'File'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  Text('📄 ${a.fileName ?? 'File'}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   const SizedBox(height: 4),
-                  SelectableText(a.fileUrl!, style: const TextStyle(fontSize: 13, color: Color(0xFF4338CA))),
+                  SelectableText(a.fileUrl!, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF4338CA)))),
                   const SizedBox(height: 10),
                 ],
                 if (a.points != null)
-                  Text('🏆 ${a.points} points', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  Text('🏆 ${a.points} points', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
               ],
             ),
           ),
@@ -1339,11 +1341,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         // Student roster
         Container(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(20), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Student Roster (${batch.total})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              Text('Student Roster (${batch.total})', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 14),
               for (final item in batch.items) _buildRosterSubmission(item),
             ],
@@ -1362,7 +1364,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           children: [
             Container(
               width: 40, height: 40,
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(10)),
               child: Icon(icon, color: iconColor, size: 22),
             ),
             const SizedBox(height: 8),
@@ -1389,15 +1391,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF9FAFB)), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
       child: Row(
         children: [
           Container(
             width: 44, height: 44,
             decoration: BoxDecoration(
-              color: done ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+              color: done ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2)),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: done ? const Color(0xFFA7F3D0) : const Color(0xFFFCA5A5), width: 2),
+              border: Border.all(color: done ? ThemedColors.line(const Color(0xFFA7F3D0)) : ThemedColors.line(const Color(0xFFFCA5A5)), width: 2),
             ),
             child: Center(child: Text(done ? '😊' : '😟', style: const TextStyle(fontSize: 20))),
           ),
@@ -1406,22 +1408,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(a.childName ?? 'Student', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                Text(a.childName ?? 'Student', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                 const SizedBox(height: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: done ? const Color(0xFFD1FAE5) : const Color(0xFFFEE2E2),
+                    color: done ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2)),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: done ? const Color(0xFFA7F3D0) : const Color(0xFFFCA5A5)),
+                    border: Border.all(color: done ? ThemedColors.line(const Color(0xFFA7F3D0)) : ThemedColors.line(const Color(0xFFFCA5A5))),
                   ),
                   child: Text(done ? '✓ Turned In' : 'Missing',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: done ? const Color(0xFF065F46) : const Color(0xFF991B1B))),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: done ? ThemedColors.fg(const Color(0xFF065F46)) : ThemedColors.fg(const Color(0xFF991B1B)))),
                 ),
                 if (a.submittedAt != null) ...[
                   const SizedBox(height: 4),
                   Text('Submitted ${DateFormat('MMM d, h:mm a').format(a.submittedAt!.toLocal())}',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+                      style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ],
             ),
@@ -1435,13 +1437,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 overflow: TextOverflow.ellipsis,
               ),
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF4338CA),
+                foregroundColor: ThemedColors.bg(const Color(0xFF4338CA)),
                 maximumSize: const Size(200, 40),
               ),
             ),
           IconButton(
             tooltip: 'Remove',
-            icon: const Icon(Icons.delete_outline, color: Color(0xFF9CA3AF)),
+            icon: Icon(Icons.delete_outline, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
             onPressed: () => _removeAssignment(a),
           ),
         ],
@@ -1458,14 +1460,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     final stats = [
       {'label': 'Class Average', 'value': pct(a?.classAverage),
        'trend': a == null ? '' : 'across ${a.scoredStudents} of ${a.totalStudents} students',
-       'bg': const Color(0xFFD1FAE5), 'border': const Color(0xFFBBF7D0), 'emoji': '📈'},
+       'bg': ThemedColors.bg(const Color(0xFFD1FAE5)), 'border': ThemedColors.bg(const Color(0xFFBBF7D0)), 'emoji': '📈'},
       {'label': 'Completion Rate', 'value': pct(a?.completionRate),
        'trend': a == null ? '' : '${a.gamesFinished} of ${a.gamesStarted} games finished',
-       'bg': const Color(0xFFE0E7FF), 'border': const Color(0xFFC7D2FE), 'emoji': '✅'},
+       'bg': ThemedColors.bg(const Color(0xFFE0E7FF)), 'border': ThemedColors.bg(const Color(0xFFC7D2FE)), 'emoji': '✅'},
       {'label': 'Active Students', 'value': a == null ? '–' : '${a.activeThisWeek}/${a.totalStudents}',
-       'trend': 'This week', 'bg': const Color(0xFFFEF3C7), 'border': const Color(0xFFFDE68A), 'emoji': '🔥'},
+       'trend': 'This week', 'bg': ThemedColors.bg(const Color(0xFFFEF3C7)), 'border': ThemedColors.bg(const Color(0xFFFDE68A)), 'emoji': '🔥'},
       {'label': 'Time Invested', 'value': a == null ? '–' : mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m',
-       'trend': 'This week', 'bg': const Color(0xFFFCE7F3), 'border': const Color(0xFFFBCFE8), 'emoji': '⏰'},
+       'trend': 'This week', 'bg': ThemedColors.bg(const Color(0xFFFCE7F3)), 'border': ThemedColors.bg(const Color(0xFFFBCFE8)), 'emoji': '⏰'},
     ];
 
     // Last 4 weeks, oldest first; a subject with no games that week has no bar.
@@ -1477,8 +1479,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('📊 Class Analytics', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-        const Text('Performance insights and trends', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+        Text('📊 Class Analytics', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+        Text('Performance insights and trends', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         const SizedBox(height: 16),
         if (_analyticsLoading)
           const Padding(
@@ -1506,11 +1508,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               children: [
                 Text(s['emoji'] as String, style: const TextStyle(fontSize: 20)),
                 const SizedBox(height: 4),
-                Text(s['label'] as String, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
-                Text(s['value'] as String, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF333333))),
+                Text(s['label'] as String, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                Text(s['value'] as String, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
                 Text(s['trend'] as String,
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6B7280))),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           )).toList(),
@@ -1520,15 +1522,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFE0E7FF), width: 3),
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('📈 Weekly Performance Trend', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-              const Text('4-week progress across all learning areas', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              Text('📈 Weekly Performance Trend', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+              Text('4-week progress across all learning areas', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               const SizedBox(height: 20),
               SizedBox(
                 height: 180,
@@ -1536,10 +1538,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: weeklyData.map((week) {
                     final subjects = [
-                      {'key': 'Phonics', 'color': const Color(0xFF8B5CF6)},
-                      {'key': 'Reading', 'color': const Color(0xFF10B981)},
-                      {'key': 'Spelling', 'color': const Color(0xFFF59E0B)},
-                      {'key': 'Writing', 'color': const Color(0xFFEF4444)},
+                      {'key': 'Phonics', 'color': ThemedColors.bg(const Color(0xFF8B5CF6))},
+                      {'key': 'Reading', 'color': ThemedColors.bg(const Color(0xFF10B981))},
+                      {'key': 'Spelling', 'color': ThemedColors.bg(const Color(0xFFF59E0B))},
+                      {'key': 'Writing', 'color': ThemedColors.bg(const Color(0xFFEF4444))},
                     ];
                     return Expanded(
                       child: Column(
@@ -1568,7 +1570,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             }).toList(),
                           ),
                           const SizedBox(height: 6),
-                          Text(week['week'] as String, style: const TextStyle(fontSize: 10, color: Color(0xFF9CA3AF), fontWeight: FontWeight.w600)),
+                          Text(week['week'] as String, style: TextStyle(fontSize: 10, color: ThemedColors.fg(const Color(0xFF9CA3AF)), fontWeight: FontWeight.w600)),
                         ],
                       ),
                     );
@@ -1580,10 +1582,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 spacing: 16,
                 runSpacing: 8,
                 children: [
-                  _buildDotLegend(const Color(0xFF8B5CF6), 'Phonics'),
-                  _buildDotLegend(const Color(0xFF10B981), 'Reading'),
-                  _buildDotLegend(const Color(0xFFF59E0B), 'Spelling'),
-                  _buildDotLegend(const Color(0xFFEF4444), 'Writing'),
+                  _buildDotLegend(ThemedColors.bg(const Color(0xFF8B5CF6)), 'Phonics'),
+                  _buildDotLegend(ThemedColors.bg(const Color(0xFF10B981)), 'Reading'),
+                  _buildDotLegend(ThemedColors.bg(const Color(0xFFF59E0B)), 'Spelling'),
+                  _buildDotLegend(ThemedColors.bg(const Color(0xFFEF4444)), 'Writing'),
                 ],
               ),
             ],
@@ -1595,37 +1597,37 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFE0E7FF), width: 3),
+            border: Border.all(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('👥 Quick-Access Roster', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-              Text('${_classSkills.length} students', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+              Text('👥 Quick-Access Roster', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+              Text('${_classSkills.length} students', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               const SizedBox(height: 12),
               ..._classSkills.map((s) => GestureDetector(
                 onTap: () => _openStudentProfile(s),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: const Color(0xFFF3F4F6)))),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFF3F4F6))))),
                   child: Row(
                     children: [
                       Container(
                         width: 40, height: 40,
-                        decoration: const BoxDecoration(color: Color(0xFFE0E7FF), shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), shape: BoxShape.circle),
                         child: Center(
                           child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(s.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333)))),
+                      Expanded(child: Text(s.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))))),
                       Text(s.overall == null ? 'No games yet' : '${s.overall}%',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                          style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                       const SizedBox(width: 8),
-                      const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF), size: 20),
+                      Icon(Icons.chevron_right, color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 20),
                     ],
                   ),
                 ),
@@ -1645,12 +1647,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🔔 Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                  Text('Stay updated on student activities', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+                  Text('🔔 Notifications', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Text('Stay updated on student activities', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
             ),
@@ -1658,18 +1660,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               onTap: _loadNotifications,
               child: Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.refresh, color: Color(0xFF4338CA), size: 20),
+                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(10)),
+                child: Icon(Icons.refresh, color: ThemedColors.fg(const Color(0xFF4338CA)), size: 20),
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
         if (_notifLoading)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: CircularProgressIndicator(color: ThemedColors.bg(const Color(0xFF6366F1))),
             ),
           )
         else if (_notifications.isEmpty)
@@ -1677,17 +1679,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             width: double.infinity,
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFFEF3C7), width: 3),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFFEF3C7)), width: 3),
             ),
-            child: const Column(
+            child: Column(
               children: [
-                Text('🔔', style: TextStyle(fontSize: 40)),
-                SizedBox(height: 12),
-                Text('No notifications yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-                SizedBox(height: 4),
-                Text('Assessment completions will appear here.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                const Text('🔔', style: TextStyle(fontSize: 40)),
+                const SizedBox(height: 12),
+                Text('No notifications yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+                const SizedBox(height: 4),
+                Text('Assessment completions will appear here.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           )
@@ -1695,9 +1697,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFFEF3C7), width: 3),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFFEF3C7)), width: 3),
             ),
             child: Column(
               children: _notifications.map((n) => _buildFullNotificationItem(n)).toList(),
@@ -1716,9 +1718,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: n.read ? Colors.white : const Color(0xFFFFFBEB),
+        color: n.read ? ThemedColors.bg(Colors.white) : ThemedColors.bg(const Color(0xFFFFFBEB)),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: n.read ? const Color(0xFFF3F4F6) : const Color(0xFFFDE68A), width: 3),
+        border: Border.all(color: n.read ? ThemedColors.line(const Color(0xFFF3F4F6)) : ThemedColors.line(const Color(0xFFFDE68A)), width: 3),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1734,7 +1736,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   children: [
                     RichText(
                       text: TextSpan(
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF333333), fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF333333)), fontWeight: FontWeight.w600),
                         children: [
                           TextSpan(text: n.student, style: const TextStyle(fontWeight: FontWeight.w800)),
                           TextSpan(text: ' ${n.message}'),
@@ -1742,15 +1744,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(n.time, style: const TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+                    Text(n.time, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
               if (!n.read)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: const Color(0xFFFCA5A5), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFFEE2E2), width: 2)),
-                  child: const Text('NEW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF7F1D1D))),
+                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFCA5A5)), borderRadius: BorderRadius.circular(10), border: Border.all(color: ThemedColors.line(const Color(0xFFFEE2E2)), width: 2)),
+                  child: Text('NEW', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF7F1D1D)))),
                 ),
             ],
           ),
@@ -1764,8 +1766,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   onTap: () => setState(() => _replyingToNotification = n.id),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF6366F1), width: 2)),
-                    child: const Text('💬 Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2)),
+                    child: Text('💬 Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6366F1)))),
                   ),
                 ),
               if (n.type == 'achievement' && !_badgeAssigned.contains(n.id))
@@ -1773,15 +1775,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   onTap: () => setState(() { _showBadgeModal = n.id; _selectedStars = 0; }),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFF59E0B), width: 2)),
-                    child: const Text('⭐ Give Badge', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B))),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFF59E0B)), width: 2)),
+                    child: Text('⭐ Give Badge', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFFF59E0B)))),
                   ),
                 ),
               if (_badgeAssigned.contains(n.id))
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFA7F3D0), width: 2)),
-                  child: const Text('✅ Badge Assigned', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
+                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1FAE5)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFA7F3D0)), width: 2)),
+                  child: Text('✅ Badge Assigned', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF065F46)))),
                 ),
             ],
           ),
@@ -1790,7 +1792,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+              decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF9FAFB)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
               child: Column(
                 children: [
                   Row(
@@ -1800,8 +1802,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                           controller: _replyController,
                           decoration: InputDecoration(
                             hintText: 'Write your reply...',
-                            hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+                            hintStyle: TextStyle(color: ThemedColors.fg(const Color(0xFF9CA3AF)), fontSize: 13),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           ),
                           style: const TextStyle(fontSize: 13),
@@ -1813,23 +1815,23 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         child: Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: _isRecording ? const Color(0xFFFEE2E2) : Colors.white,
+                            color: _isRecording ? ThemedColors.bg(const Color(0xFFFEE2E2)) : ThemedColors.bg(Colors.white),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _isRecording ? const Color(0xFFEF4444) : const Color(0xFFE5E7EB), width: 2),
+                            border: Border.all(color: _isRecording ? ThemedColors.line(const Color(0xFFEF4444)) : ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
                           ),
                           child: Icon(_isRecording ? Icons.stop_circle_outlined : Icons.mic_outlined,
-                              size: 18, color: _isRecording ? const Color(0xFFEF4444) : const Color(0xFF6B7280)),
+                              size: 18, color: _isRecording ? ThemedColors.fg(const Color(0xFFEF4444)) : ThemedColors.fg(const Color(0xFF6B7280))),
                         ),
                       ),
                     ],
                   ),
                   if (_isRecording)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
                       child: Row(children: [
-                        Text('🔴', style: TextStyle(fontSize: 12)),
-                        SizedBox(width: 4),
-                        Text('Recording...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFEF4444))),
+                        const Text('🔴', style: TextStyle(fontSize: 12)),
+                        const SizedBox(width: 4),
+                        Text('Recording...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFFEF4444)))),
                       ]),
                     ),
                   const SizedBox(height: 8),
@@ -1838,18 +1840,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     children: [
                       GestureDetector(
                         onTap: () => setState(() { _replyingToNotification = null; _replyController.clear(); _isRecording = false; }),
-                        child: const Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                        child: Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                       ),
                       const SizedBox(width: 16),
                       GestureDetector(
                         onTap: () => setState(() { _replyingToNotification = null; _replyController.clear(); }),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(10)),
-                          child: const Row(children: [
-                            Icon(Icons.send, size: 12, color: Colors.white),
-                            SizedBox(width: 4),
-                            Text('Send', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                          decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(10)),
+                          child: Row(children: [
+                            Icon(Icons.send, size: 12, color: ThemedColors.fg(Colors.white)),
+                            const SizedBox(width: 4),
+                            Text('Send', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
                           ]),
                         ),
                       ),
@@ -1885,14 +1887,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           children: [
             GestureDetector(
               onTap: () => _handleViewChange('overview'),
-              child: const Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 26),
+              child: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 26),
             ),
             const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Student Details', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                Text('${_classSkills.length} students', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                Text('Student Details', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                Text('${_classSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           ],
@@ -1901,20 +1903,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         // Search
         Container(
           padding: const EdgeInsets.only(left: 16),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+          decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(24), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
           child: Row(
             children: [
-              const Icon(Icons.search, color: Color(0xFF9CA3AF), size: 22),
+              Icon(Icons.search, color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 22),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   onChanged: (v) => setState(() => _rosterSearchQuery = v),
                   decoration: InputDecoration(
                     hintText: 'Search students...',
-                    hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
+                    hintStyle: TextStyle(color: ThemedColors.fg(const Color(0xFF9CA3AF)), fontSize: 14),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: const BorderSide(color: Color(0xFF6366F1), width: 2)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2)),
                   ),
                 ),
               ),
@@ -1928,13 +1930,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Center(child: CircularProgressIndicator()),
           )
         else if (filtered.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)))),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))))),
           )
         else
           Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Column(
@@ -1950,20 +1952,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: needsAttention ? const Color(0xFFFFF7ED) : Colors.white,
-                        border: i < filtered.length - 1 ? const Border(bottom: BorderSide(color: Color(0xFFF3F4F6))) : null,
+                        color: needsAttention ? ThemedColors.bg(const Color(0xFFFFF7ED)) : ThemedColors.bg(Colors.white),
+                        border: i < filtered.length - 1 ? Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFF3F4F6)))) : null,
                       ),
                       child: Row(
                         children: [
                           Container(
                             width: 44, height: 44,
                             decoration: BoxDecoration(
-                              color: needsAttention ? const Color(0xFFFED7AA) : const Color(0xFFE0E7FF),
+                              color: needsAttention ? ThemedColors.bg(const Color(0xFFFED7AA)) : ThemedColors.bg(const Color(0xFFE0E7FF)),
                               shape: BoxShape.circle,
                             ),
                             child: Center(
                               child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -1971,12 +1973,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                                Text(s.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                                 Text(
                                   s.gamesPlayed == 0 || s.lastActive == null
                                       ? 'No games played yet'
                                       : '${s.gamesPlayed} ${s.gamesPlayed == 1 ? 'game' : 'games'} · last played ${DateFormat('MMM d').format(s.lastActive!.toLocal())}',
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+                                  style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280))),
                                 ),
                               ],
                             ),
@@ -1987,14 +1989,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: overall == null
-                                  ? const Color(0xFFD1D5DB)
-                                  : needsAttention ? const Color(0xFFFCA5A5) : const Color(0xFFA5B4FC),
+                                  ? ThemedColors.bg(const Color(0xFFD1D5DB))
+                                  : needsAttention ? ThemedColors.bg(const Color(0xFFFCA5A5)) : ThemedColors.bg(const Color(0xFFA5B4FC)),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: Text(overall == null ? '–' : '$overall%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                            child: Text(overall == null ? '–' : '$overall%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
                           ),
                           const SizedBox(width: 6),
-                          const Icon(Icons.chevron_right, color: Color(0xFF9CA3AF), size: 20),
+                          Icon(Icons.chevron_right, color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 20),
                         ],
                       ),
                     ),
@@ -2061,9 +2063,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     ]..sort((a, b) => b.score - a.score);
 
     final cardDecoration = BoxDecoration(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: const Color(0xFFE5E7EB), width: 2),
+      border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
     );
 
     return Column(
@@ -2071,7 +2073,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         GestureDetector(
           onTap: () => _handleViewChange(_profileReturnView),
-          child: const Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 26),
+          child: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 26),
         ),
         const SizedBox(height: 16),
         // Profile header card
@@ -2082,18 +2084,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             children: [
               Container(
                 width: 80, height: 80,
-                decoration: const BoxDecoration(color: Color(0xFFE0E7FF), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), shape: BoxShape.circle),
                 child: Center(
                   child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
-                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: Color(0xFF4338CA))),
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
                 ),
               ),
               const SizedBox(height: 10),
-              Text(s.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              Text(s.name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
               if (s.grade != null || s.age != null)
                 Text(
                   [if (s.grade != null) 'Grade ${s.grade}', if (s.age != null) '${s.age} years old'].join(' • '),
-                  style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280)),
+                  style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
                 ),
               const SizedBox(height: 14),
               Row(
@@ -2103,11 +2105,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       onTap: () => setState(() => _showMessageModal = true),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 13),
-                        decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(24)),
-                        child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Icon(Icons.chat_bubble_outline, color: Colors.white, size: 16),
-                          SizedBox(width: 6),
-                          Text('Message Parent', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                        decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(24)),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Icon(Icons.chat_bubble_outline, color: ThemedColors.fg(Colors.white), size: 16),
+                          const SizedBox(width: 6),
+                          Text('Message Parent', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
                         ]),
                       ),
                     ),
@@ -2118,11 +2120,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       onTap: () => _openCreateAssignment([s.id]),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 13),
-                        decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(24)),
-                        child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Icon(Icons.add, color: Colors.white, size: 16),
-                          SizedBox(width: 6),
-                          Text('Assign Task', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                        decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF10B981)), borderRadius: BorderRadius.circular(24)),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Icon(Icons.add, color: ThemedColors.fg(Colors.white), size: 16),
+                          const SizedBox(width: 6),
+                          Text('Assign Task', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
                         ]),
                       ),
                     ),
@@ -2141,8 +2143,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Performance vs. Class Average', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
-              const Text('Individual scores vs class', style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+              Text('Performance vs. Class Average', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+              Text('Individual scores vs class', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
               const SizedBox(height: 16),
               for (final subject in StudentSkills.subjects)
                 _buildVsClassRow(subject, s.skills[subject], _classAverage(subject)),
@@ -2150,9 +2152,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Flexible(child: _buildDotLegend(const Color(0xFF8B5CF6), s.name)),
+                  Flexible(child: _buildDotLegend(ThemedColors.bg(const Color(0xFF8B5CF6)), s.name)),
                   const SizedBox(width: 20),
-                  _buildDotLegend(const Color(0xFFD1D5DB), 'Class Average'),
+                  _buildDotLegend(ThemedColors.bg(const Color(0xFFD1D5DB)), 'Class Average'),
                 ],
               ),
             ],
@@ -2167,7 +2169,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Assignment Tracker', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              Text('Assignment Tracker', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -2179,11 +2181,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         CircularProgressIndicator(
                           value: ratio,
                           strokeWidth: 10,
-                          backgroundColor: const Color(0xFFF3F4F6),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                          backgroundColor: ThemedColors.bg(const Color(0xFFF3F4F6)),
+                          valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF10B981))),
                         ),
                         Center(child: Text(mine.isEmpty ? '–' : '${(ratio * 100).round()}%',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF10B981)))),
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF10B981))))),
                       ],
                     ),
                   ),
@@ -2193,15 +2195,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(mine.isEmpty ? 'No assignments yet' : '$done/${mine.length} Assignments Completed',
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                         if (mine.isNotEmpty)
                           Text('${pending.length} ${pending.length == 1 ? 'assignment' : 'assignments'} remaining',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                              style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                         const SizedBox(height: 8),
-                        const Divider(color: Color(0xFFF3F4F6)),
-                        const Text('Average Game Score', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF333333))),
+                        Divider(color: ThemedColors.line(const Color(0xFFF3F4F6))),
+                        Text('Average Game Score', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333)))),
                         Text(s.overall == null ? '–' : '${s.overall}%',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF10B981)))),
                       ],
                     ),
                   ),
@@ -2213,8 +2215,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
-                  child: const Center(child: Text('View All Assignments →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280)))),
+                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF3F4F6)), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
+                  child: Center(child: Text('View All Assignments →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF6B7280))))),
                 ),
               ),
             ],
@@ -2226,22 +2228,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFFDE68A), width: 2)),
+          decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFFFBEB)), borderRadius: BorderRadius.circular(24), border: Border.all(color: ThemedColors.line(const Color(0xFFFDE68A)), width: 2)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.auto_awesome, color: Color(0xFFF59E0B), size: 18),
-                  SizedBox(width: 8),
-                  Text('Dyssist AI Analysis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
+                  Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFFF59E0B)), size: 18),
+                  const SizedBox(width: 8),
+                  Text('Dyssist AI Analysis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF92400E)))),
                 ],
               ),
               const SizedBox(height: 12),
               if (played.isEmpty)
-                _buildInsight(const Color(0xFF9CA3AF), 'No games played yet. Insights appear once ${s.name} plays.')
+                _buildInsight(ThemedColors.fg(const Color(0xFF9CA3AF)), 'No games played yet. Insights appear once ${s.name} plays.')
               else ...[
-                _buildInsight(const Color(0xFF10B981), () {
+                _buildInsight(ThemedColors.bg(const Color(0xFF10B981)), () {
                   final best = played.first;
                   final avg = _classAverage(best.subject);
                   final diff = avg == null ? '' : ' (${best.score - avg >= 0 ? '+' : ''}${best.score - avg}% vs class)';
@@ -2249,7 +2251,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 }()),
                 if (played.length > 1) ...[
                   const SizedBox(height: 8),
-                  _buildInsight(const Color(0xFFF59E0B),
+                  _buildInsight(ThemedColors.bg(const Color(0xFFF59E0B)),
                       'Needs more practice in ${played.last.subject} (${played.last.score}%).'),
                 ],
               ],
@@ -2266,12 +2268,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 12),
               if (_recentLoading)
                 const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
               else if (_recent.isEmpty)
-                const Text('No games played yet.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)))
+                Text('No games played yet.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))))
               else
                 for (final (i, r) in _recent.indexed) ...[
                   if (i > 0) const SizedBox(height: 8),
@@ -2293,30 +2295,30 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Active Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+                  Text('Active Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(20)),
-                    child: Text('${pending.length} Pending', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
+                    decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3C7)), borderRadius: BorderRadius.circular(20)),
+                    child: Text('${pending.length} Pending', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF92400E)))),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               if (pending.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('Nothing pending.', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text('Nothing pending.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 )
               else
                 for (final (i, a) in pending.indexed) ...[
-                  if (i > 0) const Divider(color: Color(0xFFF3F4F6)),
+                  if (i > 0) Divider(color: ThemedColors.line(const Color(0xFFF3F4F6))),
                   _buildActiveAssignmentItem(
                     i == 0 ? Icons.assignment_outlined : Icons.description_outlined,
-                    i == 0 ? const Color(0xFFEEF2FF) : const Color(0xFFF3F4F6),
-                    i == 0 ? const Color(0xFF6366F1) : const Color(0xFF6B7280),
+                    i == 0 ? ThemedColors.bg(const Color(0xFFEEF2FF)) : ThemedColors.bg(const Color(0xFFF3F4F6)),
+                    i == 0 ? ThemedColors.bg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF6B7280)),
                     a.displayTitle,
                     a.dueDate == null ? 'No due date' : 'Due: ${DateFormat('MMMM d, yyyy').format(a.dueDate!)}',
-                    'Not Started', const Color(0xFFF3F4F6), const Color(0xFF6B7280),
+                    'Not Started', ThemedColors.bg(const Color(0xFFF3F4F6)), ThemedColors.fg(const Color(0xFF6B7280)),
                   ),
                 ],
             ],
@@ -2335,13 +2337,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(subject, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFF374151))),
+              Text(subject, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF374151)))),
               RichText(
                 text: TextSpan(
                   children: [
-                    TextSpan(text: mine == null ? 'Not played' : '$mine%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: mine == null ? const Color(0xFF9CA3AF) : const Color(0xFF8B5CF6))),
-                    const TextSpan(text: ' vs ', style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
-                    TextSpan(text: cls == null ? '–' : '$cls%', style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF))),
+                    TextSpan(text: mine == null ? 'Not played' : '$mine%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: mine == null ? ThemedColors.fg(const Color(0xFF9CA3AF)) : ThemedColors.fg(const Color(0xFF8B5CF6)))),
+                    TextSpan(text: ' vs ', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
+                    TextSpan(text: cls == null ? '–' : '$cls%', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
                   ],
                 ),
               ),
@@ -2350,14 +2352,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           const SizedBox(height: 6),
           Stack(
             children: [
-              Container(height: 10, decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(5))),
+              Container(height: 10, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE5E7EB)), borderRadius: BorderRadius.circular(5))),
               FractionallySizedBox(
                 widthFactor: (cls ?? 0).clamp(0, 100) / 100,
-                child: Container(height: 10, decoration: BoxDecoration(color: const Color(0xFFD1D5DB), borderRadius: BorderRadius.circular(5))),
+                child: Container(height: 10, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1D5DB)), borderRadius: BorderRadius.circular(5))),
               ),
               FractionallySizedBox(
                 widthFactor: (mine ?? 0).clamp(0, 100) / 100,
-                child: Container(height: 10, decoration: BoxDecoration(color: const Color(0xFF8B5CF6), borderRadius: BorderRadius.circular(5))),
+                child: Container(height: 10, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF8B5CF6)), borderRadius: BorderRadius.circular(5))),
               ),
             ],
           ),
@@ -2372,7 +2374,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         Container(width: 10, height: 10, margin: const EdgeInsets.only(top: 5), decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
         const SizedBox(width: 12),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: Color(0xFF78350F), height: 1.5))),
+        Expanded(child: Text(text, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF78350F)), height: 1.5))),
       ],
     );
   }
@@ -2380,12 +2382,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   Widget _buildActivityItem(String emoji, String title, String score, String time) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF9FAFB)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
       child: Row(
         children: [
           Container(
             width: 40, height: 40,
-            decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(10)),
             child: Center(child: Text(emoji, style: const TextStyle(fontSize: 18))),
           ),
           const SizedBox(width: 12),
@@ -2393,15 +2395,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                Text(time, style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
+                Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                Text(time, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
               ],
             ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0xFFA5B4FC), borderRadius: BorderRadius.circular(20)),
-            child: Text(score, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+            decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFA5B4FC)), borderRadius: BorderRadius.circular(20)),
+            child: Text(score, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
           ),
         ],
       ),
@@ -2423,8 +2425,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                Text(due, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFF97316))),
+                Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                Text(due, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFFF97316)))),
               ],
             ),
           ),
@@ -2442,7 +2444,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   Widget _buildMessagesPlaceholder() {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: ThemedColors.bg(Colors.white),
       body: SafeArea(
         child: Column(
           children: [
@@ -2452,22 +2454,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   GestureDetector(
                     onTap: () => _handleViewChange(_previousView),
-                    child: const Icon(Icons.arrow_back, color: Color(0xFF6B7280), size: 26),
+                    child: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 26),
                   ),
                   const SizedBox(width: 12),
-                  const Text('Messages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text('Messages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                 ],
               ),
             ),
-            const Expanded(
+            Expanded(
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('💬', style: TextStyle(fontSize: 64)),
-                    SizedBox(height: 16),
-                    Text('Messages', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                    Text('Connect your TeacherMessagesTab here', style: TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                    const Text('💬', style: TextStyle(fontSize: 64)),
+                    const SizedBox(height: 16),
+                    Text('Messages', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                    Text('Connect your TeacherMessagesTab here', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   ],
                 ),
               ),
@@ -2526,7 +2528,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return GestureDetector(
       onTap: () => setState(() => _showSidebar = false),
       child: Container(
-        color: Colors.black.withValues(alpha:0.4),
+        color: ThemedColors.bg(Colors.black).withValues(alpha:0.4),
         child: Align(
           alignment: Alignment.centerLeft,
           child: GestureDetector(
@@ -2534,7 +2536,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Container(
               width: 300,
               height: double.infinity,
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               padding: const EdgeInsets.all(20),
               child: SafeArea(
                 child: Column(
@@ -2546,7 +2548,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         const Text('My Classes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         GestureDetector(
                           onTap: () => setState(() => _showSidebar = false),
-                          child: const Icon(Icons.close, color: Color(0xFF6B7280)),
+                          child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280))),
                         ),
                       ],
                     ),
@@ -2571,9 +2573,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.3) : const Color(0xFFF9FAFB),
+          color: isSelected ? color.withOpacity(0.3) : ThemedColors.bg(const Color(0xFFF9FAFB)),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isSelected ? color : const Color(0xFFE5E7EB), width: 3),
+          border: Border.all(color: isSelected ? color : ThemedColors.line(const Color(0xFFE5E7EB)), width: 3),
         ),
         child: Row(
           children: [
@@ -2581,12 +2583,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: const Color(0xFF333333))),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF))),
+                  Text(name, style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Text(subtitle, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
                 ],
               ),
             ),
-            if (isSelected) const Icon(Icons.check_circle, color: Color(0xFF4338CA), size: 20),
+            if (isSelected) Icon(Icons.check_circle, color: ThemedColors.fg(const Color(0xFF4338CA)), size: 20),
           ],
         ),
       ),
@@ -2599,7 +2601,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return GestureDetector(
       onTap: () => setState(() => _showAIExplanation = null),
       child: Container(
-        color: Colors.black.withValues(alpha:0.4),
+        color: ThemedColors.bg(Colors.black).withValues(alpha:0.4),
         child: Center(
           child: GestureDetector(
             onTap: () {},
@@ -2610,33 +2612,33 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 maxWidth: 760,
                 maxHeight: MediaQuery.of(context).size.height * 0.85,
               ),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE0E7FF), width: 3)),
+              decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(24), border: Border.all(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Container(width: 48, height: 48, decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFC7D2FE), width: 3)), child: const Center(child: Text('🤖', style: TextStyle(fontSize: 24)))),
+                      Container(width: 48, height: 48, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFC7D2FE)), width: 3)), child: const Center(child: Text('🤖', style: TextStyle(fontSize: 24)))),
                       const SizedBox(width: 12),
-                      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('AI Explanation', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                        Text('Understanding your data', style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('AI Explanation', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                        Text('Understanding your data', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                       ])),
-                      GestureDetector(onTap: () => setState(() => _showAIExplanation = null), child: const Icon(Icons.close, color: Color(0xFF6B7280))),
+                      GestureDetector(onTap: () => setState(() => _showAIExplanation = null), child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                   const SizedBox(height: 16),
                   // Real overview from every child's saved results, then a
                   // conversation. Replaces three cards of fixed sample text.
-                  const Flexible(child: ClassAiChat(color: Color(0xFF4338CA))),
+                  Flexible(child: ClassAiChat(color: ThemedColors.bg(const Color(0xFF4338CA)))),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       GestureDetector(
                         onTap: () => setState(() => _showAIExplanation = null),
-                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)), child: const Text('Close', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280)))),
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)), child: Text('Close', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280))))),
                       ),
                     ],
                   ),
@@ -2655,38 +2657,38 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return GestureDetector(
       onTap: () => setState(() => _showCreateGroup = false),
       child: Container(
-        color: Colors.black.withValues(alpha:0.4),
+        color: ThemedColors.bg(Colors.black).withValues(alpha:0.4),
         child: Center(
           child: GestureDetector(
             onTap: () {},
             child: Container(
               margin: const EdgeInsets.all(24),
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE0E7FF), width: 3)),
+              decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(24), border: Border.all(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('👥 Create New Group', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text('👥 Create New Group', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 16),
-                  const Text('Group Name', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+                  Text('Group Name', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151)))),
                   const SizedBox(height: 6),
                   TextField(
                     controller: nameCtrl,
                     decoration: InputDecoration(
                       hintText: 'e.g., Grade 3 - Group B',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE0E7FF), width: 3)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Add Students (emails)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+                  Text('Add Students (emails)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151)))),
                   const SizedBox(height: 6),
                   TextField(
                     controller: emailCtrl,
                     decoration: InputDecoration(
                       hintText: 'student@email.com, ...',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE0E7FF), width: 3)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE0E7FF)), width: 3)),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                     ),
                   ),
@@ -2696,12 +2698,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     children: [
                       GestureDetector(
                         onTap: () => setState(() => _showCreateGroup = false),
-                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)), child: const Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280)))),
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)), child: Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280))))),
                       ),
                       const SizedBox(width: 10),
                       GestureDetector(
                         onTap: () => setState(() => _showCreateGroup = false),
-                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFFE0E7FF), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFC7D2FE), width: 2)), child: const Text('Create Group', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF4338CA)))),
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFC7D2FE)), width: 2)), child: Text('Create Group', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA))))),
                       ),
                     ],
                   ),
@@ -2718,25 +2720,25 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return GestureDetector(
       onTap: () => setState(() => _showMessageModal = false),
       child: Container(
-        color: Colors.black.withValues(alpha:0.4),
+        color: ThemedColors.bg(Colors.black).withValues(alpha:0.4),
         child: Center(
           child: GestureDetector(
             onTap: () {},
             child: Container(
               margin: const EdgeInsets.all(24),
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFDBEAFE), width: 3)),
+              decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(24), border: Border.all(color: ThemedColors.line(const Color(0xFFDBEAFE)), width: 3)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('💬 Send Message', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+                  Text('💬 Send Message', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
                   const SizedBox(height: 16),
-                  const Text('To', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+                  Text('To', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151)))),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(border: Border.all(color: const Color(0xFFDBEAFE), width: 3), borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(border: Border.all(color: ThemedColors.line(const Color(0xFFDBEAFE)), width: 3), borderRadius: BorderRadius.circular(14)),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         isExpanded: true,
@@ -2747,13 +2749,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Message', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF374151))),
+                  Text('Message', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151)))),
                   const SizedBox(height: 6),
                   TextField(
                     maxLines: 4,
                     decoration: InputDecoration(
                       hintText: 'Type your message here...',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDBEAFE), width: 3)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFDBEAFE)), width: 3)),
                       contentPadding: const EdgeInsets.all(14),
                     ),
                   ),
@@ -2763,16 +2765,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     children: [
                       GestureDetector(
                         onTap: () => setState(() => _showMessageModal = false),
-                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E7EB), width: 2)), child: const Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280)))),
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)), child: Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280))))),
                       ),
                       const SizedBox(width: 10),
                       GestureDetector(
                         onTap: () => setState(() => _showMessageModal = false),
-                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFBFDBFE), width: 2)),
-                          child: const Row(children: [
-                            Icon(Icons.send, size: 14, color: Color(0xFF1E40AF)),
-                            SizedBox(width: 6),
-                            Text('Send Message', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF))),
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFDBEAFE)), borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFBFDBFE)), width: 2)),
+                          child: Row(children: [
+                            Icon(Icons.send, size: 14, color: ThemedColors.fg(const Color(0xFF1E40AF))),
+                            const SizedBox(width: 6),
+                            Text('Send Message', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF1E40AF)))),
                           ]),
                         ),
                       ),
@@ -2791,16 +2793,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     return GestureDetector(
       onTap: () => setState(() => _showBadgeModal = null),
       child: Container(
-        color: Colors.black.withValues(alpha:0.5),
+        color: ThemedColors.bg(Colors.black).withValues(alpha:0.5),
         child: Align(
           alignment: Alignment.bottomCenter,
           child: GestureDetector(
             onTap: () {},
             child: Container(
               padding: const EdgeInsets.all(24),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              decoration: BoxDecoration(
+                color: ThemedColors.bg(Colors.white),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2808,12 +2810,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Assign Badge ⭐', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
-                      GestureDetector(onTap: () => setState(() => _showBadgeModal = null), child: const Icon(Icons.close, color: Color(0xFF6B7280))),
+                      Text('Assign Badge ⭐', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                      GestureDetector(onTap: () => setState(() => _showBadgeModal = null), child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                   const SizedBox(height: 20),
-                  const Text('Select Rating', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  Text('Select Rating', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -2823,21 +2825,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: Icon(
                           i < _selectedStars ? Icons.star : Icons.star_border,
-                          color: i < _selectedStars ? const Color(0xFFF59E0B) : const Color(0xFFD1D5DB),
+                          color: i < _selectedStars ? ThemedColors.fg(const Color(0xFFF59E0B)) : ThemedColors.fg(const Color(0xFFD1D5DB)),
                           size: 40,
                         ),
                       ),
                     )),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Add a comment (optional)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B7280))),
+                  Text('Add a comment (optional)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _badgeCommentController,
                     maxLines: 3,
                     decoration: InputDecoration(
                       hintText: 'Great job on completing the assignment!',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
                       contentPadding: const EdgeInsets.all(12),
                     ),
                   ),
@@ -2853,10 +2855,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
-                        color: _selectedStars > 0 ? const Color(0xFFF59E0B) : const Color(0xFFD1D5DB),
+                        color: _selectedStars > 0 ? ThemedColors.bg(const Color(0xFFF59E0B)) : ThemedColors.bg(const Color(0xFFD1D5DB)),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Center(child: Text('Assign Badge', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white))),
+                      child: Center(child: Text('Assign Badge', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white)))),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2871,33 +2873,33 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   Widget _buildLogoutDialog() {
     return Container(
-      color: Colors.black.withValues(alpha:0.4),
+      color: ThemedColors.bg(Colors.black).withValues(alpha:0.4),
       child: Center(
         child: Container(
           margin: const EdgeInsets.all(40),
           padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(20)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Confirm Logout', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              Text('Confirm Logout', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
               const SizedBox(height: 8),
-              const Text('Are you sure you want to logout? Any unsaved changes will be lost.', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280))),
+              Text('Are you sure you want to logout? Any unsaved changes will be lost.', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               const SizedBox(height: 24),
               Row(
                 children: [
                   Expanded(
                     child: GestureDetector(
                       onTap: () => setState(() => _showLogoutConfirm = false),
-                      child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0), width: 2)), child: const Center(child: Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF333333))))),
+                      child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)), width: 2)), child: Center(child: Text('Cancel', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))))),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: GestureDetector(
                       onTap: () { setState(() => _showLogoutConfirm = false); widget.onLogout(); },
-                      child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(12)), child: const Center(child: Text('Logout', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)))),
+                      child: Container(padding: const EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEF4444)), borderRadius: BorderRadius.circular(12)), child: Center(child: Text('Logout', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))))),
                     ),
                   ),
                 ],

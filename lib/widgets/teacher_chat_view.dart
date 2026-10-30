@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 
+import '../theme/themed_colors.dart';
 class ChatMessage {
   final String id;
   final String sender;
@@ -198,13 +199,13 @@ class _TeacherChatViewState extends State<TeacherChatView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: ThemedColors.bg(const Color(0xFFFAFAFA)),
       body: SafeArea(
         child: Column(
           children: [
             // Header
             Container(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
@@ -217,8 +218,8 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                           color: Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Icon(Icons.arrow_back,
-                            size: 20, color: Color(0xFF333333)),
+                        child: Icon(Icons.arrow_back,
+                            size: 20, color: ThemedColors.fg(const Color(0xFF333333))),
                       ),
                     ),
                   if (!widget.hideBackButton) const SizedBox(width: 4),
@@ -226,7 +227,7 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE0E7FF),
+                      color: ThemedColors.bg(const Color(0xFFE0E7FF)),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -243,18 +244,18 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                       children: [
                         Text(
                           widget.parentName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333),
+                            color: ThemedColors.fg(const Color(0xFF333333)),
                           ),
                         ),
                         Text(
                           widget.studentName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF6B7280),
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
                           ),
                         ),
                       ],
@@ -288,12 +289,12 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                               horizontal: 16, vertical: 12),
                           decoration: BoxDecoration(
                             color: isTeacher
-                                ? const Color(0xFF6366F1)
-                                : Colors.white,
+                                ? ThemedColors.bg(const Color(0xFF6366F1))
+                                : ThemedColors.bg(Colors.white),
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.06),
+                                color: ThemedColors.bg(Colors.black).withOpacity(0.06),
                                 blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
@@ -309,8 +310,8 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                                     fontSize: 15,
                                     fontWeight: FontWeight.w500,
                                     color: isTeacher
-                                        ? Colors.white
-                                        : const Color(0xFF333333),
+                                        ? ThemedColors.fg(Colors.white)
+                                        : ThemedColors.fg(const Color(0xFF333333)),
                                     height: 1.5,
                                   ),
                                 ),
@@ -327,8 +328,8 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                     color: isTeacher
-                                        ? Colors.white.withOpacity(0.7)
-                                        : const Color(0xFF333333)
+                                        ? ThemedColors.fg(Colors.white).withOpacity(0.7)
+                                        : ThemedColors.fg(const Color(0xFF333333))
                                         .withOpacity(0.5),
                                   ),
                                 ),
@@ -347,27 +348,27 @@ class _TeacherChatViewState extends State<TeacherChatView> {
             if (_isRecording)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFEF2F2),
-                  border: Border(top: BorderSide(color: Color(0xFFFECACA))),
+                decoration: BoxDecoration(
+                  color: ThemedColors.bg(const Color(0xFFFEF2F2)),
+                  border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFFECACA)))),
                 ),
                 child: Row(
                   children: [
                     Container(
                       width: 12,
                       height: 12,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEF4444),
+                      decoration: BoxDecoration(
+                        color: ThemedColors.bg(const Color(0xFFEF4444)),
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Text(
                       'Recording: ${_formatRecordingTime(_recordingDuration)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFDC2626),
+                        color: ThemedColors.fg(const Color(0xFFDC2626)),
                       ),
                     ),
                     const Spacer(),
@@ -377,13 +378,13 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDC2626),
+                          color: ThemedColors.bg(const Color(0xFFDC2626)),
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Stop & Send',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: ThemedColors.fg(Colors.white),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -398,9 +399,9 @@ class _TeacherChatViewState extends State<TeacherChatView> {
             if (_showAttachmentMenu)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+                decoration: BoxDecoration(
+                  color: ThemedColors.bg(Colors.white),
+                  border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
                 ),
                 child: Row(
                   children: [
@@ -410,21 +411,21 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE0E7FF),
+                            color: ThemedColors.bg(const Color(0xFFE0E7FF)),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.image_outlined,
-                                  size: 20, color: Color(0xFF4338CA)),
-                              SizedBox(width: 8),
+                                  size: 20, color: ThemedColors.fg(const Color(0xFF4338CA))),
+                              const SizedBox(width: 8),
                               Text(
                                 'Photo',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4338CA),
+                                  color: ThemedColors.fg(const Color(0xFF4338CA)),
                                 ),
                               ),
                             ],
@@ -439,21 +440,21 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE0E7FF),
+                            color: ThemedColors.bg(const Color(0xFFE0E7FF)),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.camera_alt_outlined,
-                                  size: 20, color: Color(0xFF4338CA)),
-                              SizedBox(width: 8),
+                                  size: 20, color: ThemedColors.fg(const Color(0xFF4338CA))),
+                              const SizedBox(width: 8),
                               Text(
                                 'Camera',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4338CA),
+                                  color: ThemedColors.fg(const Color(0xFF4338CA)),
                                 ),
                               ),
                             ],
@@ -468,11 +469,11 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
+                          color: ThemedColors.bg(const Color(0xFFFEE2E2)),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Icon(Icons.close,
-                            size: 20, color: Color(0xFFDC2626)),
+                        child: Icon(Icons.close,
+                            size: 20, color: ThemedColors.fg(const Color(0xFFDC2626))),
                       ),
                     ),
                   ],
@@ -482,7 +483,7 @@ class _TeacherChatViewState extends State<TeacherChatView> {
             // Input Bar
             if (!_isRecording)
               Container(
-                color: Colors.white,
+                color: ThemedColors.bg(Colors.white),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
@@ -491,8 +492,8 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                               () => _showAttachmentMenu = !_showAttachmentMenu),
                       child: Container(
                         padding: const EdgeInsets.all(8),
-                        child: const Icon(Icons.attach_file,
-                            size: 20, color: Color(0xFF6B7280)),
+                        child: Icon(Icons.attach_file,
+                            size: 20, color: ThemedColors.fg(const Color(0xFF6B7280))),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -500,16 +501,16 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F4F6),
+                          color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: TextField(
                           controller: _inputController,
                           onSubmitted: (_) => _handleSendMessage(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF333333),
+                            color: ThemedColors.fg(const Color(0xFF333333)),
                           ),
                           decoration: const InputDecoration(
                             hintText: 'Type a message...',
@@ -525,8 +526,8 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                       onTap: _handleToggleRecording,
                       child: Container(
                         padding: const EdgeInsets.all(8),
-                        child: const Icon(Icons.mic_outlined,
-                            size: 20, color: Color(0xFF6B7280)),
+                        child: Icon(Icons.mic_outlined,
+                            size: 20, color: ThemedColors.fg(const Color(0xFF6B7280))),
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -534,12 +535,12 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                       onTap: _handleSendMessage,
                       child: Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF6366F1),
+                        decoration: BoxDecoration(
+                          color: ThemedColors.bg(const Color(0xFF6366F1)),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.send,
-                            size: 18, color: Colors.white),
+                        child: Icon(Icons.send,
+                            size: 18, color: ThemedColors.fg(Colors.white)),
                       ),
                     ),
                   ],
@@ -567,14 +568,14 @@ class _TeacherChatViewState extends State<TeacherChatView> {
               height: 32,
               decoration: BoxDecoration(
                 color: isTeacher
-                    ? const Color(0xFF818CF8)
-                    : const Color(0xFFE0E7FF),
+                    ? ThemedColors.bg(const Color(0xFF818CF8))
+                    : ThemedColors.bg(const Color(0xFFE0E7FF)),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 isPlaying ? Icons.pause : Icons.play_arrow,
                 size: 16,
-                color: isTeacher ? Colors.white : const Color(0xFF4338CA),
+                color: isTeacher ? ThemedColors.fg(Colors.white) : ThemedColors.fg(const Color(0xFF4338CA)),
               ),
             ),
           ),
@@ -588,10 +589,10 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                   child: LinearProgressIndicator(
                     value: duration > 0 ? progress / duration : 0,
                     backgroundColor: isTeacher
-                        ? const Color(0xFF818CF8)
-                        : const Color(0xFFE0E7FF),
+                        ? ThemedColors.bg(const Color(0xFF818CF8))
+                        : ThemedColors.bg(const Color(0xFFE0E7FF)),
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      isTeacher ? Colors.white : const Color(0xFF6366F1),
+                      isTeacher ? ThemedColors.bg(Colors.white) : ThemedColors.bg(const Color(0xFF6366F1)),
                     ),
                     minHeight: 4,
                   ),
@@ -603,8 +604,8 @@ class _TeacherChatViewState extends State<TeacherChatView> {
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: isTeacher
-                        ? Colors.white.withOpacity(0.8)
-                        : const Color(0xFF333333).withOpacity(0.6),
+                        ? ThemedColors.fg(Colors.white).withOpacity(0.8)
+                        : ThemedColors.fg(const Color(0xFF333333)).withOpacity(0.6),
                   ),
                 ),
               ],

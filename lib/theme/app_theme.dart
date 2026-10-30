@@ -321,15 +321,71 @@ class AppTheme {
 
   );
 
-  static ThemeData getDark({String fontFamily = 'OpenDyslexic'}) => getLight(fontFamily: fontFamily).copyWith(
-    scaffoldBackgroundColor: AppColors.darkBackground,
-    colorScheme: const ColorScheme.dark(
-      primary:    AppColors.darkPrimary,
-      onPrimary:  AppColors.darkBackground,
-      secondary:  AppColors.darkSecondary,
-      surface:    AppColors.darkCard,
-      onSurface:  AppColors.darkForeground,
-      error:      Color(0xFFF56B5C),
+  static ThemeData getDark({String fontFamily = 'OpenDyslexic'}) =>
+      _withTextColor(getLight(fontFamily: fontFamily).copyWith(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.darkBackground,
+        colorScheme: const ColorScheme.dark(
+          primary:    AppColors.darkPrimary,
+          onPrimary:  AppColors.darkBackground,
+          secondary:  AppColors.darkSecondary,
+          surface:    AppColors.darkCard,
+          onSurface:  AppColors.darkForeground,
+          error:      Color(0xFFF56B5C),
+        ),
+      ), AppColors.darkForeground, const Color(0xFF9CA3AF));
+
+  /// copyWith(colorScheme:) keeps the light theme's dark text styles, so
+  /// text with no colour of its own would vanish on dark backgrounds. This
+  /// recolours the default text, icons, app bar and dialogs to match.
+  static ThemeData _withTextColor(ThemeData t, Color text, Color muted) => t.copyWith(
+    textTheme: t.textTheme.apply(bodyColor: text, displayColor: text),
+    primaryTextTheme: t.primaryTextTheme.apply(bodyColor: text, displayColor: text),
+    iconTheme: t.iconTheme.copyWith(color: text),
+    appBarTheme: t.appBarTheme.copyWith(
+      backgroundColor: t.scaffoldBackgroundColor,
+      foregroundColor: text,
+      titleTextStyle: t.appBarTheme.titleTextStyle?.copyWith(color: text),
+    ),
+    cardTheme: t.cardTheme.copyWith(color: t.colorScheme.surface),
+    dialogTheme: t.dialogTheme.copyWith(backgroundColor: t.colorScheme.surface),
+    bottomSheetTheme: t.bottomSheetTheme.copyWith(backgroundColor: t.colorScheme.surface),
+    inputDecorationTheme: t.inputDecorationTheme.copyWith(
+      fillColor: t.colorScheme.surface,
+      labelStyle: t.inputDecorationTheme.labelStyle?.copyWith(color: muted),
+      hintStyle: t.inputDecorationTheme.hintStyle?.copyWith(color: muted),
+    ),
+    bottomNavigationBarTheme: t.bottomNavigationBarTheme.copyWith(
+      backgroundColor: t.colorScheme.surface,
+      unselectedItemColor: muted,
     ),
   );
+
+  /// Pastel: cream background with navy text, easier on the eyes than white.
+  static ThemeData getPastel({String fontFamily = 'OpenDyslexic'}) => _withTextColor(getLight(fontFamily: fontFamily).copyWith(
+    scaffoldBackgroundColor: const Color(0xFFFFF9E6),
+    colorScheme: const ColorScheme.light(
+      primary:    AppColors.primary,
+      onPrimary:  AppColors.primaryForeground,
+      secondary:  AppColors.secondary,
+      surface:    Color(0xFFFFFDF5),
+      onSurface:  Color(0xFF1E3A8A),
+      error:      AppColors.destructive,
+    ),
+  ), const Color(0xFF1E3A8A), const Color(0xFF475569));
+
+  /// High contrast: black background with yellow text and accents.
+  static ThemeData getHighContrast({String fontFamily = 'OpenDyslexic'}) => _withTextColor(getLight(fontFamily: fontFamily).copyWith(
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: Colors.black,
+    colorScheme: const ColorScheme.dark(
+      primary:    Color(0xFFFFEB3B),
+      onPrimary:  Colors.black,
+      secondary:  Colors.white,
+      onSecondary: Colors.black,
+      surface:    Colors.black,
+      onSurface:  Color(0xFFFFEB3B),
+      error:      Color(0xFFFF5252),
+    ),
+  ), const Color(0xFFFFEB3B), Colors.white);
 }

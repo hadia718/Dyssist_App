@@ -19,6 +19,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../providers/accessibility_provider.dart';
+
 enum TtsGender { female, male }
 
 /// Speech rates in flutter_tts units (Android doubles this internally, so
@@ -136,6 +138,13 @@ class TtsService {
     } catch (_) {
       // Volume control is optional on some platforms.
     }
+
+    // Start at the reading speed from the child's Audio Settings (normal for
+    // adults). A screen that lets the user pick a speed overrides this via
+    // configure().
+    try {
+      await _tts.setSpeechRate(AccessibilityProvider.instance.active.ttsRate);
+    } catch (_) {}
 
     _initialised = true;
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'theme/app_theme.dart';
 import 'services/supabase_client.dart';
 import 'services/auth_service.dart';
 
@@ -238,7 +239,34 @@ class AppRoutes {
 
 class AppRouter {
 
+  /// Games, activities and assessments keep their own designed colours, so
+  /// they always get the light theme whatever colour theme is chosen.
+  static bool _isActivityRoute(String? name) {
+    if (name == null) return false;
+    return name.startsWith('/child/games/') ||
+        name.startsWith('/assessment/') ||
+        name == AppRoutes.activityPlayer ||
+        name == AppRoutes.learningModule ||
+        AppRoutes._activityRoutes.containsValue(name);
+  }
+
   static Route<dynamic> generateRoute(RouteSettings settings) {
+    final route = _generateRoute(settings);
+    if (_isActivityRoute(settings.name) && route is MaterialPageRoute) {
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (context) => Theme(
+          data: AppTheme.getLight(
+              fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily ??
+                  'OpenDyslexic'),
+          child: Builder(builder: route.builder),
+        ),
+      );
+    }
+    return route;
+  }
+
+  static Route<dynamic> _generateRoute(RouteSettings settings) {
     final args = settings.arguments as Map<String, dynamic>? ?? {};
 
     switch (settings.name) {

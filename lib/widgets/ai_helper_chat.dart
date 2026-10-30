@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/themed_colors.dart';
 class AIHelperChat extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onClose;
@@ -120,7 +121,7 @@ class _AIHelperChatState extends State<AIHelperChat>
         GestureDetector(
           onTap: widget.onClose,
           child: Container(
-            color: Colors.black.withOpacity(0.3),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.3),
           ),
         ),
 
@@ -131,14 +132,14 @@ class _AIHelperChatState extends State<AIHelperChat>
             alignment: Alignment.bottomCenter,
             child: Container(
               height: MediaQuery.of(context).size.height * 0.85,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              decoration: BoxDecoration(
+                color: ThemedColors.bg(Colors.white),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x1F000000),
+                    color: ThemedColors.bg(const Color(0x1F000000)),
                     blurRadius: 24,
-                    offset: Offset(0, -4),
+                    offset: const Offset(0, -4),
                   ),
                 ],
               ),
@@ -151,7 +152,7 @@ class _AIHelperChatState extends State<AIHelperChat>
                       width: 48,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5E7EB),
+                        color: ThemedColors.bg(const Color(0xFFE5E7EB)),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -180,9 +181,9 @@ class _AIHelperChatState extends State<AIHelperChat>
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+          colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
         ),
       ),
       child: Row(
@@ -191,14 +192,14 @@ class _AIHelperChatState extends State<AIHelperChat>
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: ThemedColors.bg(Colors.white).withOpacity(0.2),
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: const Text('🤖', style: TextStyle(fontSize: 20)),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -206,9 +207,9 @@ class _AIHelperChatState extends State<AIHelperChat>
                     style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white)),
+                        color: ThemedColors.fg(Colors.white))),
                 Text('Always here to help!',
-                    style: TextStyle(fontSize: 12, color: Colors.white70)),
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(Colors.white70))),
               ],
             ),
           ),
@@ -217,10 +218,10 @@ class _AIHelperChatState extends State<AIHelperChat>
             child: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
+                color: ThemedColors.bg(Colors.white).withOpacity(0.2),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.close, color: Colors.white, size: 20),
+              child: Icon(Icons.close, color: ThemedColors.fg(Colors.white), size: 20),
             ),
           ),
         ],
@@ -248,7 +249,7 @@ class _AIHelperChatState extends State<AIHelperChat>
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: isAI ? const Color(0xFFF3F4F6) : const Color(0xFF6366F1),
+                  color: isAI ? ThemedColors.bg(const Color(0xFFF3F4F6)) : ThemedColors.bg(const Color(0xFF6366F1)),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -258,7 +259,7 @@ class _AIHelperChatState extends State<AIHelperChat>
                       msg['text'] ?? '',
                       style: TextStyle(
                         fontSize: 14,
-                        color: isAI ? const Color(0xFF333333) : Colors.white,
+                        color: isAI ? ThemedColors.fg(const Color(0xFF333333)) : ThemedColors.fg(Colors.white),
                         height: 1.6,
                       ),
                     ),
@@ -268,8 +269,8 @@ class _AIHelperChatState extends State<AIHelperChat>
                       style: TextStyle(
                         fontSize: 10,
                         color: isAI
-                            ? const Color(0xFF9CA3AF)
-                            : Colors.white.withOpacity(0.7),
+                            ? ThemedColors.fg(const Color(0xFF9CA3AF))
+                            : ThemedColors.fg(Colors.white).withOpacity(0.7),
                       ),
                     ),
                   ],
@@ -285,8 +286,8 @@ class _AIHelperChatState extends State<AIHelperChat>
   Widget _buildQuickSuggestions() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -299,15 +300,15 @@ class _AIHelperChatState extends State<AIHelperChat>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
+                    color: ThemedColors.bg(const Color(0xFFF3F4F6)),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     s['text']!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF333333),
+                      color: ThemedColors.fg(const Color(0xFF333333)),
                     ),
                   ),
                 ),
@@ -323,8 +324,8 @@ class _AIHelperChatState extends State<AIHelperChat>
     return Container(
       padding: EdgeInsets.fromLTRB(
           16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       ),
       child: Row(
         children: [
@@ -335,19 +336,19 @@ class _AIHelperChatState extends State<AIHelperChat>
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Type your question...',
-                hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+                hintStyle: TextStyle(color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                  borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF8B5CF6), width: 2),
+                  borderSide: BorderSide(color: ThemedColors.line(const Color(0xFF8B5CF6)), width: 2),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                  borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                 ),
               ),
             ),
@@ -359,13 +360,13 @@ class _AIHelperChatState extends State<AIHelperChat>
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                gradient: LinearGradient(
+                  colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                 ),
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
-              child: const Icon(Icons.send, color: Colors.white, size: 20),
+              child: Icon(Icons.send, color: ThemedColors.fg(Colors.white), size: 20),
             ),
           ),
         ],

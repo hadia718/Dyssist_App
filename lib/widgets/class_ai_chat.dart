@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../services/recommendation_api_service.dart';
 
+import '../theme/themed_colors.dart';
 class ClassAiChat extends StatefulWidget {
   final Color color;
 
@@ -117,8 +118,8 @@ class _ClassAiChatState extends State<ClassAiChat> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(t.question!,
-                          style: const TextStyle(
-                              fontSize: 14, color: Colors.white)),
+                          style: TextStyle(
+                              fontSize: 14, color: ThemedColors.fg(Colors.white))),
                     ),
                   ),
                 ],
@@ -130,11 +131,11 @@ class _ClassAiChatState extends State<ClassAiChat> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: t.question == null
-                          ? const Color(0xFFF9FAFB)
-                          : const Color(0xFFF3F4F6),
+                          ? ThemedColors.bg(const Color(0xFFF9FAFB))
+                          : ThemedColors.bg(const Color(0xFFF3F4F6)),
                       borderRadius: BorderRadius.circular(16),
                       border: t.question == null
-                          ? Border.all(color: const Color(0xFFE5E7EB), width: 2)
+                          ? Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)
                           : null,
                     ),
                     child: t.pending
@@ -149,8 +150,8 @@ class _ClassAiChatState extends State<ClassAiChat> {
                               fontSize: 14,
                               height: 1.5,
                               color: t.error != null
-                                  ? const Color(0xFF92400E)
-                                  : const Color(0xFF374151),
+                                  ? ThemedColors.fg(const Color(0xFF92400E))
+                                  : ThemedColors.fg(const Color(0xFF374151)),
                             ),
                           ),
                   ),
@@ -170,17 +171,17 @@ class _ClassAiChatState extends State<ClassAiChat> {
                 decoration: InputDecoration(
                   hintText: 'Ask about your class…',
                   hintStyle:
-                      const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                      TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   isDense: true,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                    borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
-                    borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                    borderSide: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                   ),
                 ),
               ),
@@ -190,17 +191,17 @@ class _ClassAiChatState extends State<ClassAiChat> {
               onPressed: _busy ? null : _ask,
               style: IconButton.styleFrom(
                 backgroundColor: widget.color,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFFD1D5DB),
+                foregroundColor: ThemedColors.fg(Colors.white),
+                disabledBackgroundColor: ThemedColors.bg(const Color(0xFFD1D5DB)),
               ),
               icon: const Icon(Icons.arrow_upward, size: 18),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           "Every number here comes from the children's saved practice history.",
-          style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+          style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
         ),
       ],
     );

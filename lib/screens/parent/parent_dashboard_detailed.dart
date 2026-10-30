@@ -14,6 +14,7 @@ import '../../services/skill_tags.dart';
 import '../../widgets/recommendation_card.dart';
 import '../../widgets/why_button.dart';
 
+import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -93,7 +94,7 @@ class _ConcentricRingsPainter extends CustomPainter {
         2 * math.pi,
         false,
         Paint()
-          ..color = const Color(0xFFE5E7EB)
+          ..color = ThemedColors.bg(const Color(0xFFE5E7EB))
           ..strokeWidth = 12
           ..style = PaintingStyle.stroke,
       );
@@ -366,14 +367,14 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFFAF9F7),
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF5B9BD5))),
+      return Scaffold(
+        backgroundColor: ThemedColors.bg(const Color(0xFFFAF9F7)),
+        body: Center(child: CircularProgressIndicator(color: ThemedColors.bg(const Color(0xFF5B9BD5)))),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF9F7),
+      backgroundColor: ThemedColors.bg(const Color(0xFFFAF9F7)),
       floatingActionButton: _buildFAB(),
       body: SafeArea(
         child: Column(
@@ -401,7 +402,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   // ─────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,36 +411,36 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             children: [
               TextButton.icon(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back, size: 18, color: Color(0xFF6B7280)),
-                label: const Text('Back', style: TextStyle(fontSize: 14, color: Color(0xFF6B7280), fontWeight: FontWeight.w500)),
+                icon: Icon(Icons.arrow_back, size: 18, color: ThemedColors.fg(const Color(0xFF6B7280))),
+                label: Text('Back', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)), fontWeight: FontWeight.w500)),
               ),
               const Spacer(),
               OutlinedButton.icon(
                 icon: const Icon(Icons.download_outlined, size: 16),
                 label: const Text('Export'),
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF6B7280), side: const BorderSide(color: Color(0xFFD1D5DB))),
+                style: OutlinedButton.styleFrom(foregroundColor: ThemedColors.fg(const Color(0xFF6B7280)), side: BorderSide(color: ThemedColors.line(const Color(0xFFD1D5DB)))),
                 onPressed: _exportReport,
               ),
               const SizedBox(width: 8),
               ElevatedButton.icon(
                 icon: const Icon(Icons.share_outlined, size: 16),
                 label: const Text('Share'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5B9BD5), foregroundColor: Colors.white, elevation: 0),
-                onPressed: _shareReport,
+    style: ElevatedButton.styleFrom(backgroundColor: ThemedColors.bg(const Color(0xFF5B9BD5)), foregroundColor: ThemedColors.fg(Colors.white), elevation: 0),
+    onPressed: _shareReport,
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(_child?['name']?.toString() ?? 'Child', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF333333))),
+    Text(_child?['name']?.toString() ?? 'Child', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             children: [
-              Text('Grade ${_child?['grade'] ?? '—'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
-              const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
-              Text('${_child?['age'] ?? '—'} years old', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6B7280))),
-              const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
-              Text('Last active: $_lastActiveLabel', style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+    Text('Grade ${_child?['grade'] ?? '—'}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+    Text('•', style: TextStyle(color: ThemedColors.fg(const Color(0xFFD1D5DB)))),
+    Text('${_child?['age'] ?? '—'} years old', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+    Text('•', style: TextStyle(color: ThemedColors.fg(const Color(0xFFD1D5DB)))),
+    Text('Last active: $_lastActiveLabel', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
             ],
           ),
         ],
@@ -449,7 +450,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
 
   Widget _buildTabBar() {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -459,8 +460,8 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
               onTap: () => setState(() => _tabIndex = i),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: active ? const Color(0xFF5B9BD5) : Colors.transparent, width: 2))),
-                child: Text(_tabs[i], style: TextStyle(fontSize: 14, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: active ? const Color(0xFF333333) : const Color(0xFF6B7280))),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: active ? ThemedColors.line(const Color(0xFF5B9BD5)) : Colors.transparent, width: 2))),
+                child: Text(_tabs[i], style: TextStyle(fontSize: 14, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: active ? ThemedColors.fg(const Color(0xFF333333)) : ThemedColors.fg(const Color(0xFF6B7280)))),
               ),
             );
           }),
@@ -492,10 +493,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _metricCard('Overall Progress', _averageAssessmentLabel, 'REAL', 'latest scored assessments', const Color(0xFF10B981)),
-              _metricCard('Total Sessions', '$_totalSessionCount', '$_completedSessionCount done', 'learning sessions', const Color(0xFF5B9BD5)),
-              _metricCard('Completion', _completionLabel, 'REAL', 'completed sessions', const Color(0xFFF97316)),
-              _metricCard('Current Streak', '$_currentStreak day${_currentStreak == 1 ? '' : 's'}', '🔥', 'completed learning days', const Color(0xFF9B7BB3)),
+              _metricCard('Overall Progress', _averageAssessmentLabel, 'REAL', 'latest scored assessments', ThemedColors.bg(const Color(0xFF10B981))),
+              _metricCard('Total Sessions', '$_totalSessionCount', '$_completedSessionCount done', 'learning sessions', ThemedColors.bg(const Color(0xFF5B9BD5))),
+              _metricCard('Completion', _completionLabel, 'REAL', 'completed sessions', ThemedColors.bg(const Color(0xFFF97316))),
+              _metricCard('Current Streak', '$_currentStreak day${_currentStreak == 1 ? '' : 's'}', '🔥', 'completed learning days', ThemedColors.fg(const Color(0xFF9B7BB3))),
             ],
           ),
         ),
@@ -525,15 +526,15 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _metricCard(String label, String value, String change, String desc, Color color) {
     return Container(
       width: 200, margin: const EdgeInsets.only(right: 12), padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280), fontWeight: FontWeight.w500)), Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFF0FDF4), borderRadius: BorderRadius.circular(6)), child: Text(change, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)))]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(label, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)), fontWeight: FontWeight.w500)), Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF0FDF4)), borderRadius: BorderRadius.circular(6)), child: Text(change, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)))]),
           const SizedBox(height: 8),
-          Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Color(0xFF111827))),
+          Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF111827)))),
           const SizedBox(height: 2),
-          Text(desc, style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF))),
+          Text(desc, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
         ],
       ),
     );
@@ -542,11 +543,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _assessmentScoresCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Latest Assessment Summary', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF333333))),
+          Text('Latest Assessment Summary', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -583,19 +584,19 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       if (a.name == 'Quick Naming' && a.score != null) naming = a.score!;
     }
     final skills = [
-      ('Phonological Awareness', sound, const Color(0xFF10B981)),
-      ('Reading Fluency', reading, const Color(0xFF5B9BD5)),
-      ('Letter Formation', writing, const Color(0xFF9B7BB3)),
-      ('Processing Speed (RAN)', naming, const Color(0xFFF97316))
+      ('Phonological Awareness', sound, ThemedColors.bg(const Color(0xFF10B981))),
+      ('Reading Fluency', reading, ThemedColors.bg(const Color(0xFF5B9BD5))),
+      ('Letter Formation', writing, ThemedColors.fg(const Color(0xFF9B7BB3))),
+      ('Processing Speed (RAN)', naming, ThemedColors.bg(const Color(0xFFF97316)))
     ];
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Skill Mastery (Last 30 Days)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF333333))),
+          Text('Skill Mastery (Last 30 Days)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 16),
           for (final s in skills) ...[
             Row(
@@ -603,7 +604,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
               children: [Text(s.$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)), Text('${s.$2}%', style: const TextStyle(fontWeight: FontWeight.bold))],
             ),
             const SizedBox(height: 6),
-            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.$2 / 100, minHeight: 8, backgroundColor: const Color(0xFFE5E7EB), valueColor: AlwaysStoppedAnimation(s.$3))),
+            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: s.$2 / 100, minHeight: 8, backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)), valueColor: AlwaysStoppedAnimation(s.$3))),
             const SizedBox(height: 14),
           ],
         ],
@@ -614,7 +615,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _quickInsightsCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -646,8 +647,8 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     if (usable.isEmpty) {
       return [
         _insightBox(
-          const Color(0xFFF8FAFC),
-          const Color(0xFF64748B),
+          ThemedColors.bg(const Color(0xFFF8FAFC)),
+          ThemedColors.fg(const Color(0xFF64748B)),
           Icons.hourglass_empty,
           'Not enough practice yet for a summary. A skill needs a handful of '
           'recent tries before we will say how it is going.',
@@ -662,24 +663,24 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
 
     return [
       _insightBox(
-        const Color(0xFFF0FDF4),
-        const Color(0xFF065F46),
+        ThemedColors.bg(const Color(0xFFF0FDF4)),
+        ThemedColors.bg(const Color(0xFF065F46)),
         Icons.check_circle,
         '${_skillLabel(strongest)} is going well \u2014 '
         '${strongest['accuracy']}% of the last '
         '${strongest['attempts_counted']} tries.',
-        iconColor: const Color(0xFF10B981),
+        iconColor: ThemedColors.bg(const Color(0xFF10B981)),
       ),
       const SizedBox(height: 10),
       if (usable.length > 1)
         _insightBox(
-          const Color(0xFFFFF7ED),
-          const Color(0xFF92400E),
+          ThemedColors.bg(const Color(0xFFFFF7ED)),
+          ThemedColors.bg(const Color(0xFF92400E)),
           Icons.info,
           '${_skillLabel(weakest)} is the weakest right now \u2014 '
           '${weakest['accuracy']}% of the last '
           '${weakest['attempts_counted']} tries.',
-          iconColor: const Color(0xFFF97316),
+          iconColor: ThemedColors.bg(const Color(0xFFF97316)),
         ),
     ];
   }
@@ -716,7 +717,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _recentSessionsCard() {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -724,7 +725,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              TextButton(onPressed: () => setState(() => _tabIndex = 2), child: const Text('View All', style: TextStyle(fontSize: 13, color: Color(0xFF5B9BD5)))),
+              TextButton(onPressed: () => setState(() => _tabIndex = 2), child: Text('View All', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF5B9BD5))))),
             ],
           ),
           if (_realSessions.isEmpty) const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('No activities recorded yet')))
@@ -737,20 +738,20 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _sessionTile(_Session s) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF8FAFC)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE2E8F0)))),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.activity, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B))),
+              Text(s.activity, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: ThemedColors.fg(const Color(0xFF1E293B)))),
               const SizedBox(height: 4),
-              Text('${s.date} • ${s.duration}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Text('${s.date} • ${s.duration}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF64748B)))),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(s.score == null ? 'Result' : '${s.score}%', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
-            Text(s.improvement, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+            Text(s.score == null ? 'Result' : '${s.score}%', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF1E293B)))),
+            Text(s.improvement, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF10B981)))),
           ]),
         ],
       ),
@@ -764,7 +765,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Detailed Assessment History', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF111827))),
+        Text('Detailed Assessment History', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF111827)))),
         const SizedBox(height: 20),
         if (_realAssessments.isEmpty) const Center(child: Text('No detailed records available.'))
         else ..._realAssessments.map((a) => _assessmentDetailCard(a)).toList(),
@@ -776,7 +777,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     final color = _hexColor(a.color);
     return Container(
       margin: const EdgeInsets.only(bottom: 16), padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(20), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -793,9 +794,9 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _listSection('Strengths', a.strengths, Colors.green)),
+              Expanded(child: _listSection('Strengths', a.strengths, ThemedColors.bg(Colors.green))),
               const SizedBox(width: 16),
-              Expanded(child: _listSection('Focus Areas', a.improvements, Colors.orange)),
+              Expanded(child: _listSection('Focus Areas', a.improvements, ThemedColors.bg(Colors.orange))),
             ],
           ),
         ],
@@ -809,7 +810,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       children: [
         Text(title.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color, letterSpacing: 1.1)),
         const SizedBox(height: 8),
-        for (var item in items) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $item', style: const TextStyle(fontSize: 13, color: Color(0xFF4B5563)))),
+        for (var item in items) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $item', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF4B5563))))),
       ],
     );
   }
@@ -853,18 +854,18 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                 childId: childId,
                 contextLine: rec?.reasonShort,
                 metrics: rec?.metrics,
-                color: const Color(0xFF9B7BB3),
+                color: ThemedColors.fg(const Color(0xFF9B7BB3)),
               ),
           ],
         ),
         const SizedBox(height: 6),
         Text(
           _insightHeadline(rec),
-          style: const TextStyle(fontSize: 14, color: Color(0xFF6B7280), height: 1.5),
+          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.5),
         ),
         const SizedBox(height: 16),
         if (childId.isEmpty)
-          const Text('No child profile yet.', style: TextStyle(color: Colors.grey))
+          Text('No child profile yet.', style: TextStyle(color: ThemedColors.fg(Colors.grey)))
         else if (rec == null)
           const Center(child: Padding(
             padding: EdgeInsets.all(24),
@@ -914,8 +915,8 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     final childId = _child?['id']?.toString() ?? '';
 
     if (childId.isEmpty) {
-      return const Text('No child profile yet.',
-          style: TextStyle(color: Colors.grey));
+      return Text('No child profile yet.',
+          style: TextStyle(color: ThemedColors.fg(Colors.grey)));
     }
     if (rec == null) {
       return const Center(child: Padding(
@@ -942,10 +943,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         const Text('Recommendations',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Worked out from saved practice results, and refreshed each time '
           'your child finishes an activity.',
-          style: TextStyle(fontSize: 13, color: Color(0xFF6B7280), height: 1.4),
+          style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.4),
         ),
         const SizedBox(height: 16),
         RecommendationCard(
@@ -957,29 +958,29 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         ),
         if (rec.learningPath.isNotEmpty) ...[
           const SizedBox(height: 22),
-          const Text("YOUR CHILD'S LEARNING PATH",
+          Text("YOUR CHILD'S LEARNING PATH",
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.1,
-                  color: Color(0xFF64748B))),
+                  color: ThemedColors.fg(const Color(0xFF64748B)))),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Skills that need work come first. When nothing is weak, the '
             'most important early-reading skills are next.',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF6B7280), height: 1.4),
+            style: TextStyle(fontSize: 12.5, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.4),
           ),
           const SizedBox(height: 10),
           for (var i = 0; i < rec.learningPath.length; i++)
             _pathStopTile(i + 1, rec.learningPath[i], rec, childId),
         ] else if (others.isNotEmpty) ...[
           const SizedBox(height: 22),
-          const Text('ALSO WORTH SOME PRACTICE',
+          Text('ALSO WORTH SOME PRACTICE',
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.1,
-                  color: Color(0xFF64748B))),
+                  color: ThemedColors.fg(const Color(0xFF64748B)))),
           const SizedBox(height: 10),
           for (final o in others.take(4))
             _rankedSkillTile(o.cast<String, dynamic>(), rec, childId),
@@ -993,18 +994,18 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   Widget _pathStopTile(
       int position, LearningPathStop stop, Recommendation rec, String childId) {
     final accent = switch (stop.kind) {
-      'needs_practice' => const Color(0xFFF97316),
-      'keep_practising' => const Color(0xFF5B9BD5),
-      _ => const Color(0xFF10B981),
+      'needs_practice' => ThemedColors.bg(const Color(0xFFF97316)),
+      'keep_practising' => ThemedColors.bg(const Color(0xFF5B9BD5)),
+      _ => ThemedColors.bg(const Color(0xFF10B981)),
     };
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1026,10 +1027,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text('${stop.activityName}, Level ${stop.levelNumber}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF334155))),
+                            color: ThemedColors.fg(const Color(0xFF334155)))),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
@@ -1047,8 +1048,8 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                 ),
                 const SizedBox(height: 4),
                 Text(stop.reason,
-                    style: const TextStyle(
-                        fontSize: 12.5, color: Color(0xFF6B7280), height: 1.4)),
+                    style: TextStyle(
+                        fontSize: 12.5, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.4)),
               ],
             ),
           ),
@@ -1074,15 +1075,15 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     final attempts = (row['attempts_counted'] as num?)?.toInt() ?? 0;
     final struggling = row['band'] == SkillBands.bandStruggling;
     final accent =
-        struggling ? const Color(0xFFF97316) : const Color(0xFF5B9BD5);
+        struggling ? ThemedColors.bg(const Color(0xFFF97316)) : ThemedColors.bg(const Color(0xFF5B9BD5));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
       ),
       child: Row(
         children: [
@@ -1097,18 +1098,18 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                 Text(
                   (row['skill_display'] as String?) ??
                       SkillTags.displayName(row['skill_tag'] as String?),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF334155)),
+                      color: ThemedColors.fg(const Color(0xFF334155))),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   accuracy == null
                       ? '$attempts tries so far'
                       : '$accuracy% of the last $attempts tries',
-                  style: const TextStyle(
-                      fontSize: 12.5, color: Color(0xFF6B7280)),
+                  style: TextStyle(
+                      fontSize: 12.5, color: ThemedColors.fg(const Color(0xFF6B7280))),
                 ),
               ],
             ),
@@ -1134,11 +1135,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       child: Container(
         width: 60, height: 60,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFFEC4899)]),
+          gradient: LinearGradient(colors: [ThemedColors.bg(const Color(0xFFA855F7)), ThemedColors.bg(const Color(0xFFEC4899))]),
           borderRadius: BorderRadius.circular(30),
-          boxShadow: [BoxShadow(color: const Color(0xFFA855F7).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
+          boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFFA855F7)).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
         ),
-        child: const Icon(Icons.auto_awesome, color: Colors.white, size: 26),
+        child: Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 26),
       ),
     );
   }

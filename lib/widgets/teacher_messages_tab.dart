@@ -3,6 +3,7 @@ import '../screens/teacher/teacher_inbox_screen.dart';
 import '../screens/teacher/teacher_chat_room.dart';
 import '../screens/teacher/broadcast_compose_screen.dart';
 
+import '../theme/themed_colors.dart';
 class TeacherMessagesTab extends StatefulWidget {
   final VoidCallback? onBack;
   final ParentMessage? initialParent;
@@ -208,7 +209,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
       children: [
         // Header
         Container(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
@@ -222,18 +223,18 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                         print('onBack is null: ${widget.onBack == null}');
                         widget.onBack?.call();
                       },
-                      child: const Icon(Icons.arrow_back,
-                          size: 24, color: Color(0xFF9CA3AF)),
+                      child: Icon(Icons.arrow_back,
+                          size: 24, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                     ),
                   if (widget.onBack != null) const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '💬 Messages',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF333333),
+                        color: ThemedColors.fg(const Color(0xFF333333)),
                       ),
                     ),
                   ),
@@ -246,18 +247,18 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1),
+                    color: ThemedColors.bg(const Color(0xFF6366F1)),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add, color: Colors.white, size: 20),
-                      SizedBox(width: 8),
+                      Icon(Icons.add, color: ThemedColors.fg(Colors.white), size: 20),
+                      const SizedBox(width: 8),
                       Text(
                         'New Message',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: ThemedColors.fg(Colors.white),
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
@@ -285,12 +286,12 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: ThemedColors.bg(Colors.white),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: hasUnread
-                            ? const Color(0xFFE0E7FF)
-                            : const Color(0xFFE5E7EB),
+                            ? ThemedColors.line(const Color(0xFFE0E7FF))
+                            : ThemedColors.line(const Color(0xFFE5E7EB)),
                         width: hasUnread ? 2 : 1,
                       ),
                     ),
@@ -301,8 +302,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                           height: 48,
                           decoration: BoxDecoration(
                             color: hasUnread
-                                ? const Color(0xFFE0E7FF)
-                                : const Color(0xFFF3F4F6),
+                                ? ThemedColors.bg(const Color(0xFFE0E7FF))
+                                : ThemedColors.bg(const Color(0xFFF3F4F6)),
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -330,14 +331,14 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                                           fontWeight: hasUnread
                                               ? FontWeight.w700
                                               : FontWeight.w600,
-                                          color: const Color(0xFF333333),
+                                          color: ThemedColors.fg(const Color(0xFF333333)),
                                         ),
                                       ),
                                       Text(
                                         parent['subtitle'],
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
-                                          color: Color(0xFF6B7280),
+                                          color: ThemedColors.fg(const Color(0xFF6B7280)),
                                         ),
                                       ),
                                     ],
@@ -347,8 +348,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: hasUnread
-                                          ? const Color(0xFF6366F1)
-                                          : const Color(0xFF9CA3AF),
+                                          ? ThemedColors.fg(const Color(0xFF6366F1))
+                                          : ThemedColors.fg(const Color(0xFF9CA3AF)),
                                       fontWeight: hasUnread
                                           ? FontWeight.w600
                                           : FontWeight.w500,
@@ -367,8 +368,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                                       style: TextStyle(
                                         fontSize: 14,
                                         color: hasUnread
-                                            ? const Color(0xFF333333)
-                                            : const Color(0xFF9CA3AF),
+                                            ? ThemedColors.fg(const Color(0xFF333333))
+                                            : ThemedColors.fg(const Color(0xFF9CA3AF)),
                                         fontWeight: hasUnread
                                             ? FontWeight.w600
                                             : FontWeight.w400,
@@ -380,17 +381,17 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                                       width: 24,
                                       height: 24,
                                       margin: const EdgeInsets.only(left: 8),
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFF6366F1),
+                                      decoration: BoxDecoration(
+                                        color: ThemedColors.bg(const Color(0xFF6366F1)),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Center(
                                         child: Text(
                                           '${parent['unreadCount']}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
-                                            color: Colors.white,
+                                            color: ThemedColors.fg(Colors.white),
                                           ),
                                         ),
                                       ),
@@ -417,7 +418,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
       children: [
         // Header
         Container(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
@@ -433,18 +434,18 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                     }),
                     child: Container(
                       padding: const EdgeInsets.all(12),
-                      child: const Icon(Icons.arrow_back,
-                          size: 24, color: Color(0xFF2D3748)),
+                      child: Icon(Icons.arrow_back,
+                          size: 24, color: ThemedColors.fg(const Color(0xFF2D3748))),
                     ),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Select Recipient',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF333333),
+                        color: ThemedColors.fg(const Color(0xFF333333)),
                       ),
                     ),
                   ),
@@ -454,16 +455,16 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
               const SizedBox(height: 16),
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
+                  color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
                 ),
                 child: Row(
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12),
                       child: Icon(Icons.search,
-                          size: 20, color: Color(0xFF9CA3AF)),
+                          size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                     ),
                     Expanded(
                       child: TextField(
@@ -487,7 +488,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
         GestureDetector(
           onTap: _toggleSelectAll,
           child: Container(
-            color: const Color(0xFFEFF6FF),
+            color: ThemedColors.bg(const Color(0xFFEFF6FF)),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
@@ -495,16 +496,16 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDBEAFE),
+                    color: ThemedColors.bg(const Color(0xFFDBEAFE)),
                     shape: BoxShape.circle,
                     border: Border.all(
-                        color: const Color(0xFF93C5FD), width: 2),
+                        color: ThemedColors.line(const Color(0xFF93C5FD)), width: 2),
                   ),
-                  child: const Icon(Icons.people,
-                      size: 24, color: Color(0xFF3B82F6)),
+                  child: Icon(Icons.people,
+                      size: 24, color: ThemedColors.fg(const Color(0xFF3B82F6))),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -512,10 +513,10 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                           style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF6366F1))),
+                              color: ThemedColors.fg(const Color(0xFF6366F1)))),
                       Text('Broadcast to entire class',
                           style: TextStyle(
-                              fontSize: 13, color: Color(0xFF6B7280))),
+                              fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),
                 ),
@@ -524,19 +525,19 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                   height: 28,
                   decoration: BoxDecoration(
                     color: _selectAll
-                        ? const Color(0xFF6366F1)
-                        : Colors.white,
+                        ? ThemedColors.bg(const Color(0xFF6366F1))
+                        : ThemedColors.bg(Colors.white),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: _selectAll
-                          ? const Color(0xFF6366F1)
-                          : const Color(0xFFD1D5DB),
+                          ? ThemedColors.line(const Color(0xFF6366F1))
+                          : ThemedColors.line(const Color(0xFFD1D5DB)),
                       width: 2,
                     ),
                   ),
                   child: _selectAll
-                      ? const Icon(Icons.check,
-                      size: 16, color: Colors.white)
+                      ? Icon(Icons.check,
+                      size: 16, color: ThemedColors.fg(Colors.white))
                       : null,
                 ),
               ],
@@ -558,10 +559,10 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 14),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
                         bottom:
-                        BorderSide(color: Color(0xFFF3F4F6))),
+                        BorderSide(color: ThemedColors.line(const Color(0xFFF3F4F6)))),
                   ),
                   child: Row(
                     children: [
@@ -570,12 +571,12 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                         height: 48,
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFFE0E7FF)
-                              : const Color(0xFFF3F4F6),
+                              ? ThemedColors.bg(const Color(0xFFE0E7FF))
+                              : ThemedColors.bg(const Color(0xFFF3F4F6)),
                           shape: BoxShape.circle,
                           border: isSelected
                               ? Border.all(
-                              color: const Color(0xFFC7D2FE),
+                              color: ThemedColors.line(const Color(0xFFC7D2FE)),
                               width: 2)
                               : null,
                         ),
@@ -596,14 +597,14 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                                 fontWeight: isSelected
                                     ? FontWeight.w700
                                     : FontWeight.w600,
-                                color: const Color(0xFF333333),
+                                color: ThemedColors.fg(const Color(0xFF333333)),
                               ),
                             ),
                             Text(
                               parent['subtitle'],
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
-                                  color: Color(0xFF6B7280)),
+                                  color: ThemedColors.fg(const Color(0xFF6B7280))),
                             ),
                           ],
                         ),
@@ -613,19 +614,19 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                         height: 28,
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1)
-                              : Colors.white,
+                              ? ThemedColors.bg(const Color(0xFF6366F1))
+                              : ThemedColors.bg(Colors.white),
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFF6366F1)
-                                : const Color(0xFFD1D5DB),
+                                ? ThemedColors.line(const Color(0xFF6366F1))
+                                : ThemedColors.line(const Color(0xFFD1D5DB)),
                             width: 2,
                           ),
                         ),
                         child: isSelected
-                            ? const Icon(Icons.check,
-                            size: 16, color: Colors.white)
+                            ? Icon(Icons.check,
+                            size: 16, color: ThemedColors.fg(Colors.white))
                             : null,
                       ),
                     ],
@@ -640,16 +641,16 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
         if (_selectedParentIds.isNotEmpty)
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(Colors.white),
+              border: Border(top: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
             ),
             child: GestureDetector(
               onTap: _handleProceedToChat,
               child: Container(
                 height: 56,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1),
+                  color: ThemedColors.bg(const Color(0xFF6366F1)),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -657,15 +658,15 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                   children: [
                     Text(
                       'Write Message (${_selectedParentIds.length} Selected)',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: ThemedColors.fg(Colors.white),
                         fontWeight: FontWeight.w700,
                         fontSize: 16,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward,
-                        color: Colors.white, size: 20),
+                    Icon(Icons.arrow_forward,
+                        color: ThemedColors.fg(Colors.white), size: 20),
                   ],
                 ),
               ),

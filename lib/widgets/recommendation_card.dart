@@ -21,6 +21,7 @@ import '../app_router.dart';
 import '../services/recommendation_api_service.dart';
 import 'why_button.dart';
 
+import '../theme/themed_colors.dart';
 /// How much of the card to draw. The child's home card is deliberately
 /// quieter than the parent's — a 52% accuracy figure belongs on the parent's
 /// dashboard, not on a seven-year-old's home screen.
@@ -51,9 +52,9 @@ class RecommendationCard extends StatelessWidget {
   bool get _isChild => audience == RecommendationAudience.child;
 
   Color get _accent => switch (recommendation.status) {
-        RecommendationStatus.ok => const Color(0xFF6366F1),
-        RecommendationStatus.allMastered => const Color(0xFF10B981),
-        RecommendationStatus.insufficientData => const Color(0xFF9CA3AF),
+        RecommendationStatus.ok => ThemedColors.bg(const Color(0xFF6366F1)),
+        RecommendationStatus.allMastered => ThemedColors.bg(const Color(0xFF10B981)),
+        RecommendationStatus.insufficientData => ThemedColors.fg(const Color(0xFF9CA3AF)),
       };
 
   @override
@@ -62,12 +63,12 @@ class RecommendationCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: ThemedColors.bg(Colors.black).withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -121,10 +122,10 @@ class RecommendationCard extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF333333)),
+                color: ThemedColors.fg(const Color(0xFF333333))),
           ),
         ),
         // The "Why?" button is present in every state, including the ones
@@ -154,8 +155,8 @@ class RecommendationCard extends StatelessWidget {
             ? 'Let\'s work on ${_childFriendly(skill)}.'
             : '${name ?? 'Your child'} would get the most out of practising '
                 '$skill right now.',
-        style: const TextStyle(
-            fontSize: 15, color: Color(0xFF374151), height: 1.5),
+        style: TextStyle(
+            fontSize: 15, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.5),
       ),
       const SizedBox(height: 12),
       _activityChip(),
@@ -168,7 +169,7 @@ class RecommendationCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             recommendation.reasonShort!,
-            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+            style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
           ),
         ],
       ],
@@ -187,8 +188,8 @@ class RecommendationCard extends StatelessWidget {
                   'measurable at the moment — every skill with enough recent '
                   'practice behind it is above the threshold where we\'d '
                   'suggest extra work.',
-          style: const TextStyle(
-              fontSize: 15, color: Color(0xFF374151), height: 1.5),
+          style: TextStyle(
+              fontSize: 15, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.5),
         ),
       ];
 
@@ -200,8 +201,8 @@ class RecommendationCard extends StatelessWidget {
                   'specific. A skill needs a handful of recent tries before '
                   'we\'ll say how it\'s going — that\'s deliberate, so a new '
                   'child is never labelled as struggling on thin evidence.',
-          style: const TextStyle(
-              fontSize: 15, color: Color(0xFF374151), height: 1.5),
+          style: TextStyle(
+              fontSize: 15, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.5),
         ),
       ];
 
@@ -240,7 +241,7 @@ class RecommendationCard extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.insights, size: 15, color: Color(0xFF9CA3AF)),
+        Icon(Icons.insights, size: 15, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
         const SizedBox(width: 7),
         Expanded(
           child: Text(
@@ -248,7 +249,7 @@ class RecommendationCard extends StatelessWidget {
                 ? sentence
                 : '$sentence · last practised '
                     '${DateFormat('MMM d').format(last.toLocal())}',
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7280)),
+            style: TextStyle(fontSize: 12.5, color: ThemedColors.fg(const Color(0xFF6B7280))),
           ),
         ),
       ],
@@ -261,7 +262,7 @@ class RecommendationCard extends StatelessWidget {
     return Text(
       // Shown rather than hidden: stale but honest beats blank.
       'As of ${DateFormat('MMM d, yyyy').format(at.toLocal())}',
-      style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+      style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
     );
   }
 
@@ -280,7 +281,7 @@ class RecommendationCard extends StatelessWidget {
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: _accent,
-          foregroundColor: Colors.white,
+          foregroundColor: ThemedColors.fg(Colors.white),
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 14),
           shape: RoundedRectangleBorder(
@@ -376,9 +377,9 @@ class _CardSkeleton extends StatelessWidget {
       width: double.infinity,
       height: 132,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
       ),
       child: const Center(
         child: SizedBox(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/activity_service.dart';
 import '../services/recommendation_api_service.dart';
 import 'learn_tab.dart' show Activity, Difficulty;
+import '../theme/themed_colors.dart';
 
 /// Full learning-path view.
 ///
@@ -183,7 +184,7 @@ class _MapTabViewState extends State<MapTabView> {
     final completed = path.where((s) => _progressFor(s.activityCode)?.isFullyCleared == true).length;
 
     return Container(
-      color: const Color(0xFFF8F9FC),
+      color: ThemedColors.bg(const Color(0xFFF8F9FC)),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 110),
         child: Center(
@@ -199,6 +200,9 @@ class _MapTabViewState extends State<MapTabView> {
                       onPressed: widget.onBack,
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
                       label: const Text('Back'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: ThemedColors.fg(const Color(0xFF6366F1)),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -227,13 +231,16 @@ class _MapTabViewState extends State<MapTabView> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+        gradient: LinearGradient(
+          colors: [
+            ThemedColors.bg(const Color(0xFF6366F1)),
+            ThemedColors.bg(const Color(0xFF8B5CF6)),
+          ],
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6366F1).withOpacity(.18),
+            color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(.18),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -242,25 +249,28 @@ class _MapTabViewState extends State<MapTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Your Recommended Learning Path',
             style: TextStyle(
-              color: Colors.white,
+              color: ThemedColors.fg(Colors.white),
               fontSize: 22,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'This is the full version of the path shown on Home. The order comes from your recommendation engine and updates as you practise.',
-            style: TextStyle(color: Color(0xFFEDE9FE), height: 1.45),
+            style: TextStyle(
+                color: ThemedColors.fg(const Color(0xFFEDE9FE)), height: 1.45),
           ),
           const SizedBox(height: 18),
           Row(
             children: [
               Text(
                 '$completed/$total completed',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                    color: ThemedColors.fg(Colors.white),
+                    fontWeight: FontWeight.w700),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -269,8 +279,9 @@ class _MapTabViewState extends State<MapTabView> {
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 10,
-                    backgroundColor: Colors.white24,
-                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                    backgroundColor: ThemedColors.bg(Colors.white).withOpacity(0.3),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                        ThemedColors.bg(Colors.white)),
                   ),
                 ),
               ),
@@ -285,21 +296,25 @@ class _MapTabViewState extends State<MapTabView> {
     return Container(
       padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Text('🗺️', style: TextStyle(fontSize: 42)),
-          SizedBox(height: 10),
+          const Text('🗺️', style: TextStyle(fontSize: 42)),
+          const SizedBox(height: 10),
           Text('Your learning path is getting ready',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          SizedBox(height: 6),
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: ThemedColors.fg(const Color(0xFF1F2937)))),
+          const SizedBox(height: 6),
           Text(
             'Complete a little practice and Dyssist will build a personalised path from your learning data.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF6B7280), height: 1.5),
+            style: TextStyle(
+                color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.5),
           ),
         ],
       ),
@@ -311,16 +326,16 @@ class _MapTabViewState extends State<MapTabView> {
     final completed = progress?.isFullyCleared ?? false;
     final recommended = index == 0 || stop.activityCode == widget.recommendedActivityCode;
     final border = recommended
-        ? const Color(0xFF6366F1)
+        ? ThemedColors.line(const Color(0xFF6366F1))
         : completed
-            ? const Color(0xFF10B981)
-            : const Color(0xFFE5E7EB);
+        ? ThemedColors.line(const Color(0xFF10B981))
+        : ThemedColors.line(const Color(0xFFE5E7EB));
 
     final reason = stop.reason.trim().isNotEmpty
         ? stop.reason.trim()
         : (stop.skillDisplay?.trim().isNotEmpty == true
-            ? 'Practise ${stop.skillDisplay}.'
-            : 'Continue practising this skill.');
+        ? 'Practise ${stop.skillDisplay}.'
+        : 'Continue practising this skill.');
 
     return Material(
       color: Colors.transparent,
@@ -330,12 +345,12 @@ class _MapTabViewState extends State<MapTabView> {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ThemedColors.bg(Colors.white),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: border, width: recommended ? 2.5 : 1.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(.045),
+                color: ThemedColors.bg(Colors.black).withOpacity(.045),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -350,10 +365,10 @@ class _MapTabViewState extends State<MapTabView> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: recommended
-                      ? const Color(0xFFEEF2FF)
+                      ? ThemedColors.bg(const Color(0xFFEEF2FF))
                       : completed
-                          ? const Color(0xFFECFDF5)
-                          : const Color(0xFFF8FAFC),
+                      ? ThemedColors.bg(const Color(0xFFECFDF5))
+                      : ThemedColors.bg(const Color(0xFFF8FAFC)),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(_emojiFor[stop.activityCode] ?? '🎲',
@@ -371,32 +386,38 @@ class _MapTabViewState extends State<MapTabView> {
                       children: [
                         Text(
                           '${index + 1}. ${stop.activityName.isEmpty ? activityDisplayName(stop.activityCode) : stop.activityName}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF1F2937),
+                            color: ThemedColors.fg(const Color(0xFF1F2937)),
                           ),
                         ),
                         if (recommended)
-                          _pill('★ Recommended', const Color(0xFFEEF2FF), const Color(0xFF4F46E5)),
+                          _pill(
+                              '★ Recommended',
+                              ThemedColors.bg(const Color(0xFFEEF2FF)),
+                              ThemedColors.fg(const Color(0xFF4F46E5))),
                         if (completed)
-                          _pill('✓ Completed', const Color(0xFFECFDF5), const Color(0xFF059669)),
+                          _pill(
+                              '✓ Completed',
+                              ThemedColors.bg(const Color(0xFFECFDF5)),
+                              ThemedColors.fg(const Color(0xFF059669))),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(
                       '${stop.kindLabel} • Level ${stop.levelNumber}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF6B7280),
+                        color: ThemedColors.fg(const Color(0xFF6B7280)),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       reason,
-                      style: const TextStyle(
-                        color: Color(0xFF6B7280),
+                      style: TextStyle(
+                        color: ThemedColors.fg(const Color(0xFF6B7280)),
                         height: 1.45,
                       ),
                     ),
@@ -404,10 +425,10 @@ class _MapTabViewState extends State<MapTabView> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Padding(
-                padding: EdgeInsets.only(top: 14),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
                 child: Icon(Icons.play_circle_fill_rounded,
-                    color: Color(0xFF6366F1), size: 30),
+                    color: ThemedColors.fg(const Color(0xFF6366F1)), size: 30),
               ),
             ],
           ),
@@ -432,7 +453,9 @@ class _MapTabViewState extends State<MapTabView> {
         width: 3,
         height: 24,
         decoration: BoxDecoration(
-          color: index == 0 ? const Color(0xFF818CF8) : const Color(0xFFDDE3EE),
+          color: index == 0
+              ? ThemedColors.bg(const Color(0xFF818CF8))
+              : ThemedColors.line(const Color(0xFFDDE3EE)),
           borderRadius: BorderRadius.circular(999),
         ),
       ),
