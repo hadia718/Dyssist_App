@@ -18,7 +18,6 @@ String _timeLabel(DateTime? t) {
   return DateFormat.MMMd().format(l);
 }
 
-
 class TeacherMessagesTab extends StatefulWidget {
   final VoidCallback? onBack;
   final String? initialLinkId;
@@ -137,7 +136,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
           TextButton(
               onPressed: () => Navigator.pop(context, true),
               child:
-              Text(yes, style: const TextStyle(color: Color(0xFFEF4444)))),
+              Text(yes, style: TextStyle(color: ThemedColors.fg(Color(0xFFEF4444))))),
         ],
       ),
     );
@@ -203,18 +202,18 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
     return Column(
       children: [
         Container(
-          color: Colors.white,
+          color: ThemedColors.bg(Colors.white),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Row(
             children: [
               if (widget.onBack != null)
                 GestureDetector(
                   onTap: widget.onBack,
-                  child: const Icon(Icons.arrow_back,
-                      size: 24, color: Color(0xFF9CA3AF)),
+                  child: Icon(Icons.arrow_back,
+                      size: 24, color: ThemedColors.fg(Color(0xFF9CA3AF))),
                 ),
               if (widget.onBack != null) const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -222,20 +221,20 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                         style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF333333))),
+                            color: ThemedColors.fg(Color(0xFF333333)))),
                     SizedBox(height: 2),
                     Text('Parents of your students',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: Color(0xFF6B7280))),
+                            color: ThemedColors.fg(Color(0xFF6B7280)))),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        const Divider(height: 1, color: Color(0xFFE5E7EB)),
+        Divider(height: 1, color: ThemedColors.line(Color(0xFFE5E7EB))),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
@@ -254,11 +253,11 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off, size: 40, color: Color(0xFF9CA3AF)),
+            Icon(Icons.cloud_off, size: 40, color: ThemedColors.fg(Color(0xFF9CA3AF))),
             const SizedBox(height: 12),
             Text(_error ?? 'Something went wrong',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF6B7280))),
+                style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
             const SizedBox(height: 16),
             ElevatedButton(onPressed: _load, child: const Text('Try again')),
           ],
@@ -280,18 +279,18 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
             const SizedBox(height: 40),
             const Center(child: Text('💬', style: TextStyle(fontSize: 56))),
             const SizedBox(height: 16),
-            const Text('No parents connected yet',
+            Text('No parents connected yet',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF333333))),
+                    color: ThemedColors.fg(Color(0xFF333333)))),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'When a parent sends you a request it will appear here. Make sure your profile is listed in the parent directory so parents can find you.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 15, height: 1.5, color: Color(0xFF6B7280)),
+                  fontSize: 15, height: 1.5, color: ThemedColors.fg(Color(0xFF6B7280))),
             ),
             const SizedBox(height: 24),
             Center(
@@ -301,8 +300,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                 icon: const Icon(Icons.person_outline),
                 label: const Text('Open my profile'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
-                  foregroundColor: Colors.white,
+                  backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                  foregroundColor: ThemedColors.fg(Colors.white),
                   padding:
                   const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -337,20 +336,20 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
   Widget _sectionLabel(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
     child: Text(text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.8,
-            color: Color(0xFF9CA3AF))),
+            color: ThemedColors.fg(Color(0xFF9CA3AF)))),
   );
 
   BoxDecoration _cardDecoration({Color? border}) => BoxDecoration(
-    color: Colors.white,
+    color: ThemedColors.bg(Colors.white),
     borderRadius: BorderRadius.circular(16),
     border: border == null ? null : Border.all(color: border, width: 2),
     boxShadow: [
       BoxShadow(
-          color: Colors.black.withOpacity(0.06),
+          color: ThemedColors.bg(Colors.black).withOpacity(0.06),
           blurRadius: 8,
           offset: const Offset(0, 2)),
     ],
@@ -385,20 +384,20 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(l.parentName,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF333333))),
+                              color: ThemedColors.fg(Color(0xFF333333)))),
                       const SizedBox(height: 2),
                       Text('wants to connect for ${l.childEmoji} ${l.childName}',
-                          style: const TextStyle(
-                              fontSize: 13, color: Color(0xFF6B7280))),
+                          style: TextStyle(
+                              fontSize: 13, color: ThemedColors.fg(Color(0xFF6B7280)))),
                     ],
                   ),
                 ),
                 Text(_timeLabel(l.createdAt),
-                    style: const TextStyle(
-                        fontSize: 12, color: Color(0xFF9CA3AF))),
+                    style: TextStyle(
+                        fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF)))),
               ],
             ),
             if (l.requestNote != null) ...[
@@ -407,15 +406,15 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
+                  color: ThemedColors.bg(const Color(0xFFF9FAFB)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text('"${l.requestNote}"',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
                         height: 1.4,
                         fontStyle: FontStyle.italic,
-                        color: Color(0xFF4B5563))),
+                        color: ThemedColors.fg(Color(0xFF4B5563)))),
               ),
             ],
             const SizedBox(height: 14),
@@ -425,8 +424,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                   child: OutlinedButton(
                     onPressed: busy ? null : () => _decline(l),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF6B7280),
-                      side: const BorderSide(color: Color(0xFFE2E8F0), width: 2),
+                      foregroundColor: ThemedColors.fg(const Color(0xFF6B7280)),
+                      side: BorderSide(color: ThemedColors.line(Color(0xFFE2E8F0)), width: 2),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
@@ -443,8 +442,8 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                         : () => _respond(l, 'accept',
                         'Connected with ${l.parentName}'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
-                      foregroundColor: Colors.white,
+                      backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                      foregroundColor: ThemedColors.fg(Colors.white),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -496,10 +495,10 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                               fontSize: 16,
                               fontWeight:
                               unread ? FontWeight.w700 : FontWeight.w600,
-                              color: const Color(0xFF333333))),
+                              color: ThemedColors.fg(const Color(0xFF333333)))),
                       Text('Parent of ${l.childEmoji} ${l.childName}',
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF9CA3AF))),
+                          style: TextStyle(
+                              fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF)))),
                       const SizedBox(height: 4),
                       Text(
                           l.lastPreview.isNotEmpty
@@ -522,29 +521,29 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(_timeLabel(l.lastAt),
-                        style: const TextStyle(
-                            fontSize: 12, color: Color(0xFF9CA3AF))),
+                        style: TextStyle(
+                            fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF)))),
                     const SizedBox(height: 6),
                     if (unread)
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444),
+                            color: ThemedColors.bg(const Color(0xFFEF4444)),
                             borderRadius: BorderRadius.circular(999)),
                         child: Text('${l.unreadCount}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white)),
+                                color: ThemedColors.fg(Colors.white))),
                       )
                     else
                       const SizedBox(height: 18),
                   ],
                 ),
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert,
-                      size: 20, color: Color(0xFF9CA3AF)),
+                  icon: Icon(Icons.more_vert,
+                      size: 20, color: ThemedColors.fg(Color(0xFF9CA3AF))),
                   onSelected: (v) {
                     if (v == 'remove') _remove(l);
                   },

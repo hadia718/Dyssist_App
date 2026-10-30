@@ -159,7 +159,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
           TextButton(
               onPressed: () => Navigator.pop(context, true),
               child: Text(yes,
-                  style: const TextStyle(color: Color(0xFFEF4444)))),
+                  style: TextStyle(color: ThemedColors.fg(Color(0xFFEF4444))))),
         ],
       ),
     );
@@ -225,11 +225,11 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
           children: [
             _buildHeader(context),
             Container(
-              color: Colors.white,
+              color: ThemedColors.bg(Colors.white),
               child: TabBar(
                 controller: _tabs,
-                labelColor: const Color(0xFF6366F1),
-                unselectedLabelColor: const Color(0xFF6B7280),
+                labelColor: ThemedColors.fg(const Color(0xFF6366F1)),
+                unselectedLabelColor: ThemedColors.fg(const Color(0xFF6B7280)),
                 indicatorColor: const Color(0xFF6366F1),
                 labelStyle:
                 const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -239,7 +239,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                 ],
               ),
             ),
-            const Divider(height: 1, color: Color(0xFFE5E7EB)),
+            Divider(height: 1, color: ThemedColors.line(Color(0xFFE5E7EB))),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -258,7 +258,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
 
   Widget _buildHeader(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: ThemedColors.bg(Colors.white),
       padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
       child: Row(
         children: [
@@ -275,7 +275,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                   style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(Color(0xFF333333)))),
               SizedBox(height: 2),
               Text('Your child\'s teachers and support team',
                   style: TextStyle(
@@ -296,11 +296,11 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off, size: 40, color: Color(0xFF9CA3AF)),
+            Icon(Icons.cloud_off, size: 40, color: ThemedColors.fg(Color(0xFF9CA3AF))),
             const SizedBox(height: 12),
             Text(_error ?? 'Something went wrong',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF6B7280))),
+                style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
             const SizedBox(height: 16),
             ElevatedButton(onPressed: _load, child: const Text('Try again')),
           ],
@@ -324,18 +324,18 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
             const SizedBox(height: 40),
             const Center(child: Text('🌱', style: TextStyle(fontSize: 56))),
             const SizedBox(height: 16),
-            const Text('Learning independently',
+            Text('Learning independently',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF333333))),
+                    color: ThemedColors.fg(Color(0xFF333333)))),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Your child is not connected to a teacher yet. That is completely fine. You can connect with a teacher whenever you like.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: 15, height: 1.5, color: Color(0xFF6B7280)),
+                  fontSize: 15, height: 1.5, color: ThemedColors.fg(Color(0xFF6B7280))),
             ),
             const SizedBox(height: 24),
             Center(
@@ -344,8 +344,8 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                 icon: const Icon(Icons.search),
                 label: const Text('Find a teacher'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
-                  foregroundColor: Colors.white,
+                  backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                  foregroundColor: ThemedColors.fg(Colors.white),
                   padding:
                   const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -383,11 +383,11 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
   Widget _sectionLabel(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
     child: Text(text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.8,
-            color: Color(0xFF9CA3AF))),
+            color: ThemedColors.fg(Color(0xFF9CA3AF)))),
   );
 
   Widget _linkCard(ChatLink l) {
@@ -401,7 +401,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -412,7 +412,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
+                    color: ThemedColors.bg(Colors.black).withOpacity(0.06),
                     blurRadius: 8,
                     offset: const Offset(0, 2)),
               ],
@@ -433,15 +433,15 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                               fontWeight: l.unreadCount > 0
                                   ? FontWeight.w700
                                   : FontWeight.w600,
-                              color: const Color(0xFF333333))),
+                              color: ThemedColors.fg(const Color(0xFF333333)))),
                       const SizedBox(height: 2),
                       Text(
                           'For ${ChildSummary(id: l.childId, name: l.childName, avatar: l.childAvatar).emoji} ${l.childName}'
                               '${l.teacherSpecialization != null ? ' · ${l.teacherSpecialization}' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF9CA3AF))),
+                          style: TextStyle(
+                              fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF)))),
                       const SizedBox(height: 4),
                       Text(subtitle,
                           maxLines: 1,
@@ -463,21 +463,21 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(_timeLabel(l.lastAt),
-                          style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF9CA3AF))),
+                          style: TextStyle(
+                              fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF)))),
                       const SizedBox(height: 6),
                       if (l.unreadCount > 0)
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444),
+                              color: ThemedColors.bg(const Color(0xFFEF4444)),
                               borderRadius: BorderRadius.circular(999)),
                           child: Text('${l.unreadCount}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.white)),
+                                  color: ThemedColors.fg(Colors.white))),
                         )
                       else
                         const SizedBox(height: 18),
@@ -485,8 +485,8 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                   ),
                 if (l.isAccepted)
                   PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert,
-                        size: 20, color: Color(0xFF9CA3AF)),
+                    icon: Icon(Icons.more_vert,
+                        size: 20, color: ThemedColors.fg(Color(0xFF9CA3AF))),
                     onSelected: (v) {
                       if (v == 'unlink') _unlink(l);
                     },
@@ -518,7 +518,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
               hintText: 'Search by name, specialty or school',
-              prefixIcon: const Icon(Icons.search, color: Color(0xFF9CA3AF)),
+              prefixIcon: Icon(Icons.search, color: ThemedColors.fg(Color(0xFF9CA3AF))),
               suffixIcon: _query.isEmpty
                   ? null
                   : IconButton(
@@ -528,14 +528,14 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                     setState(() => _query = '');
                   }),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: ThemedColors.bg(Colors.white),
               contentPadding: const EdgeInsets.symmetric(vertical: 0),
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  borderSide: BorderSide(color: ThemedColors.line(Color(0xFFE2E8F0)))),
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  borderSide: BorderSide(color: ThemedColors.line(Color(0xFFE2E8F0)))),
             ),
           ),
         ),
@@ -555,8 +555,8 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                         ? 'No teachers have joined the directory yet.'
                         : 'No teachers match your search.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 15, color: Color(0xFF6B7280))),
+                    style: TextStyle(
+                        fontSize: 15, color: ThemedColors.fg(Color(0xFF6B7280)))),
               ],
             )
                 : ListView.builder(
@@ -576,7 +576,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: ThemedColors.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -587,7 +587,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
+                    color: ThemedColors.bg(Colors.black).withOpacity(0.06),
                     blurRadius: 8,
                     offset: const Offset(0, 2)),
               ],
@@ -602,10 +602,10 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(t.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF333333))),
+                              color: ThemedColors.fg(Color(0xFF333333)))),
                       if (t.specialization != null) ...[
                         const SizedBox(height: 2),
                         Text(t.specialization!,
@@ -617,18 +617,18 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                       if (t.school != null) ...[
                         const SizedBox(height: 2),
                         Text(t.school!,
-                            style: const TextStyle(
-                                fontSize: 13, color: Color(0xFF6B7280))),
+                            style: TextStyle(
+                                fontSize: 13, color: ThemedColors.fg(Color(0xFF6B7280)))),
                       ],
                       if (t.qualifications != null) ...[
                         const SizedBox(height: 6),
                         Text(t.qualifications!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 13,
                                 height: 1.3,
-                                color: Color(0xFF6B7280))),
+                                color: ThemedColors.fg(Color(0xFF6B7280)))),
                       ],
                       const SizedBox(height: 8),
                       Wrap(
@@ -644,8 +644,8 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right,
-                    color: Color(0xFF9CA3AF), size: 24),
+                Icon(Icons.chevron_right,
+                    color: ThemedColors.fg(Color(0xFF9CA3AF)), size: 24),
               ],
             ),
           ),
@@ -778,8 +778,8 @@ class _TeacherSheetState extends State<_TeacherSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: ThemedColors.bg(Colors.white),
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SingleChildScrollView(
@@ -793,7 +793,7 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                   width: 48,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
+                      color: ThemedColors.bg(const Color(0xFFE2E8F0)),
                       borderRadius: BorderRadius.circular(999)),
                 ),
               ),
@@ -807,10 +807,10 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(t.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF333333))),
+                                color: ThemedColors.fg(Color(0xFF333333)))),
                         if (t.specialization != null)
                           Text(t.specialization!,
                               style: TextStyle(
@@ -819,8 +819,8 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                                   color: color)),
                         if (t.school != null)
                           Text(t.school!,
-                              style: const TextStyle(
-                                  fontSize: 13, color: Color(0xFF6B7280))),
+                              style: TextStyle(
+                                  fontSize: 13, color: ThemedColors.fg(Color(0xFF6B7280)))),
                       ],
                     ),
                   ),
@@ -829,8 +829,8 @@ class _TeacherSheetState extends State<_TeacherSheet> {
               if (t.bio != null) ...[
                 const SizedBox(height: 16),
                 Text(t.bio!,
-                    style: const TextStyle(
-                        fontSize: 14, height: 1.5, color: Color(0xFF4B5563))),
+                    style: TextStyle(
+                        fontSize: 14, height: 1.5, color: ThemedColors.fg(Color(0xFF4B5563)))),
               ],
               const SizedBox(height: 16),
               if (t.qualifications != null)
@@ -848,17 +848,17 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                         () => _launch(Uri(scheme: 'tel', path: t.phone!), t.phone!)),
               const Divider(height: 32),
               if (!t.acceptingRequests)
-                const Text('This teacher is not accepting new requests right now.',
-                    style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)))
+                Text('This teacher is not accepting new requests right now.',
+                    style: TextStyle(fontSize: 14, color: ThemedColors.fg(Color(0xFF6B7280))))
               else if (widget.children.isEmpty)
-                const Text('Add a child profile first, then you can connect with a teacher.',
-                    style: TextStyle(fontSize: 14, color: Color(0xFF6B7280)))
+                Text('Add a child profile first, then you can connect with a teacher.',
+                    style: TextStyle(fontSize: 14, color: ThemedColors.fg(Color(0xFF6B7280))))
               else ...[
-                  const Text('Connect for which child?',
+                  Text('Connect for which child?',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF333333))),
+                          color: ThemedColors.fg(Color(0xFF333333)))),
                   const SizedBox(height: 8),
                   for (final c in widget.children) _childTile(c),
                   const SizedBox(height: 12),
@@ -869,13 +869,13 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                     decoration: InputDecoration(
                       hintText: 'Add a short note for the teacher (optional)',
                       filled: true,
-                      fillColor: const Color(0xFFF9FAFB),
+                      fillColor: ThemedColors.bg(const Color(0xFFF9FAFB)),
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                          borderSide: BorderSide(color: ThemedColors.line(Color(0xFFE2E8F0)))),
                       enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                          borderSide: BorderSide(color: ThemedColors.line(Color(0xFFE2E8F0)))),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -885,8 +885,8 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                       onPressed:
                       (canRequest && _selected.isNotEmpty && !_sending) ? _send : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
-                        foregroundColor: Colors.white,
+                        backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
+                        foregroundColor: ThemedColors.fg(Colors.white),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
@@ -903,10 +903,10 @@ class _TeacherSheetState extends State<_TeacherSheet> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'The teacher must accept before you can message each other.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF))),
                   ),
                 ],
             ],
@@ -932,11 +932,11 @@ class _TeacherSheetState extends State<_TeacherSheet> {
         }
       }),
       title: Text('${c.emoji}  ${c.name}',
-          style: const TextStyle(fontSize: 15, color: Color(0xFF333333))),
+          style: TextStyle(fontSize: 15, color: ThemedColors.fg(Color(0xFF333333)))),
       subtitle: blocked == null
           ? null
           : Text(blocked,
-          style: const TextStyle(fontSize: 12, color: Color(0xFF10B981))),
+          style: TextStyle(fontSize: 12, color: ThemedColors.fg(Color(0xFF10B981)))),
     );
   }
 
@@ -945,20 +945,20 @@ class _TeacherSheetState extends State<_TeacherSheet> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: const Color(0xFF6366F1)),
+        Icon(icon, size: 20, color: ThemedColors.fg(const Color(0xFF6366F1))),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label,
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF9CA3AF))),
+                  style: TextStyle(
+                      fontSize: 12, color: ThemedColors.fg(Color(0xFF9CA3AF)))),
               Text(value,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       height: 1.4,
-                      color: Color(0xFF333333))),
+                      color: ThemedColors.fg(Color(0xFF333333)))),
             ],
           ),
         ),
@@ -974,18 +974,18 @@ class _TeacherSheetState extends State<_TeacherSheet> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: const Color(0xFF6366F1)),
+              Icon(icon, size: 20, color: ThemedColors.fg(const Color(0xFF6366F1))),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(value,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
-                        color: Color(0xFF2563EB),
+                        color: ThemedColors.fg(Color(0xFF2563EB)),
                         decoration: TextDecoration.underline)),
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy, size: 18, color: Color(0xFF9CA3AF)),
+                icon: Icon(Icons.copy, size: 18, color: ThemedColors.fg(Color(0xFF9CA3AF))),
                 onPressed: () => _copy(value),
               ),
             ],

@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../services/messaging_service.dart';
 import '../../services/supabase_client.dart';
-import '../../theme/themed_colors.dart';
 
+import '../../theme/themed_colors.dart';
 class TeacherProfileScreen extends StatefulWidget {
   const TeacherProfileScreen({super.key});
 
@@ -149,7 +149,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: ThemedColors.bg(const Color(0xFFF0F4F8)),
       body: Column(
         children: [
           _buildHeader(context),
@@ -189,11 +189,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 40, color: Color(0xFFEF4444)),
+            Icon(Icons.error_outline, size: 40, color: ThemedColors.fg(Color(0xFFEF4444))),
             const SizedBox(height: 12),
             Text(_loadError ?? 'Something went wrong',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF6B7280))),
+                style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
             const SizedBox(height: 16),
             ElevatedButton(onPressed: _load, child: const Text('Try again')),
           ],
@@ -202,14 +202,13 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     );
   }
 
-  // ─── Header ───────────────────────────────────────────────
+  // --- Header (purple gradient + white text: intentionally not themed) ---
   Widget _buildHeader(BuildContext context) {
     return Container(
       width: double.infinity,
-      // AFTER (remove the first const only)
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6)), ThemedColors.bg(const Color(0xFFEC4899))],
+          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -244,7 +243,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                   fontWeight: FontWeight.w700,
                   color: ThemedColors.fg(Colors.white))),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'This is what parents see when they look for a teacher',
             style: TextStyle(fontSize: 13, color: Colors.white70),
           ),
@@ -365,7 +364,6 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                     height: 20,
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: Colors.white))
-                // AFTER
                     : Text('Save Changes',
                     style: TextStyle(
                         fontSize: 16,
@@ -400,7 +398,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     );
   }
 
-  // ─── Helpers ──────────────────────────────────────────────
+  // --- Helpers ---
   Widget _card({required String title, required List<Widget> children}) {
     return Container(
       width: double.infinity,
@@ -420,10 +418,10 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF333333))),
+                  color: ThemedColors.fg(Color(0xFF333333)))),
           const SizedBox(height: 20),
           ...children,
         ],
@@ -438,12 +436,12 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
       value: value,
       onChanged: onChanged,
       title: Text(title,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
-              color: Color(0xFF333333))),
+              color: ThemedColors.fg(Color(0xFF333333)))),
       subtitle: Text(subtitle,
-          style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+          style: TextStyle(fontSize: 13, color: ThemedColors.fg(Color(0xFF6B7280)))),
     );
   }
 
@@ -480,18 +478,20 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
           maxLength: maxLength,
           style: TextStyle(
               fontSize: 16,
-              color: readOnly ? const Color(0xFF6B7280) : const Color(0xFF333333)),
+              color: ThemedColors.fg(
+                  readOnly ? const Color(0xFF6B7280) : const Color(0xFF333333))),
           decoration: InputDecoration(
             hintText: hint,
             helperText: helper,
-            hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+            hintStyle: TextStyle(color: ThemedColors.fg(Color(0xFF9CA3AF))),
             contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: border(const Color(0xFFE2E8F0)),
-            enabledBorder: border(const Color(0xFFE2E8F0)),
-            focusedBorder: border(const Color(0xFF6366F1)),
+            border: border(ThemedColors.line(const Color(0xFFE2E8F0))),
+            enabledBorder: border(ThemedColors.line(const Color(0xFFE2E8F0))),
+            focusedBorder: border(ThemedColors.line(const Color(0xFF6366F1))),
             filled: true,
-            fillColor: readOnly ? const Color(0xFFF3F4F6) : Colors.white,
+            fillColor: ThemedColors.bg(
+                readOnly ? const Color(0xFFF3F4F6) : Colors.white),
           ),
         ),
       ],
