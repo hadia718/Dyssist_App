@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../app_router.dart';
+import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/supabase_client.dart';
 
 import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
@@ -15,12 +18,54 @@ class NotificationScreen extends StatefulWidget {
 class _NotificationScreenState extends State<NotificationScreen> {
   List<AppNotification> _notifications = [];
   bool _loading = true;
+  String _role = 'parent';
 
   @override
   void initState() {
     super.initState();
+    _loadRole();
     _fetch();
   }
+
+  Future<void> _loadRole() async {
+    try {
+      final uid = authService.currentUser?.id;
+      if (uid == null) return;
+      final row = await supabase.from('profiles').select('role').eq('id', uid).maybeSingle();
+      if (mounted && row != null) setState(() => _role = (row['role'] as String?) ?? 'parent');
+    } catch (_) {}
+  }
+
+  /// Tapping a notification opens what it is about.
+  ///  - assignment       -> that assignment's card in the parent tracker
+  ///  - assessment_complete -> parent: child detail; teacher: student history
+  Future<void> _open(AppNotification n) async {
+    if (!n.isRead) _markRead(n.id);
+    final m = n.metadata;
+    final childId = m['child_id']?.toString();
+    final childName = m['child_name']?.toString();
+
+    if (n.type == 'assignment') {
+      await Navigator.pushNamed(context, AppRoutes.parentAssignments, arguments: {
+        'childId': childId,
+        'childName': childName,
+        'assignmentId': n.id,
+      });
+    } else if (_role == 'teacher' && childId != null) {
+      await Navigator.pushNamed(context, AppRoutes.studentHistory, arguments: {
+        'studentId': childId,
+        'studentName': childName ?? '',
+      });
+    } else if (n.type == 'assessment_complete') {
+      await Navigator.pushNamed(context, AppRoutes.parentDashboardDetail);
+    }
+    if (mounted) _fetch();
+  }
+
+  bool _opens(AppNotification n) =>
+      n.type == 'assignment' ||
+      n.type == 'assessment_complete' ||
+      (_role == 'teacher' && n.metadata['child_id'] != null);
 
   Future<void> _fetch() async {
     setState(() => _loading = true);
@@ -194,14 +239,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
   // RICH NOTIFICATION CARD
   // ─────────────────────────────────────────
   Widget _notifCard(AppNotification n) {
-    final score      = n.metadata['score'] as int?;
+    final score      = (n.metadata['score'] as num?)?.toInt();
     final assessType = n.metadata['assessment_type'] as String?;
     final riskLevel  = n.metadata['risk_level'] as String?;
-    final accent     = _accentColor(score);
+    final accent     = n.type == 'assignment' ? ThemedColors.bg(const Color(0xFF6366F1)) : _accentColor(score);
     final grade      = _gradeLabel(score);
 
     return GestureDetector(
-      onTap: () => _markRead(n.id),
+      onTap: () => _open(n),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: BoxDecoration(
@@ -238,7 +283,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             color: accent.withOpacity(0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.check_circle_outline_rounded, color: accent, size: 24),
+                          child: Icon(n.type == 'assignment' ? Icons.assignment_outlined : Icons.check_circle_outline_rounded, color: accent, size: 24),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -285,6 +330,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           ),
                       ],
                     ),
+
+                    if (score == null && n.body.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(n.body,
+                          style: TextStyle(fontSize: 13, height: 1.5, color: ThemedColors.fg(const Color(0xFF4A5568)))),
+                    ],
 
                     const SizedBox(height: 14),
 
@@ -373,7 +424,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             ),
                           ],
                         ),
-                        if (!n.isRead)
+                        if (_opens(n))
+                          Text(
+                            n.type == 'assignment' ? 'View assignment →' : 'View details →',
+                            style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6366F1)), fontWeight: FontWeight.w700),
+                          )
+                        else if (!n.isRead)
                           GestureDetector(
                             onTap: () => _markRead(n.id),
                             child: Text(
@@ -396,4 +452,4 @@ class _NotificationScreenState extends State<NotificationScreen> {
       ),
     );
   }
-}
+}

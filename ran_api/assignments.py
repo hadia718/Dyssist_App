@@ -37,10 +37,10 @@ class AuthError(Exception):
     pass
 
 
-def teacher_from_token(access_token: str | None) -> dict[str, Any]:
-    """The signed-in teacher's profile, or AuthError."""
+def _user_id_from_token(access_token: str | None) -> str:
+    """The Supabase user id behind an access token, or AuthError."""
     if not access_token:
-        raise AuthError("Sign in again to manage assignments.")
+        raise AuthError("Sign in again to view assignments.")
     sb = get_supabase()
     base = sb.rest.rsplit("/rest/v1", 1)[0]
     r = httpx.get(
@@ -50,11 +50,36 @@ def teacher_from_token(access_token: str | None) -> dict[str, Any]:
     )
     if r.status_code != 200:
         raise AuthError("Your session has expired. Sign in again.")
-    user_id = r.json().get("id")
+    return r.json().get("id")
+
+
+def teacher_from_token(access_token: str | None) -> dict[str, Any]:
+    """The signed-in teacher's profile, or AuthError."""
+    if not access_token:
+        raise AuthError("Sign in again to manage assignments.")
+    sb = get_supabase()
+    user_id = _user_id_from_token(access_token)
     rows = sb.select("profiles", {"select": "id,role,full_name", "id": f"eq.{user_id}"})
     if not rows or rows[0].get("role") != "teacher":
         raise AuthError("Only teachers can manage assignments.")
     return rows[0]
+
+
+def _is_teacher(user_id: str) -> bool:
+    rows = get_supabase().select("profiles", {"select": "id,role", "id": f"eq.{user_id}"})
+    return bool(rows) and rows[0].get("role") == "teacher"
+
+
+def assert_child_access(access_token: str | None, child_id: str) -> None:
+    """Only the child's own parent (or a teacher) may read their assignments."""
+    user_id = _user_id_from_token(access_token)
+    rows = get_supabase().select(
+        "children", {"select": "id,parent_id", "id": f"eq.{child_id}"})
+    if rows and rows[0].get("parent_id") == user_id:
+        return
+    if _is_teacher(user_id):
+        return
+    raise AuthError("You can only view your own child's assignments.")
 
 
 def all_children() -> list[dict[str, Any]]:
@@ -200,6 +225,7 @@ def _to_api(row: dict[str, Any], done: bool) -> dict[str, Any]:
         "id": row["id"],
         "child_id": m.get("child_id"),
         "child_name": m.get("child_name"),
+        "teacher_name": m.get("teacher_name"),
         "activity_code": m.get("activity_code"),
         "level_number": m.get("level_number") or 1,
         "note": m.get("note"),
@@ -252,6 +278,45 @@ def for_child(child_id: str) -> list[dict[str, Any]]:
         },
     )
     return [a for a in _with_done(rows) if not a["is_done"]]
+
+
+def all_for_child(child_id: str) -> list[dict[str, Any]]:
+    """Every assignment for a child (pending AND done), newest first.
+
+    This is what the parent's assignment tracker shows; for_child() above
+    only returns what is still to do, for the child's Today's Challenge.
+    """
+    rows = get_supabase().select(
+        "notifications",
+        {
+            "select": "id,created_at,metadata",
+            "type": f"eq.{TYPE}",
+            "metadata->>child_id": f"eq.{child_id}",
+            "order": "created_at.desc",
+        },
+    )
+    items = _with_done(rows)
+    items.sort(key=lambda a: a["created_at"], reverse=True)
+    return items
+
+
+def get_one(access_token: str | None, assignment_id: str) -> dict[str, Any]:
+    """One assignment, for a notification deep link. Parent of the child
+    (the notification recipient) or a teacher only."""
+    user_id = _user_id_from_token(access_token)
+    rows = get_supabase().select(
+        "notifications",
+        {
+            "select": "id,created_at,recipient_id,metadata",
+            "id": f"eq.{assignment_id}",
+            "type": f"eq.{TYPE}",
+        },
+    )
+    if not rows:
+        raise LookupError("Assignment not found.")
+    if rows[0].get("recipient_id") != user_id and not _is_teacher(user_id):
+        raise AuthError("You can only view your own child's assignments.")
+    return _with_done(rows)[0]
 
 
 def mark_done(assignment_id: str, child_id: str) -> None:

@@ -81,6 +81,7 @@ import 'screens/teacher/teacher_profile_screen.dart';
 import 'screens/teacher/teacher_settings_screen.dart';
 import 'screens/teacher/create_assignment_screen.dart';
 import 'screens/teacher/assignment_details_screen.dart';
+import 'widgets/assignments_detail_view.dart';
 import 'screens/teacher/submissions_tracker_screen.dart';
 import 'screens/teacher/student_work_screen.dart';
 import 'screens/teacher/student_history_screen.dart';
@@ -142,6 +143,8 @@ class AppRoutes {
   static const String parentDashboardDetail  = '/parent/dashboard-detail';
   static const String progressDashboard      = '/parent/progress';
   static const String activitiesReport       = '/parent/activities-report';
+  /// Parent assignment tracker. Args: {childId, childName, assignmentId?}
+  static const String parentAssignments      = '/parent/assignments';
   static const String parentSideNav          = '/parent/side-nav';
 
   // Teacher role
@@ -683,6 +686,18 @@ class AppRouter {
       case AppRoutes.activitiesReport:
         return _route(const ActivitiesReportScreen(), settings);
 
+      case AppRoutes.parentAssignments:
+        final aArgs = settings.arguments as Map<String, dynamic>? ?? {};
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (context) => AssignmentsDetailView(
+            onBack: () => Navigator.pop(context),
+            childId: aArgs['childId']?.toString(),
+            childName: aArgs['childName']?.toString(),
+            initialAssignmentId: aArgs['assignmentId']?.toString(),
+          ),
+        );
+
       case AppRoutes.parentSideNav:
         return PageRouteBuilder(
           settings: settings,
@@ -1035,4 +1050,4 @@ class AppRouter {
           ),
         ),
       );
-}
+}

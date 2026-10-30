@@ -1404,3 +1404,37 @@ def child_assignments(child_id: str):
             status_code=500,
             detail=f"Lookup failed: {e}"
         )
+
+
+
+@app.get("/assignments/parent/{child_id}")
+def parent_child_assignments(
+    child_id: str,
+    authorization: str | None = Header(default=None),
+):
+    """Every assignment (pending + done) for the parent's tracker."""
+    try:
+        assignments.assert_child_access(_bearer(authorization), child_id)
+        return assignments.all_for_child(child_id)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/assignments/detail/{assignment_id}")
+def assignment_detail(
+    assignment_id: str,
+    authorization: str | None = Header(default=None),
+):
+    """One assignment, for notification deep links."""
+    try:
+        return assignments.get_one(_bearer(authorization), assignment_id)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")

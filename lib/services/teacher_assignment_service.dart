@@ -47,6 +47,8 @@ class TeacherAssignment {
   final String? submissionUrl;
   final String? submissionName;
   final DateTime? submittedAt;
+  final DateTime? completedAt;
+  final String? teacherName;
 
   const TeacherAssignment({
     required this.id,
@@ -67,6 +69,8 @@ class TeacherAssignment {
     this.submissionUrl,
     this.submissionName,
     this.submittedAt,
+    this.completedAt,
+    this.teacherName,
   });
 
   factory TeacherAssignment.fromJson(Map<String, dynamic> j) {
@@ -93,6 +97,8 @@ class TeacherAssignment {
       submissionUrl: j['submission_url']?.toString(),
       submissionName: j['submission_name']?.toString(),
       submittedAt: DateTime.tryParse(j['submitted_at']?.toString() ?? ''),
+      completedAt: DateTime.tryParse(j['completed_at']?.toString() ?? ''),
+      teacherName: j['teacher_name']?.toString(),
     );
   }
 
@@ -111,6 +117,14 @@ class TeacherAssignment {
 
   /// The teacher's title if they gave one, else the game and level.
   String get displayTitle => title ?? activityLabel;
+
+  /// Past its due date (end of that day) and still not done.
+  bool get isOverdue {
+    final d = dueDate;
+    if (isDone || d == null) return false;
+    final endOfDay = DateTime(d.year, d.month, d.day, 23, 59, 59);
+    return DateTime.now().isAfter(endOfDay);
+  }
 }
 
 /// One finished game, for a student's Recent Activity.
@@ -347,6 +361,40 @@ class TeacherAssignmentService {
       debugPrint('[TeacherAssignments] pending load failed: $e');
     }
     return const [];
+  }
+
+  /// Every assignment for a child, pending AND done, newest first. This
+  /// is the parent's tracker. Throws a readable message on failure so the
+  /// screen can show an error instead of looking empty.
+  static Future<List<TeacherAssignment>> allForChild(String childId) async {
+    final r = await http
+        .get(_uri('/assignments/parent/$childId'), headers: _authHeaders)
+        .timeout(_timeout);
+    if (r.statusCode != 200) {
+      debugPrint('[TeacherAssignments] parent list: ${_detail(r)}');
+      throw Exception(_detail(r));
+    }
+    return [
+      for (final j in jsonDecode(r.body) as List)
+        TeacherAssignment.fromJson(j as Map<String, dynamic>),
+    ];
+  }
+
+  /// One assignment by id (a notification's id), for deep links. Null if
+  /// it was deleted or the caller may not see it.
+  static Future<TeacherAssignment?> byId(String assignmentId) async {
+    try {
+      final r = await http
+          .get(_uri('/assignments/detail/$assignmentId'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return TeacherAssignment.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+      }
+      debugPrint('[TeacherAssignments] detail: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] detail failed: $e');
+    }
+    return null;
   }
 
   /// The child's "Mark as completed" for a file/link assignment.

@@ -442,7 +442,9 @@ List<_ScoreUnit> _buildScoreUnits(
       for (var i = 0; i < chars.length; i++) {
         final lookup = upper ? chars[i].toUpperCase() : chars[i];
         final strokes = shapeMap[lookup];
-        if (strokes == null || strokes.isEmpty) continue;
+        // Missing shape: drop the whole word rather than silently shortening
+        // it ("frog" -> "fro").
+        if (strokes == null || strokes.isEmpty) return const [];
         cells.add(_Cell(
           char: lookup,
           strokes: strokes,
@@ -549,6 +551,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   final List<List<Offset>> _completedTrailStrokes = [];
   List<Offset> _guideSamples = [];
   Timer? _autoSubmitTimer;
+  int _lastHapticMs = 0;
   final Stopwatch _cellStopwatch = Stopwatch();
 
   late final AnimationController _demoAnim;
@@ -662,6 +665,31 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   }
 
   Future<void> _finishSession() async {
+    // Practice Mode must never touch quest data (session rows, adaptive
+    // difficulty, recommendations) — go straight to practice results.
+    if (_isPracticeMode) {
+      if (!mounted) return;
+      setState(() {
+        _isEvaluating = false;
+        _screen = 3;
+      });
+      return;
+    }
+    try {
+      await _finishQuestSession();
+    } catch (e, st) {
+      debugPrint('Letter Trace: failed to save session: $e\n$st');
+      // Never leave the child stuck on the last item — show results anyway.
+      if (mounted) {
+        setState(() {
+          _isEvaluating = false;
+          _screen = 3;
+        });
+      }
+    }
+  }
+
+  Future<void> _finishQuestSession() async {
     final thresholds =
         LetterTraceStorageService.categoryPassThresholds[_activeLevel] ?? {};
     var allCategoriesPassed = true;
@@ -702,7 +730,10 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     }
 
     if (mounted) {
-      setState(() => _screen = 3);
+      setState(() {
+        _isEvaluating = false;
+        _screen = 3;
+      });
       context.read<CompanionController>().updateScreenContext({
         'screen': 'letter_trace_results',
         'level': _activeLevel,
@@ -715,8 +746,9 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
 
   // ── Quest scaffold fade (full -> dots -> blank across the level) ────
 
-  /// Roughly 40% Full / 30% Dots / 30% Blank across the level's scored
-  /// units, based on how far into `_units` the child currently is.
+  /// Level 1: 30% Full / 30% Dots / 40% Blank across the level's scored
+  /// units. Levels 2 and 3: first half Dots, second half Blank (no Full).
+  /// Based on how far into `_units` the child currently is.
   /// Practice Mode ignores this — the child picks the mode by hand there.
   TraceScaffoldMode _questScaffoldForCurrentUnit() {
     if (_units.isEmpty) return TraceScaffoldMode.full;
@@ -861,7 +893,9 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       // sparser SUBSET of these same points (see `_SandTracePainter`)
       // rather than a separately-generated set, so the two visual modes
       // always agree on where the "real" letter is.
-      const double targetSpacing = 11.0;
+      // Stroke data is normalized to 0..1, so spacing must be too
+      // (11px on a ~400px canvas).
+      const double targetSpacing = 11.0 / 400.0;
       final metrics = path.computeMetrics().toList();
       for (final metric in metrics) {
         if (metric.length == 0) continue;
@@ -915,10 +949,14 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     // Light haptic tick whenever the finger is genuinely near the guide —
     // "conducive to writing acquisition" per the design doc's research
     // grounding, standing in for the missing physical texture.
-    for (final g in _guideSamples) {
-      if ((g - norm).distance < _tolerance * 0.6) {
-        HapticFeedback.selectionClick();
-        break;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (nowMs - _lastHapticMs > 80) {
+      for (final g in _guideSamples) {
+        if ((g - norm).distance < _tolerance * 0.6) {
+          HapticFeedback.selectionClick();
+          _lastHapticMs = nowMs;
+          break;
+        }
       }
     }
   }
@@ -932,7 +970,14 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     }
 
     // In blank mode we don't have stroke limits, so wait 1.5s for them to finish
-    final delay = _scaffoldMode == TraceScaffoldMode.blank ? 1500 : 550;
+    // If the letter has more strokes than the child has drawn so far, give
+    // them time to reposition for the next stroke (E, F, H, A, T...).
+    final expectedStrokes = _units[_unitIdx].cells[_cellIdx].strokes.length;
+    final moreStrokesExpected = _completedTrailStrokes.length < expectedStrokes;
+    final delay = (_scaffoldMode == TraceScaffoldMode.blank ||
+        moreStrokesExpected)
+        ? 1500
+        : 600;
 
     // Debounce: give the child a beat in case they lift between strokes of
     // a multi-stroke letter, then auto-evaluate.
@@ -940,8 +985,23 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     _autoSubmitTimer = Timer(Duration(milliseconds: delay), _evaluateAttempt);
   }
 
+  // Bumped whenever the child leaves the play screen so any in-flight
+  // evaluation knows to stop.
+  int _evalEpoch = 0;
+
+  void _backFromPlay() {
+    _autoSubmitTimer?.cancel();
+    _evalEpoch++;
+    setState(() {
+      _isEvaluating = false;
+      _screen = _isPracticeMode ? 4 : 1;
+    });
+  }
+
   Future<void> _evaluateAttempt() async {
+    if (!mounted) return;
     if (_completedTrailStrokes.isEmpty || _guideSamples.isEmpty) return;
+    final epoch = _evalEpoch;
 
     setState(() => _isEvaluating = true);
 
@@ -1021,10 +1081,12 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       usedHint: _usedHintThisCell,
       responseTimeMs: _cellStopwatch.elapsedMilliseconds,
     );
+    if (!mounted || epoch != _evalEpoch) return;
 
     if (passed) {
       context.read<CompanionController>().reportCorrectAnswer();
       await _playChime(success: true);
+      if (!mounted || epoch != _evalEpoch) return;
       _overallStreak++;
       if (unit.requiresMasteryGate) {
         _cellStreak++;
@@ -1054,6 +1116,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     } else {
       context.read<CompanionController>().reportWrongAnswer();
       await _playChime(success: false);
+      if (!mounted || epoch != _evalEpoch) return;
       _overallStreak = 0;
       _cellStreak = 0;
       _missStreak++;
@@ -1079,6 +1142,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       if (_missStreak == 3) {
         _usedHintThisCell = true;
         await _playSlowDemo();
+        if (!mounted || epoch != _evalEpoch) return;
       }
       setState(() {
         _feedbackMessage = "Let's try that again!";
@@ -1105,6 +1169,22 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
         _categoryCorrect[unit.scoreCategory] =
             (_categoryCorrect[unit.scoreCategory] ?? 0) + 1;
       }
+      // Reset the failure flag only when moving to a NEW unit (word), so a
+      // failed letter still counts against its word.
+      _unitFailed = false;
+      if (_unitIdx + 1 >= _units.length) {
+        // Last item: don't advance past the end (the play screen would
+        // rebuild with an out-of-range index). Keep _isEvaluating true so
+        // the child can't draw while the session saves.
+        _cellStreak = 0;
+        _missStreak = 0;
+        _cellAttempts = 0;
+        _usedHintThisCell = false;
+        _showFullGuideOverride = false;
+        if (!mounted) return;
+        _finishSession();
+        return;
+      }
       _unitIdx++;
       _cellIdx = 0;
     } else {
@@ -1114,7 +1194,6 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     _cellStreak = 0;
     _missStreak = 0;
     _cellAttempts = 0;
-    _unitFailed = false;
     _usedHintThisCell = false;
     // A brand-new cell shows the guide at whatever the session's current
     // fade level is (full on Level 1, progressively fainter on 2/3 as
@@ -1125,10 +1204,6 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     if (!mounted) return;
     setState(() => _isEvaluating = false);
 
-    if (_unitIdx >= _units.length) {
-      _finishSession();
-      return;
-    }
     _prepareCurrentCell();
   }
 
@@ -1844,7 +1919,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       return Column(
         children: [
           _topBar('Letter Trace',
-              onBack: () => setState(() => _screen = _isPracticeMode ? 4 : 1)),
+              onBack: _backFromPlay),
           Expanded(
             child: Center(
               child: Padding(
@@ -1883,7 +1958,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       return Column(
         children: [
           _topBar('Letter Trace',
-              onBack: () => setState(() => _screen = _isPracticeMode ? 4 : 1)),
+              onBack: _backFromPlay),
           const Expanded(
             child: Center(
               child: Padding(
@@ -1900,6 +1975,9 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       );
     }
 
+    if (_unitIdx >= _units.length) {
+      return const Center(child: CircularProgressIndicator(color: _glow));
+    }
     final unit = _units[_unitIdx];
     final cell = unit.cells[_cellIdx];
 
@@ -1909,7 +1987,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       children: [
         _buildOceanTopBar(
           _isPracticeMode ? 'Practice Mode' : 'Level $_activeLevel',
-          onBack: () => setState(() => _screen = _isPracticeMode ? 4 : 1),
+          onBack: _backFromPlay,
         ),
         if (unit.parentSentenceLabel.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -2228,8 +2306,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: () =>
-                      setState(() => _screen = _isPracticeMode ? 4 : 1),
+                  onPressed: _backFromPlay,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _glow,
                     padding: const EdgeInsets.symmetric(

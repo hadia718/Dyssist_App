@@ -15,6 +15,7 @@ import '../../services/supabase_client.dart';
 import '../../providers/accessibility_provider.dart';
 import '../../services/child_service.dart';
 import '../../services/parent_dashboard_service.dart';
+import '../../services/teacher_assignment_service.dart';
 
 import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
@@ -40,9 +41,10 @@ class _Assessment {
   final int progress;
   final String date;
   final String status;
-  final int aiScore;
+  final int? aiScore;
   final int aiMaxScore;
   final String timeSpent;
+  final String? note;
   const _Assessment({
     required this.name,
     required this.progress,
@@ -51,6 +53,7 @@ class _Assessment {
     required this.aiScore,
     required this.aiMaxScore,
     required this.timeSpent,
+    this.note,
   });
 }
 
@@ -126,6 +129,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   bool _isLoading = true;
   Map<String, dynamic>? _child;
   List<_Assessment> _realAssessments = [];
+  List<TeacherAssignment> _assignments = [];
+  String? _assignmentsError;
   List<_SkillPoint> _skillsData = const [];
   List<_ActivityTime> _activityTimeData = const [];
   List<_Achievement> _achievements = const [];
@@ -167,7 +172,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     setState(() => _isLoading = true);
     try {
       final user = authService.currentUser;
-      if (user == null) return;
+      if (user == null) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
 
       final childData = await ParentDashboardService.resolveChild();
       if (childData == null) {
@@ -189,7 +197,16 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         end: range.end,
       );
 
-      // Assessment-card cleanup is kept for Phase 5.
+      // Real teacher assignments (pending + done) for the tracker card.
+      // A failure shows an error on the card instead of a fake empty list.
+      List<TeacherAssignment> assignments = [];
+      String? assignmentsError;
+      try {
+        assignments = await TeacherAssignmentService.allForChild(childData['id'].toString());
+      } catch (e) {
+        assignmentsError = e.toString().replaceFirst('Exception: ', '');
+      }
+
       final summary = await dashboardDataService.getChildAssessmentSummary(childData['id']);
 
       // 3. Map to UI models
@@ -270,10 +287,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
 
         assessments.add(_Assessment(
           name: 'Writing Quest',
-          progress: w['risk_level'] == 'Low Risk' ? 100 : 50,
+          progress: ((w['final_score'] as num?)?.toInt() ?? 0).clamp(0, 100),
           date: date,
           status: 'Completed',
-          aiScore: (w['final_score'] as num?)?.toInt() ?? 0,
+          note: w['risk_level']?.toString(),
+          aiScore: (w['final_score'] as num?)?.toInt(),
           aiMaxScore: 100,
           timeSpent: durationS > 60
               ? '${(durationS / 60).toStringAsFixed(1)} min'
@@ -285,6 +303,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       if (mounted) {
         setState(() {
           _realAssessments = assessments;
+          _assignments = assignments;
+          _assignmentsError = assignmentsError;
           _skillsData = [for (final p in overview.chart) _SkillPoint(p.label, p.performance, p.practiceMinutes)];
           _activityTimeData = [
             for (var i = 0; i < overview.activityTimes.length; i++)
@@ -323,11 +343,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   }
   void _goChildDetail() => Navigator.pushNamed(context, AppRoutes.parentDashboardDetail);
   void _goTeacherChat() => Navigator.pushNamed(context, AppRoutes.teacherDirectory);
-  void _goAssignments() => Navigator.push(context, MaterialPageRoute(builder: (_) => AssignmentsDetailView(
-    onBack: () => Navigator.pop(context),
-    childId: childService.currentChild?['id']?.toString(),
-    childName: childService.currentChild?['name']?.toString(),
-  )));
+  /// Opens the assignment tracker; with [assignmentId] it lands on that card.
+  void _goAssignments([String? assignmentId]) {
+    final child = _child ?? childService.currentChild;
+    Navigator.pushNamed(context, AppRoutes.parentAssignments, arguments: {
+      'childId': child?['id']?.toString(),
+      'childName': child?['name']?.toString(),
+      'assignmentId': assignmentId,
+    }).then((_) {
+      if (mounted) _fetchData();
+    });
+  }
   void _goActivitiesReport() => Navigator.pushNamed(context, AppRoutes.activitiesReport);
   void _goSideNav() => Navigator.pushNamed(context, AppRoutes.parentSideNav);
 
@@ -362,6 +388,8 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
                   _buildMilestoneCard(),
                   const SizedBox(height: 16),
                   _buildAssignmentsCard(),
+                  const SizedBox(height: 16),
+                  _buildAssessmentsCard(),
                 ],
               ),
             ),
@@ -655,20 +683,49 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     );
   }
 
+  /// Open work first (overdue, then soonest due), finished work after.
+  List<TeacherAssignment> get _sortedAssignments {
+    final list = [..._assignments];
+    int rank(TeacherAssignment a) => a.isDone ? 2 : (a.isOverdue ? 0 : 1);
+    list.sort((a, b) {
+      final r = rank(a).compareTo(rank(b));
+      if (r != 0) return r;
+      if (!a.isDone) {
+        final ad = a.dueDate ?? DateTime(2100), bd = b.dueDate ?? DateTime(2100);
+        return ad.compareTo(bd);
+      }
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return list;
+  }
+
   Widget _buildAssignmentsCard() {
+    final open = _assignments.where((a) => !a.isDone).length;
+    final overdue = _assignments.where((a) => a.isOverdue).length;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3E8)), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [Icon(_showAchievements ? Icons.emoji_events : Icons.description_outlined, color: ThemedColors.fg(const Color(0xFFF97316)), size: 20), const SizedBox(width: 8), Expanded(child: Text(_showAchievements ? 'Recent Achievements' : "Today's Assignments 📘", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))), Switch(value: _showAchievements, onChanged: (v) => setState(() => _showAchievements = v), activeColor: ThemedColors.bg(const Color(0xFFF97316)))]),
-          const SizedBox(height: 16),
+          Row(children: [Icon(_showAchievements ? Icons.emoji_events : Icons.description_outlined, color: ThemedColors.fg(const Color(0xFFF97316)), size: 20), const SizedBox(width: 8), Expanded(child: Text(_showAchievements ? 'Recent Achievements' : 'Assignments 📘', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))), Switch(value: _showAchievements, onChanged: (v) => setState(() => _showAchievements = v), activeColor: ThemedColors.bg(const Color(0xFFF97316)))]),
+          if (!_showAchievements && _assignments.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                open == 0 ? 'All caught up' : '$open to do${overdue > 0 ? ' · $overdue overdue' : ''}',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(overdue > 0 ? const Color(0xFFEF4444) : const Color(0xFF6B7280))),
+              ),
+            ),
+          const SizedBox(height: 12),
           if (!_showAchievements) ...[
-            if (_realAssessments.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No assessments completed yet', style: TextStyle(color: ThemedColors.fg(Colors.grey)))))
-            else ..._realAssessments.take(3).map((a) => _assessmentTile(a)),
+            if (_assignmentsError != null)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child: Text('Could not load assignments.\n$_assignmentsError', textAlign: TextAlign.center, style: TextStyle(color: ThemedColors.fg(Colors.grey)))))
+            else if (_assignments.isEmpty)
+              Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No assignments from the teacher yet', style: TextStyle(color: ThemedColors.fg(Colors.grey)))))
+            else ..._sortedAssignments.take(3).map(_assignmentTile),
             const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: TextButton(onPressed: _goAssignments, child: Text('View All Assignments →', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500)))),
+            SizedBox(width: double.infinity, child: TextButton(onPressed: () => _goAssignments(), child: Text('View All Assignments →', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500)))),
           ] else ...[
             if (_achievements.isEmpty)
               const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No achievements earned yet', style: TextStyle(color: Colors.grey))))
@@ -676,6 +733,63 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
               ..._achievements.map((a) => _achievementTile(a)),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: TextButton(onPressed: _goActivitiesReport, child: Text('View All Activities →', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500)))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _assignmentTile(TeacherAssignment a) {
+    final color = a.isDone ? const Color(0xFF10B981) : (a.isOverdue ? const Color(0xFFEF4444) : const Color(0xFF6366F1));
+    final label = a.isDone ? 'Done' : (a.isOverdue ? 'Overdue' : 'To do');
+    final due = a.dueDate == null ? null : 'Due ${DateFormat('MMM d').format(a.dueDate!)}';
+    return GestureDetector(
+      onTap: () => _goAssignments(a.id),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: ThemedColors.bg(Colors.white), borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))]),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(a.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF2D3748)))),
+                  const SizedBox(height: 4),
+                  Text([if (!a.isMaterialOnly) a.activityLabel, if (due != null) due].join(' · '), style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(20)),
+              child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(color))),
+            ),
+            Icon(Icons.chevron_right, size: 20, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Baseline assessment results. These used to sit under "Today's
+  /// Assignments", which made assessments look like homework.
+  Widget _buildAssessmentsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEFF6FF)), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [Icon(Icons.fact_check_outlined, color: ThemedColors.fg(const Color(0xFF3B82F6)), size: 20), const SizedBox(width: 8), Expanded(child: Text('Latest Assessment Results', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))))]),
+          const SizedBox(height: 16),
+          if (_realAssessments.isEmpty)
+            Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No assessments completed yet', style: TextStyle(color: ThemedColors.fg(Colors.grey)))))
+          else ...[
+            ..._realAssessments.map(_assessmentTile),
+            SizedBox(width: double.infinity, child: TextButton(onPressed: _goChildDetail, child: Text('View Full Report →', style: TextStyle(fontSize: 15, color: ThemedColors.fg(const Color(0xFF5B9BD5)), fontWeight: FontWeight.w500)))),
           ],
         ],
       ),
@@ -694,9 +808,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           const SizedBox(height: 8),
           ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: a.progress / 100, minHeight: 10, backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)), valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF5B9BD5))))),
           const SizedBox(height: 8),
-          Text('AI Score: ${a.aiScore}/${a.aiMaxScore}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+          Text(a.aiScore == null ? 'Score: pending' : 'Score: ${a.aiScore}/${a.aiMaxScore}${a.note == null ? '' : ' · ${a.note}'}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           const SizedBox(height: 2),
-          Text('Time: ${a.timeSpent}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+          Text('${a.date} · Time: ${a.timeSpent}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         ],
       ),
     );
@@ -777,4 +891,4 @@ class _LineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LineChartPainter old) => false;
-}
+}

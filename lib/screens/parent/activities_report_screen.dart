@@ -3,7 +3,7 @@ import '../../services/child_service.dart';
 import '../../theme/app_theme.dart';
 import '../../services/activity_report_service.dart';
 import '../../services/parent_dashboard_service.dart';
-import '../../widgets/assignments_detail_view.dart';
+import '../../app_router.dart';
 
 import '../../theme/themed_colors.dart';
 // ─────────────────────────────────────────
@@ -191,16 +191,16 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                 fontSize: 14, color: ThemedColors.fg(const Color(0xFF718096)))),
         const SizedBox(height: 12),
         ElevatedButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AssignmentsDetailView(
-                onBack: () => Navigator.pop(context),
-                childId: childService.currentChild?['id']?.toString(),
-                childName: childService.currentChild?['name']?.toString(),
-              ),
-            ),
-          ),
+          onPressed: () async {
+            // currentChild is in-memory only; re-resolve it so a refreshed
+            // session doesn't open the tracker with no child.
+            final child = childService.currentChild ?? await ParentDashboardService.resolveChild();
+            if (!context.mounted) return;
+            Navigator.pushNamed(context, AppRoutes.parentAssignments, arguments: {
+              'childId': child?['id']?.toString(),
+              'childName': child?['name']?.toString(),
+            });
+          },
           style: ElevatedButton.styleFrom(
             backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
             shape: RoundedRectangleBorder(
