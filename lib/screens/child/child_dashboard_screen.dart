@@ -12,10 +12,16 @@ import '../../widgets/learn_tab.dart';
 import '../../widgets/map_tab.dart';
 import '../../widgets/rewards_tab.dart';
 import '../../widgets/profile_tab.dart';
+import '../../widgets/audio_settings_sheet.dart';
 import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
 import '../../services/child_service.dart';
+import '../../services/child_preferences_service.dart';
+import '../../services/word_audio_service.dart';
+import '../../services/tts_service.dart';
+import '../../services/child_dashboard_service.dart';
+import '../../services/achievement_service.dart';
 import '../../services/recommendation_api_service.dart';
 import '../../services/teacher_assignment_service.dart';
 import '../../services/auth_service.dart';
@@ -54,9 +60,17 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   bool _pinLoaded = false;
   String _selectedCategory = 'All';
 
-  int _level = 5;
-  int _points = 1250;
-  int _streak = 5;
+  int _level = 1;
+  int _points = 0;
+  int _streak = 0;
+  double _levelProgress = 0;
+  int _pointsToNextLevel = ChildDashboardService.pointsPerLevel;
+  int _activitiesThisWeek = 0;
+  int _learningMinutesThisWeek = 0;
+  List<bool> _activeWeekDays = const <bool>[false, false, false, false, false, false, false];
+  List<ChildAchievement> _achievements = const [];
+  List<AchievementProgress> _achievementProgress = const [];
+  bool _restoringChild = true;
 
   /// The child's current suggestion, read from the cache the backend wrote
   /// when they last finished a session. Opening this screen reads it; it
@@ -95,7 +109,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     super.initState();
     // The child's own display/audio preferences apply from here on.
     WidgetsBinding.instance.addPostFrameCallback(
-        (_) => AccessibilityProvider.instance.enterChildMode(_childId));
+            (_) => AccessibilityProvider.instance.enterChildMode(_childId));
     _floatController1 = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 8),
@@ -119,7 +133,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _reportDashboardContext();
     });
-    _loadRecommendation();
+    _initializeDashboard();
   }
 
   // Human-readable blurb per tab so the companion can answer
@@ -147,29 +161,77 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     });
   }
 
-  void _handleTabChange(String newView) {
-    setState(() => _currentView = newView);
-    _reportDashboardContext();
+  Future<void> _initializeDashboard() async {
+    await childService.ensureCurrentChild();
+    final childId = _childId;
+    if (childId.isNotEmpty) {
+      final prefs = await ChildPreferencesService.load(childId);
+      await WordAudioService.setVolume(prefs.effectsVolume);
+      TtsService.applyChildPreferences(
+        rate: prefs.ttsRate,
+        volume: prefs.effectsVolume,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _restoringChild = false);
+    await _refreshDashboard();
   }
 
-  Future<void> _loadRecommendation() async {
+  Future<void> _refreshDashboard() async {
     final childId = _childId;
     if (childId.isEmpty) {
       if (mounted) setState(() => _recommendationLoading = false);
       return;
     }
-    final results = await Future.wait([
+
+    if (mounted) setState(() => _recommendationLoading = true);
+
+    // Persist any newly-earned badges first, then calculate the dashboard so
+    // their real bonus Star-Shards are included immediately.
+    await AchievementService.evaluateAndSync(childId);
+
+    final results = await Future.wait<dynamic>([
+      ChildDashboardService.fetchStats(childId),
+      AchievementService.fetchEarned(childId),
+      AchievementService.fetchProgress(childId),
       RecommendationApiService.fetch(childId),
       TeacherAssignmentService.pendingForChild(childId),
       _loadPlayedToday(childId),
     ]);
+
     if (!mounted) return;
+    final stats = results[0] as ChildDashboardStats;
     setState(() {
-      _recommendation = results[0] as Recommendation;
-      _teacherAssignments = results[1] as List<TeacherAssignment>;
-      _playedToday = results[2] as Set<String>;
+      _level = stats.level;
+      _points = stats.totalPoints;
+      _streak = stats.streak;
+      _levelProgress = stats.levelProgress;
+      _pointsToNextLevel = stats.pointsToNextLevel;
+      _activitiesThisWeek = stats.activitiesThisWeek;
+      _learningMinutesThisWeek = stats.learningMinutesThisWeek;
+      _activeWeekDays = stats.activeWeekDays;
+      _achievements = results[1] as List<ChildAchievement>;
+      _achievementProgress = results[2] as List<AchievementProgress>;
+      _recommendation = results[3] as Recommendation?;
+      _teacherAssignments = results[4] as List<TeacherAssignment>;
+      _playedToday = results[5] as Set<String>;
       _recommendationLoading = false;
     });
+  }
+
+  ChildAchievement? get _unclaimedAchievement {
+    for (final achievement in _achievements.reversed) {
+      if (!achievement.isClaimed) return achievement;
+    }
+    return null;
+  }
+
+  Future<void> _claimAchievement(ChildAchievement achievement) async {
+    await AchievementService.claim(
+      _childId,
+      achievement.definition.code,
+    );
+    if (mounted) await _refreshDashboard();
   }
 
   Future<Set<String>> _loadPlayedToday(String childId) async {
@@ -222,6 +284,198 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     super.dispose();
   }
 
+  void _handleTabChange(String newView) {
+    if (newView == 'assessment') {
+      Navigator.pushNamed(context, AppRoutes.assessmentHub)
+          .then((_) { if (mounted) _refreshDashboard(); });
+      return;
+    }
+    if (newView == 'learning') {
+      Navigator.pushNamed(context, AppRoutes.learningModule)
+          .then((_) { if (mounted) _refreshDashboard(); });
+      return;
+    }
+    if (newView == 'tools') {
+      Navigator.pushNamed(context, AppRoutes.assistiveTools)
+          .then((_) { if (mounted) _refreshDashboard(); });
+      return;
+    }
+    if (newView == 'audio') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (ctx) => AudioSettingsSheet(
+            onBack: () => Navigator.pop(ctx),
+          ),
+        ),
+      ).then((_) { if (mounted) _refreshDashboard(); });
+      return;
+    }
+    setState(() => _currentView = newView);
+    _reportDashboardContext();
+  }
+
+  void _showLevelInfo() {
+    final progressPercent = (_levelProgress * 100).round();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Text('📊', style: TextStyle(fontSize: 26)),
+            const SizedBox(width: 10),
+            Text('Level $_level Progress'),
+          ],
+        ),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('You have $_points star-shards.',
+                  style: const TextStyle(fontSize: 15, color: Color(0xFF4B5563))),
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: LinearProgressIndicator(
+                  value: _levelProgress.clamp(0.0, 1.0).toDouble(),
+                  minHeight: 14,
+                  backgroundColor: const Color(0xFFE5E7EB),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('$progressPercent% complete',
+                      style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
+                  Text('$_pointsToNextLevel to Level ${_level + 1}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Every 500 star-shards unlocks the next profile level. This profile level is separate from the hidden learning difficulty used inside activities.',
+                style: TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF6B7280)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Got it')),
+        ],
+      ),
+    );
+  }
+
+  void _showShardInfo() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Text('⭐', style: TextStyle(fontSize: 26)),
+            SizedBox(width: 10),
+            Text('Star-Shards'),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('You currently have $_points star-shards.',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF333333))),
+              const SizedBox(height: 12),
+              const Text(
+                'Star-shards are earned from completed learning activities. They build your profile level and show your overall learning activity in Dyssist.',
+                style: TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF6B7280)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Got it')),
+        ],
+      ),
+    );
+  }
+
+  void _showStreakInfo() {
+    const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Text('🔥', style: TextStyle(fontSize: 26)),
+            const SizedBox(width: 10),
+            Text('$_streak Day Streak'),
+          ],
+        ),
+        content: SizedBox(
+          width: 430,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Complete at least one learning activity on a day to light up that day.',
+                style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(7, (index) {
+                  final active = index < _activeWeekDays.length && _activeWeekDays[index];
+                  return Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: active ? const Color(0xFFFFE5DC) : const Color(0xFFF3F4F6),
+                          border: Border.all(
+                            color: active ? const Color(0xFFF97316) : const Color(0xFFD1D5DB),
+                            width: 2,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(active ? '🔥' : '○',
+                            style: TextStyle(fontSize: active ? 18 : 16, color: const Color(0xFF9CA3AF))),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(labels[index],
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600,
+                              color: active ? const Color(0xFFF97316) : const Color(0xFF9CA3AF))),
+                    ],
+                  );
+                }),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                _streak == 0
+                    ? 'Opening the app alone does not start a streak. Finish one activity today and your streak will become 1.'
+                    : 'Keep completing at least one activity each day to continue your streak.',
+                style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF6B7280)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Got it')),
+        ],
+      ),
+    );
+  }
 
   Future<void> _handlePinInput(String digit) async {
     if (_pin.length >= 4) return;
@@ -278,6 +532,12 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_restoringChild) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     // Full-screen views (no bottom nav)
     if (_currentView == 'assessment') {
       return Scaffold(
@@ -407,7 +667,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               currentView: _currentView,
               onNavigate: _handleTabChange,
               onLogout: widget.onLogout,
-              userName: childService.currentChild?['name'] ?? 'Alex',
+              userName: childService.currentChild?['name']?.toString() ?? 'Learner',
               level: _level,
               points: _points,
               streak: _streak,
@@ -694,7 +954,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Good morning, ${childService.currentChild?['name'] ?? 'Alex'}! 👋',
+                  'Good morning, ${childService.currentChild?['name']?.toString() ?? 'Learner'}! 👋',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -702,57 +962,71 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   ),
                 ),
                 const SizedBox(height: 4),
-                RichText(
-                  text: TextSpan(
-                    style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
-                    children: [
-                      TextSpan(text: 'Level $_level • '),
-                      TextSpan(
-                        text: '⭐ ${_points.toString()} star-shards',
-                        style: TextStyle(
-                          color: ThemedColors.fg(const Color(0xFFFACC15)),
-                          fontWeight: FontWeight.w600,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    InkWell(
+                      onTap: _showLevelInfo,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text('Level $_level',
+                            style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                      ),
+                    ),
+                    Text(' • ', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                    InkWell(
+                      onTap: _showShardInfo,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          '⭐ ${_points.toString()} star-shards',
+                          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFFFACC15)), fontWeight: FontWeight.w600),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
 
           // Streak badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [ThemedColors.bg(const Color(0xFFFFF5F0)), ThemedColors.bg(const Color(0xFFFFE5DC))],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: ThemedColors.line(const Color(0xFFF97316)), width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: ThemedColors.bg(const Color(0xFFF97316)).withOpacity(0.3),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+          GestureDetector(
+            onTap: _showStreakInfo,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [ThemedColors.bg(const Color(0xFFFFF5F0)), ThemedColors.bg(const Color(0xFFFFE5DC))],
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.local_fire_department, color: ThemedColors.fg(const Color(0xFFF97316)), size: 20),
-                const SizedBox(width: 4),
-                Text(
-                  '$_streak',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: ThemedColors.fg(const Color(0xFFF97316)),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFF97316)), width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: ThemedColors.bg(const Color(0xFFF97316)).withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
                   ),
-                ),
-                const SizedBox(width: 4),
-                const Text('✨', style: TextStyle(fontSize: 12)),
-              ],
+                ],
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.local_fire_department, color: ThemedColors.fg(const Color(0xFFF97316)), size: 20),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$_streak',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: ThemedColors.fg(const Color(0xFFF97316)),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text('✨', style: TextStyle(fontSize: 12)),
+                ],
+              ),
             ),
           ),
         ],
@@ -838,36 +1112,36 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                             fontSize: 16, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.5),
                       )
                     else ...[
-                      for (var i = 0; i < items.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 12),
-                        _buildAssignmentItem(items[i]),
-                      ],
-                      const SizedBox(height: 16),
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          _buildAssignmentItem(items[i]),
+                        ],
+                        const SizedBox(height: 16),
 
-                      // Progress text
-                      Text(
-                        '$done/${items.length} completed',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: ThemedColors.fg(const Color(0xFF6B7280)),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-
-                      // Progress bar
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: done / items.length,
-                          minHeight: 12,
-                          backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            ThemedColors.bg(const Color(0xFF6366F1)),
+                        // Progress text
+                        Text(
+                          '$done/${items.length} completed',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: ThemedColors.fg(const Color(0xFF6B7280)),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+
+                        // Progress bar
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: done / items.length,
+                            minHeight: 12,
+                            backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              ThemedColors.bg(const Color(0xFF6366F1)),
+                            ),
+                          ),
+                        ),
+                      ],
                     const SizedBox(height: 16),
 
                     // Start Challenge: the next recommended game.
@@ -946,7 +1220,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         title: const Text('No assignments due \u{1F389}'),
         content: const Text(
           "Your teacher hasn't set anything for you right now. "
-          'Try Start Challenge instead!',
+              'Try Start Challenge instead!',
         ),
         actions: [
           TextButton(
@@ -1002,18 +1276,18 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     children: [
                       if (a.fileUrl != null)
                         _materialButton('📄 Open file', ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFF4338CA)),
-                            () => _openUrl(a.fileUrl!)),
+                                () => _openUrl(a.fileUrl!)),
                       if (a.link != null)
                         _materialButton('🔗 Open link', ThemedColors.bg(const Color(0xFFDBEAFE)), ThemedColors.bg(const Color(0xFF1D4ED8)),
-                            () => _openUrl(a.link!)),
+                                () => _openUrl(a.link!)),
                       if (a.requiresSubmission)
                         _materialButton(
                             _submittingId == a.id ? 'Sending…' : '📤 Submit work',
                             ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(Colors.white),
-                            () => _submitWork(a))
+                                () => _submitWork(a))
                       else
                         _materialButton('✓ Mark as completed', ThemedColors.bg(const Color(0xFF10B981)), ThemedColors.bg(Colors.white),
-                            () => _markDone(a)),
+                                () => _markDone(a)),
                     ],
                   ),
                 ],
@@ -1054,7 +1328,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     }
     await Navigator.pushNamed(context, route, arguments: {'childId': _childId});
     // The finished session updates done/not done and the recommendation.
-    if (mounted) _loadRecommendation();
+    if (mounted) _refreshDashboard();
   }
 
   Future<void> _openUrl(String url) async {
@@ -1081,7 +1355,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Sent to your teacher! 🎉')),
       );
-      _loadRecommendation();
+      _refreshDashboard();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1099,7 +1373,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Great job! Marked as completed 🎉')),
       );
-      _loadRecommendation();
+      _refreshDashboard();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1244,7 +1518,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               arguments: {'childId': _childId},
             );
             // The finished session recomputed the path; show the new one.
-            if (mounted) _loadRecommendation();
+            if (mounted) _refreshDashboard();
           },
         ),
       ],
@@ -1405,14 +1679,30 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
               children: [
                 Text("🎁 Today's Surprise!", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
                 const SizedBox(height: 4),
-                Text('You earned a DRAGON STICKER! 🐲', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.6), textAlign: TextAlign.center),
+                Text(
+                  _unclaimedAchievement == null
+                      ? 'Keep learning to unlock your next badge! ✨'
+                      : 'You earned ${_unclaimedAchievement!.definition.name}! ${_unclaimedAchievement!.definition.emoji}',
+                  style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.6),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 8),
                 GestureDetector(
-                  onTap: () => _handleTabChange('rewards'),
+                  onTap: _unclaimedAchievement == null
+                      ? () => _handleTabChange('rewards')
+                      : () async {
+                    final achievement = _unclaimedAchievement;
+                    if (achievement != null) {
+                      await _claimAchievement(achievement);
+                    }
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF2994A)), borderRadius: BorderRadius.circular(8)),
-                    child: Text('COLLECT NOW!', style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 12, fontWeight: FontWeight.w600)),
+                    child: Text(
+                      _unclaimedAchievement == null ? 'VIEW REWARDS' : 'COLLECT NOW!',
+                      style: TextStyle(color: ThemedColors.fg(Colors.white), fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ],
@@ -1425,98 +1715,85 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   // ─── Real Tab Widgets ─────────────────────────────────────────────────────
 
+  Future<void> _launchActivity(Activity activity) async {
+    if (activity.id == 16 || activity.title == 'Pattern Detective') {
+      await Navigator.pushNamed(context, AppRoutes.patternDetective,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 17 || activity.title == 'Word Vines') {
+      await Navigator.pushNamed(context, AppRoutes.wordVines,
+          arguments: {'childId': _childId});
+    } else if (activity.title == 'Fill the Blank') {
+      await Navigator.pushNamed(context, AppRoutes.fillTheBlank,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 7 || activity.title == 'Rhyme Match') {
+      await Navigator.pushNamed(context, AppRoutes.rhymeMatch,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 8 || activity.title == 'Odd One Out') {
+      await Navigator.pushNamed(context, AppRoutes.oddOneOut,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 100 || activity.title == 'Monster Names') {
+      await Navigator.pushNamed(context, AppRoutes.monsterNames,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 101 || activity.title == 'Beat Your Score') {
+      await Navigator.pushNamed(context, AppRoutes.beatYourScore,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 102 || activity.title == 'Word Machine') {
+      await Navigator.pushNamed(context, AppRoutes.wordMachine,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 103 || activity.title == 'Sound to Spell') {
+      await Navigator.pushNamed(context, AppRoutes.soundToSpell,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 104 || activity.title == 'Star Catcher') {
+      await Navigator.pushNamed(context, AppRoutes.starCatcher,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 22 || activity.title == 'Sound Smash') {
+      await Navigator.pushNamed(context, AppRoutes.soundSmash,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 24 || activity.title == 'Sound Detective') {
+      await Navigator.pushNamed(context, AppRoutes.soundDetective,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 1 || activity.title == 'Letter Trace') {
+      await Navigator.pushNamed(context, AppRoutes.letterTrace,
+          arguments: {'childId': _childId});
+    } else if (activity.id == 23 || activity.title == 'Reading Time') {
+      await Navigator.pushNamed(context, AppRoutes.readingTime,
+          arguments: {'childId': _childId});
+    } else {
+      await Navigator.pushNamed(
+        context,
+        AppRoutes.activityPlayer,
+        arguments: {'activity': activity, 'childId': _childId},
+      );
+    }
+
+    if (mounted) await _refreshDashboard();
+  }
+
   Widget _buildMapTab() {
     return MapTabView(
+      childId: _childId,
+      path: _recommendation?.learningPath ?? const [],
+      recommendedActivityCode: _recommendation?.activityCode,
+      onSelectActivity: _launchActivity,
       onOpenAI: () => context.read<CompanionController>().openChat(),
     );
   }
 
   Widget _buildLearnTab() {
     return LearnTabView(
-      onSelectActivity: (activity) {
-        if (activity.id == 16 || activity.title == 'Pattern Detective') {
-          Navigator.pushNamed(context, AppRoutes.patternDetective);
-        } else if (activity.id == 17 || activity.title == 'Word Vines') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.wordVines,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.title == 'Fill the Blank') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.fillTheBlank,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.id == 7 || activity.title == 'Rhyme Match') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.rhymeMatch,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.id == 8 || activity.title == 'Odd One Out') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.oddOneOut,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.id == 100) {
-          Navigator.pushNamed(context, AppRoutes.monsterNames);
-        } else if (activity.id == 101) {
-          Navigator.pushNamed(context, AppRoutes.beatYourScore);
-        } else if (activity.id == 102) {
-          Navigator.pushNamed(context, AppRoutes.wordMachine);
-        } else if (activity.id == 103) {
-          Navigator.pushNamed(context, AppRoutes.soundToSpell);
-        } else if (activity.id == 104) {
-          Navigator.pushNamed(context, AppRoutes.starCatcher);
-        } else if (activity.id == 22 || activity.title == 'Sound Smash') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.soundSmash,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.id == 24 || activity.title == 'Sound Detective') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.soundDetective,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.id == 1 || activity.title == 'Letter Trace') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.letterTrace,
-            arguments: {'childId': childId},
-          );
-        } else if (activity.id == 23 || activity.title == 'Reading Time') {
-          final childId = childService.currentChild?['id']?.toString() ?? '';
-          Navigator.pushNamed(
-            context,
-            AppRoutes.readingTime,
-            arguments: {'childId': childId},
-          );
-        } else {
-          Navigator.pushNamed(
-            context,
-            AppRoutes.activityPlayer,
-            arguments: {'activity': activity},
-          );
-        }
-      },
+      onSelectActivity: _launchActivity,
       onOpenAI: () => context.read<CompanionController>().openChat(),
       initialCategory: _selectedCategory,
     );
   }
 
   Widget _buildRewardsTab() {
-    return const RewardsTabView();
+    return RewardsTabView(
+      totalPoints: _points,
+      earnedAchievements: _achievements,
+      achievementProgress: _achievementProgress,
+      onClaim: _claimAchievement,
+    );
   }
 
   Widget _buildProfileTab() {
@@ -1524,6 +1801,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
       level: _level,
       points: _points,
       streak: _streak,
+      levelProgress: _levelProgress,
+      pointsToNextLevel: _pointsToNextLevel,
+      activitiesThisWeek: _activitiesThisWeek,
+      learningMinutesThisWeek: _learningMinutesThisWeek,
+      onLevelTap: _showLevelInfo,
+      onPointsTap: _showShardInfo,
+      onStreakTap: _showStreakInfo,
+      recentAchievements: _achievements,
+      onViewAllBadges: () => _handleTabChange('rewards'),
     );
   }
 

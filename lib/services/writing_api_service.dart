@@ -54,7 +54,7 @@ class WritingApiService {
       }
 
       String message = 'Server returned ${response.statusCode}';
-      if (response.statusCode == 422) {
+      if (response.statusCode == 422 || response.statusCode == 503) {
         try {
           final body = jsonDecode(response.body) as Map<String, dynamic>;
           final detail = body['detail'];
@@ -136,6 +136,14 @@ class WritingResult {
   final String summary;
   final String imageQuality;         // 'good' | 'too_dark' | 'blurry' | 'too_light'
 
+  // Added with model v2 (all optional so older saved results still parse)
+  /// How much each shown factor pushed the score (log-odds; + = toward risk).
+  final Map<String, double> contributions;
+  /// Text the vision model read from the page, and the sentence it thinks was intended.
+  final String? transcriptWritten;
+  final String? transcriptIntended;
+  final String modelVersion;
+
   const WritingResult({
     required this.prediction,
     required this.dyslexiaProbability,
@@ -147,26 +155,43 @@ class WritingResult {
     required this.flaggedCount,
     required this.summary,
     required this.imageQuality,
+    this.contributions = const {},
+    this.transcriptWritten,
+    this.transcriptIntended,
+    this.modelVersion = '',
   });
 
   factory WritingResult.fromJson(Map<String, dynamic> j) {
     final rawFeatures = j['features'] as Map<String, dynamic>? ?? {};
     final rawFlags    = j['feature_flags'] as Map<String, dynamic>? ?? {};
     final rawMeta     = j['feature_meta'] as Map<String, dynamic>? ?? {};
+    final rawContrib  = j['feature_contributions'] as Map<String, dynamic>? ?? {};
+    final rawTr       = j['transcript'] as Map<String, dynamic>?;
 
     return WritingResult(
       prediction:          j['prediction']           as String? ?? 'normal',
       dyslexiaProbability: (j['dyslexia_probability'] as num?)?.toDouble() ?? 0.0,
       riskLevel:           j['risk_level']            as String? ?? 'Low Risk',
       riskColor:           j['risk_color']            as String? ?? '#27AE60',
-      features:            rawFeatures.map((k, v) => MapEntry(k, (v as num).toDouble())),
-      featureFlags:        rawFlags.map((k, v) => MapEntry(k, v as bool)),
+      // Features that could not be measured are omitted/null -> skip them instead of crashing.
+      features: {
+        for (final e in rawFeatures.entries)
+          if (e.value is num) e.key: (e.value as num).toDouble(),
+      },
+      featureFlags:        rawFlags.map((k, v) => MapEntry(k, v == true)),
       featureMeta:         rawMeta.map(
         (k, v) => MapEntry(k, WritingFeatureMeta.fromJson(v as Map<String, dynamic>)),
       ),
       flaggedCount:        (j['flagged_count'] as num?)?.toInt() ?? 0,
       summary:             j['summary']         as String? ?? '',
       imageQuality:        j['image_quality']   as String? ?? 'good',
+      contributions: {
+        for (final e in rawContrib.entries)
+          if (e.value is num) e.key: (e.value as num).toDouble(),
+      },
+      transcriptWritten:   rawTr?['written']  as String?,
+      transcriptIntended:  rawTr?['intended'] as String?,
+      modelVersion:        j['model_version'] as String? ?? '',
     );
   }
 

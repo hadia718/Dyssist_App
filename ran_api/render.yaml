@@ -21,5 +21,10 @@ services:
       - key: SUPABASE_SERVICE_KEY
         sync: false
 
-    # writing_model.pkl must be committed to the repo.
-    # It is loaded at startup by get_writing_model() from the same directory.
+      # Vision model used to read the handwriting (must be the same one used in the notebook
+      # when the model was trained, so the text features have the same distribution).
+      - key: GROQ_VISION_MODEL
+        value: qwen/qwen3.8-27b
+
+    # dyslexia_model_v2.pkl (from the notebook, section 11) must be committed to the repo
+    # in ran_api/. It is loaded on the first /analyze-writing request by writing_v2.get_bundle().

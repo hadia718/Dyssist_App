@@ -1,7 +1,7 @@
 """
 Dyssist Assessment API
   - /analyze-ran   : RAN assessment (Groq Whisper large-v3) supporting colors, animals, shapes.
-  - /analyze-writing: Handwriting dyslexia detection (SVM-RBF, 7 visual features)
+  - /analyze-writing: Handwriting dyslexia-risk screening (model v2: 24 visual + 13 text features)
   - /transcribe    : Simple speech-to-text for Phonics modules
   - /writing-helper: Spelling/grammar corrections with kid-friendly explanations
   - /recommendation: What a child should practise next, + the "Why?" explanation
@@ -22,10 +22,6 @@ import httpx
 
 import cv2
 import numpy as np
-import joblib
-from scipy.ndimage import gaussian_filter1d
-from scipy.signal import find_peaks
-from skimage.metrics import structural_similarity as ssim
 
 from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -59,93 +55,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ─── Writing model (loaded once at startup) ────────────────────────────────────
+# ─── Writing model v2 (loaded lazily on first request) ─────────────────────────
+# Feature extraction, transcription and scoring live in writing_v2.py.
+# Needs ran_api/dyslexia_model_v2.pkl (exported by the notebook, section 11).
 
-_writing_model = None
-WRITING_MODEL_PATH = Path(__file__).parent / "writing_model.pkl"
-
-# CRITICAL: These must exactly match the model's training features
-WRITING_FEATURES = [
-    "height_cv",
-    "margin_cv",
-    "line_straightness",
-    "text_density",
-    "reversal_mean_symmetry",
-    "erasure_blob_count",
-    "word_gap_std",
-]
-
-# Feature metadata for explainability (sent to Flutter)
-FEATURE_META = {
-    "height_cv": {
-        "label": "Letter Size Consistency",
-        "icon": "height",
-        "description": "Measures how uniform the heights of letters are across the writing sample. Higher variation is a known dyslexia indicator.",
-        "high_means": "Inconsistent letter sizes",
-        "low_means": "Consistent letter sizing",
-        "threshold": 0.55,
-    },
-    "margin_cv": {
-        "label": "Margin Alignment",
-        "icon": "format_indent_increase",
-        "description": "Measures how consistently writing starts at the left edge. Dyslexic writers often show irregular left margins.",
-        "high_means": "Irregular left margins",
-        "low_means": "Consistent margins",
-        "threshold": 0.72,
-    },
-    "line_straightness": {
-        "label": "Line Straightness",
-        "icon": "linear_scale",
-        "description": "Measures how straight the lines of writing are. Wavy or drifting lines are common in dyslexic handwriting.",
-        "high_means": "Wavy or drifting lines",
-        "low_means": "Straight lines",
-        "threshold": 12.0,
-    },
-    "text_density": {
-        "label": "Writing Density",
-        "icon": "density_medium",
-        "description": "Measures the fraction of page covered with ink. Dyslexic writers sometimes press harder or write more densely.",
-        "high_means": "Dense, crowded writing",
-        "low_means": "Normal ink coverage",
-        "threshold": 0.20,
-    },
-    "reversal_mean_symmetry": {
-        "label": "Letter Reversals (Symmetry)",
-        "icon": "compare_arrows",
-        "description": "Measures internal symmetry of letters using structural similarity. High symmetry suggests b/d or p/q reversals.",
-        "high_means": "High symmetry (potential letter reversals)",
-        "low_means": "Normal asymmetrical letters",
-        "threshold": 0.60,
-    },
-    "erasure_blob_count": {
-        "label": "Erasures & Smudges",
-        "icon": "cleaning_services",
-        "description": "Detects smudged graphite or erasures. Frequent corrections are a common indicator of hesitation in dyslexic writers.",
-        "high_means": "Multiple erasures or heavy smudging",
-        "low_means": "Clean writing with few corrections",
-        "threshold": 3.0,
-    },
-    "word_gap_std": {
-        "label": "Word Spacing Regularity",
-        "icon": "space_bar",
-        "description": "Measures how evenly spaces are placed between words. Irregular spacing is a hallmark of dyslexic writing.",
-        "high_means": "Irregular word spacing",
-        "low_means": "Even word spacing",
-        "threshold": 1.5,
-    },
-}
-
-
-def get_writing_model():
-    global _writing_model
-    if _writing_model is None:
-        if not WRITING_MODEL_PATH.exists():
-            raise RuntimeError(
-                f"Writing model not found at {WRITING_MODEL_PATH}. "
-                "Please upload writing_model.pkl to the ran_api/ directory."
-            )
-        _writing_model = joblib.load(str(WRITING_MODEL_PATH))
-    return _writing_model
+import writing_v2
 
 
 # ─── Groq client (loaded once at startup) ─────────────────────────────────────
@@ -182,139 +96,6 @@ def preprocess_writing_image(image_path: str):
     binary = cv2.dilate(binary, kernel, iterations=1)
     return enhanced, binary
 
-
-def detect_text_lines(binary_image):
-    """Detect horizontal text line positions via horizontal projection."""
-    proj = np.sum(binary_image, axis=1)
-    smoothed = gaussian_filter1d(proj.astype(float), sigma=2)
-    peaks, _ = find_peaks(
-        smoothed,
-        height=np.max(smoothed) * 0.1,
-        distance=20,
-    )
-    return peaks
-
-
-def extract_height_cv(binary):
-    """Coefficient of variation of letter/component heights."""
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    heights = []
-    for c in contours:
-        x, y, w, h = cv2.boundingRect(c)
-        area = cv2.contourArea(c)
-        if 20 < area < 5000 and 5 < h < 200 and 3 < w < 150:
-            heights.append(h)
-    if not heights:
-        return 0.0
-    mean_h = np.mean(heights)
-    return float(np.std(heights) / mean_h) if mean_h > 0 else 0.0
-
-
-def extract_margin_cv(binary):
-    """Coefficient of variation of left margin positions."""
-    baselines = detect_text_lines(binary)
-    margins = []
-    for bl in baselines:
-        top = max(0, bl - 30)
-        bottom = min(binary.shape[0], bl + 30)
-        region = binary[top:bottom, :]
-        hproj = np.sum(region, axis=0)
-        txt = np.where(hproj > 0)[0]
-        if len(txt) > 0:
-            margins.append(int(txt[0]))
-    if len(margins) < 2:
-        return 0.0
-    mean_m = np.mean(margins)
-    return float(np.std(margins) / mean_m) if mean_m > 0 else 0.0
-
-
-def extract_line_straightness(binary):
-    """Mean standard deviation of y-positions along each text line."""
-    baselines = detect_text_lines(binary)
-    if len(baselines) < 2:
-        return 0.0
-    line_devs = []
-    for bl in baselines:
-        top = max(0, bl - 30)
-        bottom = min(binary.shape[0], bl + 30)
-        region = binary[top:bottom, :]
-        hproj = np.sum(region, axis=0)
-        txt = np.where(hproj > 0)[0]
-        if len(txt) > 10:
-            ycoords = []
-            for x in txt[::5]:
-                col = region[:, x]
-                ys = np.where(col > 0)[0]
-                if len(ys) > 0:
-                    ycoords.append(float(np.mean(ys)))
-            if len(ycoords) > 5:
-                line_devs.append(float(np.std(ycoords)))
-    return float(np.mean(line_devs)) if line_devs else 0.0
-
-
-def extract_text_density(binary):
-    """Fraction of pixels that contain ink."""
-    total = binary.shape[0] * binary.shape[1]
-    return float(np.sum(binary > 0) / total) if total > 0 else 0.0
-
-
-def extract_reversal_mean_symmetry(binary):
-    """Structural similarity index of letters flipped horizontally (proxy for b/d, p/q reversals)."""
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    letter_contours = [c for c in contours if 50 < cv2.contourArea(c) < 8000]
-    mirror_scores = []
-    for c in letter_contours:
-        x, y, cw, ch = cv2.boundingRect(c)
-        if cw < 8 or ch < 8:
-            continue
-        roi = binary[y:y+ch, x:x+cw]
-        roi_flip = cv2.flip(roi, 1)
-        if roi.shape == roi_flip.shape and roi.size > 0:
-            score = ssim(roi, roi_flip, data_range=255)
-            mirror_scores.append(score)
-    return float(np.mean(mirror_scores)) if mirror_scores else 0.0
-
-
-def extract_erasure_blob_count(gray, binary):
-    """Counts smudged/erased regions using mid-tone gray values outside the binary ink mask."""
-    gray_zone = ((gray > 50) & (gray < 200)).astype(np.uint8) * 255
-    gray_zone = cv2.subtract(gray_zone, binary)
-    n_smudge, _, smudge_stats, _ = cv2.connectedComponentsWithStats(gray_zone, connectivity=8)
-    # smudge_stats[1:] skips the background component
-    return float(sum(1 for s in smudge_stats[1:] if s[cv2.CC_STAT_AREA] > 30))
-
-
-def extract_word_gap_std(binary):
-    """Standard deviation of horizontal gaps between words."""
-    horiz = np.sum(binary, axis=0)
-    smoothed = gaussian_filter1d(horiz.astype(float), sigma=3)
-    threshold = smoothed.max() * 0.05 if smoothed.max() > 0 else 1
-    in_gap = smoothed < threshold
-    gap_lengths = []
-    count = 0
-    for val in in_gap:
-        if val:
-            count += 1
-        elif count > 5:
-            gap_lengths.append(count)
-            count = 0
-    return float(np.std(gap_lengths)) if len(gap_lengths) > 1 else 0.0
-
-
-def extract_all_writing_features(image_path: str) -> dict:
-    """Extract all 7 writing features required by the SVM model."""
-    gray, binary = preprocess_writing_image(image_path)
-    if gray is None or binary is None:
-        return {f: 0.0 for f in WRITING_FEATURES}
-    return {
-        "height_cv":              extract_height_cv(binary),
-        "margin_cv":              extract_margin_cv(binary),
-        "line_straightness":      extract_line_straightness(binary),
-        "text_density":           extract_text_density(binary),
-        "reversal_mean_symmetry": extract_reversal_mean_symmetry(binary),
-        "erasure_blob_count":     extract_erasure_blob_count(gray, binary),
-        "word_gap_std":            extract_word_gap_std(binary),
-    }
 
 
 def is_likely_handwriting(binary) -> bool:
@@ -486,7 +267,7 @@ def check_image_quality(gray) -> str:
 # ─── Writing analysis core ────────────────────────────────────────────────────
 
 def analyse_writing(image_path: str) -> dict:
-    """Full writing analysis pipeline."""
+    """Full writing analysis pipeline (model v2)."""
     gray, binary = preprocess_writing_image(image_path)
     image_quality = check_image_quality(gray)
 
@@ -496,67 +277,10 @@ def analyse_writing(image_path: str) -> dict:
     if not is_likely_handwriting(binary) and not is_handwriting_with_vision(image_path):
         raise ValueError("Please attach a handwriting image.")
 
-    features = extract_all_writing_features(image_path)
-    feature_vector = np.array([[features[f] for f in WRITING_FEATURES]])
-
-    model_bundle = get_writing_model()
-    # Support both raw pipeline and {'model': ..., 'features': ...} bundle
-    if isinstance(model_bundle, dict):
-        pipeline = model_bundle["model"]
-    else:
-        pipeline = model_bundle
-
-    dyslexia_prob = float(pipeline.predict_proba(feature_vector)[0][1])
-    prediction = "dyslexic" if dyslexia_prob >= 0.5 else "normal"
-
-    # Risk level
-    if dyslexia_prob >= 0.70:
-        risk_level = "High Risk"
-        risk_color = "#E74C3C"
-    elif dyslexia_prob >= 0.50:
-        risk_level = "Moderate Risk"
-        risk_color = "#E67E22"
-    else:
-        risk_level = "Low Risk"
-        risk_color = "#27AE60"
-
-    # Per-feature flags: True if value exceeds dyslexia threshold
-    feature_flags = {}
-    for feat, val in features.items():
-        threshold = FEATURE_META[feat]["threshold"]
-        feature_flags[feat] = bool(val >= threshold)
-
-    # Count flagged features
-    flagged_count = sum(feature_flags.values())
-
-    # Summary sentence
-    flagged_names = [
-        FEATURE_META[f]["label"] for f, v in feature_flags.items() if v
-    ]
-    if flagged_names:
-        summary = (
-            f"The writing shows patterns in {', '.join(flagged_names[:3])}"
-            + (" and more" if len(flagged_names) > 3 else "")
-            + " — features associated with dyslexia in handwriting analysis."
-        )
-    else:
-        summary = (
-            "The writing shows consistent letter sizing, even spacing, "
-            "and straight lines — typical of non-dyslexic handwriting."
-        )
-
-    return {
-        "prediction":           prediction,
-        "dyslexia_probability": round(dyslexia_prob, 4),
-        "risk_level":           risk_level,
-        "risk_color":           risk_color,
-        "features":             {k: round(v, 4) for k, v in features.items()},
-        "feature_flags":        feature_flags,
-        "feature_meta":         FEATURE_META,
-        "flagged_count":        flagged_count,
-        "summary":              summary,
-        "image_quality":        image_quality,
-    }
+    # Visual features + Groq transcription + model score + explanations.
+    result = writing_v2.analyse(image_path, get_groq())
+    result["image_quality"] = image_quality
+    return result
 
 
 # ─── RAN Configuration ────────────────────────────────────────────────────────
@@ -1274,7 +998,8 @@ async def analyze_writing_endpoint(
     Analyze a handwriting image for dyslexia indicators.
 
     - **image**: JPEG or PNG photo of handwritten text on paper
-    Returns structured prediction with 7 feature values and plain-English explanations.
+    Returns the risk score, the top contributing factors with plain-English explanations,
+    and the text the vision model read from the page (so it can be double-checked).
     """
     suffix = Path(image.filename or "writing.jpg").suffix or ".jpg"
     if suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
@@ -1292,6 +1017,11 @@ async def analyze_writing_endpoint(
         return result
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    except writing_v2.TranscriptionError:
+        raise HTTPException(
+            status_code=503,
+            detail="The handwriting reader is busy right now. Please try again in a minute.",
+        )
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:

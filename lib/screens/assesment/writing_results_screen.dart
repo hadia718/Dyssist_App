@@ -1,7 +1,8 @@
 // lib/screens/assesment/writing_results_screen.dart
 //
 // Writing Quest — Results & PDF download screen.
-// Modeled on assessment_complete_screen.dart, extended for 7 feature breakdown.
+// Modeled on assessment_complete_screen.dart. Shows the top factors behind the score
+// (model v2 returns the most influential factors, so the list is driven by the response).
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -34,26 +35,31 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
 
-  // Feature order for display
-  static const _featureOrder = [
-    'height_cv',
-    'margin_cv',
-    'line_straightness',
-    'text_density',
-    'fragment_ratio',
-    'word_gap_std',
-    'line_spacing_std',
-  ];
+  // Features to display = whatever the backend returned, in the order it returned them
+  // (most influential first).
+  List<String> get _featureOrder => widget.result.featureMeta.keys.toList();
 
-  // Feature display icons (material icon-like strings matched in _buildFeatureCard)
-  static const _featureIcons = <String, IconData>{
-    'height_cv':        Icons.height_rounded,
-    'margin_cv':        Icons.format_indent_increase_rounded,
-    'line_straightness': Icons.linear_scale_rounded,
-    'text_density':     Icons.density_medium_rounded,
-    'fragment_ratio':   Icons.broken_image_outlined,
-    'word_gap_std':     Icons.space_bar_rounded,
-    'line_spacing_std': Icons.format_line_spacing_rounded,
+  // Backend sends a Material icon name per feature (meta.icon).
+  static const _iconByName = <String, IconData>{
+    'height':                 Icons.height_rounded,
+    'straighten':             Icons.straighten_rounded,
+    'linear_scale':           Icons.linear_scale_rounded,
+    'format_line_spacing':    Icons.format_line_spacing_rounded,
+    'space_bar':              Icons.space_bar_rounded,
+    'layers':                 Icons.layers_rounded,
+    'text_rotation_none':     Icons.text_rotation_none_rounded,
+    'edit':                   Icons.edit_rounded,
+    'adjust':                 Icons.adjust_rounded,
+    'broken_image':           Icons.broken_image_outlined,
+    'density_medium':         Icons.density_medium_rounded,
+    'cleaning_services':      Icons.cleaning_services_rounded,
+    'format_indent_increase': Icons.format_indent_increase_rounded,
+    'spellcheck':             Icons.spellcheck_rounded,
+    'remove_circle_outline':  Icons.remove_circle_outline_rounded,
+    'add_circle_outline':     Icons.add_circle_outline_rounded,
+    'compare_arrows':         Icons.compare_arrows_rounded,
+    'swap_horiz':             Icons.swap_horiz_rounded,
+    'text_fields':            Icons.text_fields_rounded,
   };
 
   @override
@@ -147,6 +153,10 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
                       const SizedBox(height: 20),
                       _buildFeatureBreakdown(),
                       const SizedBox(height: 20),
+                      if ((widget.result.transcriptWritten ?? '').trim().isNotEmpty) ...[
+                        _buildTranscriptCard(),
+                        const SizedBox(height: 20),
+                      ],
                       _buildWhatThisMeans(),
                       const SizedBox(height: 20),
                       if (widget.result.imageQuality != 'good')
@@ -310,6 +320,9 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
 
   // ── Feature breakdown ─────────────────────────────────────────
 
+  int get _shownFlagged =>
+      _featureOrder.where((k) => widget.result.featureFlags[k] ?? false).length;
+
   Widget _buildFeatureBreakdown() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,7 +330,7 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
         Row(
           children: [
             const Text(
-              'Feature Analysis',
+              'Top Factors',
               style: TextStyle(
                 fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF333333),
               ),
@@ -330,11 +343,11 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '${widget.result.flaggedCount}/7 flagged',
+                '$_shownFlagged/${_featureOrder.length} flagged',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: widget.result.flaggedCount >= 4
+                  color: _shownFlagged >= 4
                       ? const Color(0xFFEF4444)
                       : const Color(0xFF6B7280),
                 ),
@@ -356,7 +369,7 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
     final desc     = flagged
         ? (meta?.highMeans ?? '')
         : (meta?.lowMeans ?? '');
-    final icon     = _featureIcons[key] ?? Icons.analytics_outlined;
+    final icon     = _iconByName[meta?.icon] ?? Icons.analytics_outlined;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -429,7 +442,7 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        flagged ? '⚠️ Flagged' : '✅ Normal',
+                        flagged ? '⚠️ Stood out' : '✅ Typical',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -451,7 +464,7 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
                   ),
                 ),
                 const SizedBox(height: 8),
-                // Mini progress bar (0 → threshold)
+                // Mini bar: how strongly this factor influenced the score
                 _buildFeatureBar(key, value, flagged),
               ],
             ),
@@ -462,11 +475,9 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
   }
 
   Widget _buildFeatureBar(String key, double value, bool flagged) {
-    final meta = widget.result.featureMeta[key];
-    final threshold = meta?.threshold ?? 1.0;
-    // Normalize value relative to 2× threshold for display
-    final max = threshold * 2.0;
-    final norm = (value / max).clamp(0.0, 1.0);
+    // Bar = how strongly this factor influenced the score (size of its push, capped at 1.0).
+    final push = widget.result.contributions[key];
+    final norm = push == null ? 0.0 : push.abs().clamp(0.0, 1.0).toDouble();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,13 +506,64 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
               'Value: ${value.toStringAsFixed(2)}',
               style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
             ),
-            Text(
-              'Threshold: ${threshold.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFFD1D5DB)),
-            ),
+            if (push != null)
+              Text(
+                'Influence: ${push >= 0 ? '+' : ''}${push.toStringAsFixed(2)}',
+                style: const TextStyle(fontSize: 11, color: Color(0xFFD1D5DB)),
+              ),
           ],
         ),
       ],
+    );
+  }
+
+  // ── What the app read from the page ───────────────────────────
+
+  Widget _buildTranscriptCard() {
+    final written  = (widget.result.transcriptWritten ?? '').trim();
+    final intended = (widget.result.transcriptIntended ?? '').trim();
+
+    Widget line(String title, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9CA3AF))),
+          const SizedBox(height: 2),
+          Text(text,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF333333), height: 1.4)),
+        ],
+      ),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'What the app read',
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF333333)),
+          ),
+          const SizedBox(height: 12),
+          line('Written', written),
+          if (intended.isNotEmpty) line('Probably meant', intended),
+          const Text(
+            'Part of the score depends on this reading. If it looks wrong, retake the '
+            'photo in better light.',
+            style: TextStyle(fontSize: 12, color: Color(0xFF9CA3AF), height: 1.4),
+          ),
+        ],
+      ),
     );
   }
 
