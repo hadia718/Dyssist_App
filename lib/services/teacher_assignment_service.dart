@@ -345,7 +345,7 @@ class TeacherAssignmentService {
     if (childId.isEmpty) return const [];
     try {
       final r = await http
-          .get(_uri('/assignments/child/$childId'))
+          .get(_uri('/assignments/child/$childId'), headers: _authHeaders)
           .timeout(_timeout);
       if (r.statusCode == 200) {
         return [

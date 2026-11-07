@@ -1252,8 +1252,10 @@ async def upload_assignment_file(
 @app.get("/assignments/children")
 def assignment_children(authorization: str | None = Header(default=None)):
     try:
-        assignments.teacher_from_token(_bearer(authorization))
-        return assignments.all_children()
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.all_children(teacher)
+    except assignments.ForbiddenError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
 
@@ -1291,6 +1293,8 @@ def create_assignment(
             req.requires_submission,
         )
         return {"created": n}
+    except assignments.ForbiddenError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     except HTTPException:
@@ -1321,8 +1325,8 @@ def teacher_class_skills(authorization: str | None = Header(default=None)):
     """Every child's average accuracy per subject, for the Class Skill
     Spread chart and Student Details."""
     try:
-        assignments.teacher_from_token(_bearer(authorization))
-        return assignments.class_skills()
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.class_skills(teacher)
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:
@@ -1334,8 +1338,10 @@ def teacher_class_skills(authorization: str | None = Header(default=None)):
 def teacher_student_recent(child_id: str, authorization: str | None = Header(default=None)):
     """A child's latest finished games, for the Student Details page."""
     try:
-        assignments.teacher_from_token(_bearer(authorization))
-        return assignments.recent_activity(child_id)
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.recent_activity(teacher, child_id)
+    except assignments.ForbiddenError as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:
@@ -1347,8 +1353,8 @@ def teacher_student_recent(child_id: str, authorization: str | None = Header(def
 def teacher_class_analytics(authorization: str | None = Header(default=None)):
     """Headline numbers and 4-week subject trend for the Analytics tab."""
     try:
-        assignments.teacher_from_token(_bearer(authorization))
-        return assignments.class_analytics()
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.class_analytics(teacher)
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:
@@ -1394,10 +1400,16 @@ async def submit_assignment(
 
 
 @app.get("/assignments/child/{child_id}")
-def child_assignments(child_id: str):
+def child_assignments(
+    child_id: str,
+    authorization: str | None = Header(default=None),
+):
     """Not-yet-played assignments for Today's Challenge, oldest first."""
     try:
+        assignments.assert_child_access(_bearer(authorization), child_id)
         return assignments.for_child(child_id)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(

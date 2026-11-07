@@ -37,6 +37,10 @@ class AuthError(Exception):
     pass
 
 
+class ForbiddenError(AuthError):
+    """Signed in, but not allowed (e.g. teacher not linked to the child)."""
+
+
 def _user_id_from_token(access_token: str | None) -> str:
     """The Supabase user id behind an access token, or AuthError."""
     if not access_token:
@@ -64,11 +68,24 @@ def teacher_from_token(access_token: str | None) -> dict[str, Any]:
         raise AuthError("Only teachers can manage assignments.")
     return rows[0]
 
-
 def _is_teacher(user_id: str) -> bool:
     rows = get_supabase().select("profiles", {"select": "id,role", "id": f"eq.{user_id}"})
     return bool(rows) and rows[0].get("role") == "teacher"
 
+
+def linked_child_ids(teacher_id: str) -> list[str]:
+    """Children this teacher may see: accepted links only. Pending,
+    declined and removed links give no access."""
+    rows = get_supabase().select(
+        "teacher_links",
+        {"select": "child_id", "teacher_id": f"eq.{teacher_id}", "status": "eq.accepted"},
+    )
+    return [r["child_id"] for r in rows]
+
+
+def assert_teacher_linked(teacher_id: str, child_id: str) -> None:
+    if child_id not in linked_child_ids(teacher_id):
+        raise ForbiddenError("This student is not linked to you.")
 
 def assert_child_access(access_token: str | None, child_id: str) -> None:
     """Only the child's own parent (or a teacher) may read their assignments."""
@@ -77,15 +94,17 @@ def assert_child_access(access_token: str | None, child_id: str) -> None:
         "children", {"select": "id,parent_id", "id": f"eq.{child_id}"})
     if rows and rows[0].get("parent_id") == user_id:
         return
-    if _is_teacher(user_id):
+    if _is_teacher(user_id) and child_id in linked_child_ids(user_id):
         return
     raise AuthError("You can only view your own child's assignments.")
-
-
-def all_children() -> list[dict[str, Any]]:
-    """Every child, for the teacher's picker (agreed: all children)."""
+def all_children(teacher: dict[str, Any]) -> list[dict[str, Any]]:
+    """The teacher's linked students, for the picker."""
+    ids = linked_child_ids(teacher["id"])
+    if not ids:
+        return []
     return get_supabase().select(
-        "children", {"select": "id,name,grade", "order": "name.asc"}
+        "children",
+        {"select": "id,name,grade", "id": f"in.({','.join(ids)})", "order": "name.asc"},
     )
 
 
@@ -106,6 +125,9 @@ def create(
     sb = get_supabase()
     if not child_ids:
         return 0
+    allowed = set(linked_child_ids(teacher["id"]))
+    if any(cid not in allowed for cid in child_ids):
+        raise ForbiddenError("You can only assign to students linked to you.")
     children = sb.select(
         "children",
         {"select": "id,name,parent_id", "id": f"in.({','.join(child_ids)})"},
@@ -314,10 +336,11 @@ def get_one(access_token: str | None, assignment_id: str) -> dict[str, Any]:
     )
     if not rows:
         raise LookupError("Assignment not found.")
-    if rows[0].get("recipient_id") != user_id and not _is_teacher(user_id):
-        raise AuthError("You can only view your own child's assignments.")
+    if rows[0].get("recipient_id") != user_id:
+        child_id = (rows[0].get("metadata") or {}).get("child_id")
+        if not (_is_teacher(user_id) and child_id in linked_child_ids(user_id)):
+            raise AuthError("You can only view your own child's assignments.")
     return _with_done(rows)[0]
-
 
 def mark_done(assignment_id: str, child_id: str) -> None:
     """The child's "Mark as completed" for a file/link assignment."""
@@ -372,13 +395,18 @@ def _update_metadata(assignment_id: str, child_id: str, changes: dict[str, Any])
 
 
 def for_teacher(teacher: dict[str, Any]) -> list[dict[str, Any]]:
-    """The teacher's own assignments, newest first, with done/not done."""
+    """The teacher's own assignments, newest first, with done/not done.
+    Only for children still linked to this teacher."""
+    linked = linked_child_ids(teacher["id"])
+    if not linked:
+        return []
     rows = get_supabase().select(
         "notifications",
         {
             "select": "id,created_at,metadata",
             "type": f"eq.{TYPE}",
             "metadata->>teacher_id": f"eq.{teacher['id']}",
+            "metadata->>child_id": f"in.({','.join(linked)})",
             "order": "created_at.desc",
             "limit": "50",
         },
@@ -421,13 +449,21 @@ SUBJECTS: dict[str, list[str]] = {
 _SUBJECT_OF = {code: s for s, codes in SUBJECTS.items() for code in codes}
 
 
-def class_skills() -> list[dict[str, Any]]:
+def class_skills(teacher: dict[str, Any]) -> list[dict[str, Any]]:
     sb = get_supabase()
-    children = sb.select("children", {"select": "id,name,age,grade", "order": "name.asc"})
+    ids = linked_child_ids(teacher["id"])
+    if not ids:
+        return []
+    in_ids = f"in.({','.join(ids)})"
+    children = sb.select(
+        "children",
+        {"select": "id,name,age,grade", "id": in_ids, "order": "name.asc"},
+    )
     sessions = sb.select(
         "activity_sessions",
         {
             "select": "child_id,accuracy_percent,completed_at,activities!inner(code)",
+            "child_id": in_ids,
             "completed_at": "not.is.null",
             "accuracy_percent": "not.is.null",
         },
@@ -466,9 +502,9 @@ def class_skills() -> list[dict[str, Any]]:
         })
     return out
 
-
-def recent_activity(child_id: str, limit: int = 5) -> list[dict[str, Any]]:
+def recent_activity(teacher: dict[str, Any], child_id: str, limit: int = 5) -> list[dict[str, Any]]:
     """A child's latest finished games, newest first, for Student Details."""
+    assert_teacher_linked(teacher["id"], child_id)
     rows = get_supabase().select(
         "activity_sessions",
         {
@@ -493,7 +529,7 @@ def recent_activity(child_id: str, limit: int = 5) -> list[dict[str, Any]]:
 
 # ─── Class analytics (teacher Analytics tab) ─────────────────────────────────
 
-def class_analytics() -> dict[str, Any]:
+def class_analytics(teacher: dict[str, Any]) -> dict[str, Any]:
     """Headline numbers and a 4-week trend for the whole class.
 
     - class_average: mean of each child's overall score (as in class_skills)
@@ -506,11 +542,15 @@ def class_analytics() -> dict[str, Any]:
     from datetime import timedelta
 
     sb = get_supabase()
-    students = class_skills()
+    students = class_skills(teacher)
+    ids = [s["id"] for s in students]
     sessions = sb.select(
         "activity_sessions",
-        {"select": "child_id,accuracy_percent,completed_at,duration_ms,activities!inner(code)"},
-    )
+        {
+            "select": "child_id,accuracy_percent,completed_at,duration_ms,activities!inner(code)",
+            "child_id": f"in.({','.join(ids)})",
+        },
+    ) if ids else []
 
     now = datetime.now(timezone.utc)
     week_ago = now - timedelta(days=7)
