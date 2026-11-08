@@ -11,7 +11,8 @@ import 'create_assignment_screen.dart';
 import 'package:intl/intl.dart';
 import '../../services/teacher_assignment_service.dart';
 import '../../services/notification_service.dart';
-
+import '../../services/messaging_service.dart';
+import '../shared/chat_room_screen.dart';
 import '../../theme/themed_colors.dart';
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -141,6 +142,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   bool _showCreateAssignment = false;
   String? _showAIExplanation;
   bool _showMessageModal = false;
+  bool _openingChat = false;
   int? _selectedClass;
   String _rosterSearchQuery = '';
   int? _replyingToNotification;
@@ -183,6 +185,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   List<_AssignmentBatch> _assignments = [];
   bool _assignmentsLoading = true;
 
+  // Assignments tab filters
+  bool _assignNewestFirst = true;
+  String _assignScope = 'all'; // all | class | individual
+  String? _assignStudentId; // null = all students
   List<StudentSkills> _classSkills = [];
   bool _classSkillsLoading = true;
 
@@ -266,7 +272,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       MaterialPageRoute(builder: (_) => CreateAssignmentScreen(initialChildIds: childIds)),
     );
     if (!mounted) return;
-    if (created == true) _handleViewChange('assignments');
+    if (created == true) {
+      _resetAssignFilters();
+      _handleViewChange('assignments');
+    }
     _loadAssignments();
   }
 
@@ -486,7 +495,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               children: tabs.map((tab) {
                 final isActive = _activeView == tab['id'];
                 return GestureDetector(
-                  onTap: () => _handleViewChange(tab['id'] as String),
+                  onTap: () {
+                    if (tab['id'] == 'assignments' && _activeView != 'assignments') {
+                      _resetAssignFilters();
+                    }
+                    _handleViewChange(tab['id'] as String);
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                     child: Column(
@@ -1035,7 +1049,235 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   // ─── ASSIGNMENTS ─────────────────────────────────────────────────────────────
 
+  /// True when this assignment went to every student in the teacher's class.
+  /// (A class with fewer than 2 students has no "whole class" assignments.)
+  bool _isWholeClass(_AssignmentBatch b) {
+    final classIds = _classSkills.map((s) => s.id).toSet();
+    if (classIds.length < 2) return false;
+    final ids = b.items.map((a) => a.childId).toSet();
+    return ids.containsAll(classIds);
+  }
+
+  bool get _hasActiveAssignFilter =>
+      _assignScope != 'all' || _assignStudentId != null || !_assignNewestFirst;
+
+  void _resetAssignFilters() {
+    setState(() {
+      _assignNewestFirst = true;
+      _assignScope = 'all';
+      _assignStudentId = null;
+    });
+  }
+
+  /// Used by "View All Assignments" on the Student Details page.
+  void _openAssignmentsFor(StudentSkills s) {
+    setState(() {
+      _assignScope = 'individual';
+      _assignStudentId = s.id;
+    });
+    _handleViewChange('assignments');
+  }
+
+  List<_AssignmentBatch> get _visibleAssignments {
+    final out = <_AssignmentBatch>[];
+    for (final b in _assignments) {
+      final whole = _isWholeClass(b);
+      if (_assignScope == 'class' && !whole) continue;
+      if (_assignScope == 'individual' && _assignStudentId == null && whole) continue;
+
+      final sid = _assignScope == 'class' ? null : _assignStudentId;
+      if (sid == null) {
+        out.add(b);
+        continue;
+      }
+      // Keep the whole assignment (all recipients) if this student is one of them.
+      if (b.items.any((a) => a.childId == sid)) out.add(b);
+    }
+    out.sort((a, b) => _assignNewestFirst
+        ? b.first.createdAt.compareTo(a.first.createdAt)
+        : a.first.createdAt.compareTo(b.first.createdAt));
+    return out;
+  }
+
+  void _openAssignFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ThemedColors.bg(Colors.white),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        Widget pill(String label, bool selected, VoidCallback onTap) {
+          return GestureDetector(
+            onTap: () {
+              onTap();
+              setSheet(() {});
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: selected
+                    ? ThemedColors.bg(const Color(0xFF6366F1))
+                    : ThemedColors.bg(const Color(0xFFF3F4F6)),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: selected
+                      ? ThemedColors.bg(const Color(0xFF6366F1))
+                      : ThemedColors.line(const Color(0xFFE5E7EB)),
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected
+                      ? ThemedColors.fg(Colors.white)
+                      : ThemedColors.fg(const Color(0xFF4B5563)),
+                ),
+              ),
+            ),
+          );
+        }
+
+        Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 8, top: 16),
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: ThemedColors.fg(const Color(0xFF6B7280)))),
+        );
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Filter assignments',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
+                label('Sort by date'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  pill('Newest first', _assignNewestFirst,
+                          () => setState(() => _assignNewestFirst = true)),
+                  pill('Oldest first', !_assignNewestFirst,
+                          () => setState(() => _assignNewestFirst = false)),
+                ]),
+                label('Show assignments for'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  pill('Whole class', _assignScope == 'class', () {
+                    setState(() {
+                      _assignScope = _assignScope == 'class' ? 'all' : 'class';
+                      _assignStudentId = null;
+                    });
+                  }),
+                  pill('Individual students', _assignScope == 'individual', () {
+                    setState(() {
+                      _assignScope = _assignScope == 'individual' ? 'all' : 'individual';
+                      _assignStudentId = null;
+                    });
+                  }),
+                ]),
+                if (_assignScope == 'individual') ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: ThemedColors.bg(Colors.white),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String?>(
+                        isExpanded: true,
+                        value: _classSkills.any((s) => s.id == _assignStudentId) ? _assignStudentId : null,
+                        dropdownColor: ThemedColors.bg(Colors.white),
+                        icon: Icon(Icons.keyboard_arrow_down, color: ThemedColors.fg(const Color(0xFF6B7280))),
+                        items: [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('All students',
+                                style: TextStyle(color: ThemedColors.fg(const Color(0xFF333333)))),
+                          ),
+                          for (final s in _classSkills)
+                            DropdownMenuItem<String?>(
+                              value: s.id,
+                              child: Text(s.name,
+                                  style: TextStyle(color: ThemedColors.fg(const Color(0xFF333333)))),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          setState(() => _assignStudentId = v);
+                          setSheet(() {});
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          _resetAssignFilters();
+                          setSheet(() {});
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFFF3F4F6)),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+                          ),
+                          child: Center(
+                            child: Text('Reset',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop(),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFF6366F1)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: Text('Done',
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: ThemedColors.fg(Colors.white))),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
   Widget _buildAssignments() {
+    final visible = _visibleAssignments;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1050,6 +1292,34 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 ],
               ),
             ),
+            GestureDetector(
+              onTap: _openAssignFilterSheet,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: ThemedColors.bg(const Color(0xFFF3F4F6)),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+                    ),
+                    child: Icon(Icons.filter_list, size: 20, color: ThemedColors.fg(const Color(0xFF4338CA))),
+                  ),
+                  if (_hasActiveAssignFilter)
+                    Positioned(
+                      right: -2,
+                      top: -2,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEF4444)), shape: BoxShape.circle),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: _openCreateAssignment,
               child: Container(
@@ -1084,8 +1354,34 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Text('Nothing assigned yet. Tap "New" to set a game for your students.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
           )
-        else
-          ..._assignments.map((a) => _buildAssignmentCard(a)),
+        else if (visible.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+              decoration: BoxDecoration(
+                color: ThemedColors.bg(Colors.white),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB))),
+              ),
+              child: Column(
+                children: [
+                  Text('No assignments match this filter.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                  const SizedBox(height: 10),
+                  GestureDetector(
+                    onTap: _resetAssignFilters,
+                    child: Text('Clear filters',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: ThemedColors.fg(const Color(0xFF4338CA)))),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...visible.map((a) => _buildAssignmentCard(a)),
       ],
     );
   }
@@ -1097,7 +1393,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       (Icons.track_changes, [Color(0xFF10B981), Color(0xFF34D399)]),
       (Icons.bolt, [Color(0xFF8B5CF6), Color(0xFFA78BFA)]),
     ];
-    final look = looks[_assignments.indexOf(batch) % looks.length];
+    final lookIdx = _assignments.indexWhere((b) => b.items.any((x) => x.id == batch.first.id));
+    final look = looks[(lookIdx < 0 ? 0 : lookIdx) % looks.length];
     final pct = (batch.completed / batch.total * 100).round();
     final isCompleted = batch.isCompleted;
 
@@ -1157,7 +1454,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   Icon(Icons.people_outline, size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   const SizedBox(width: 4),
-                  Text(batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                  Text(_isWholeClass(batch) ? 'Whole class' : batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
               Row(
@@ -1214,7 +1511,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   }
 
   void _openAssignment(_AssignmentBatch batch) {
-    setState(() => _openBatch = batch);
+    final full = _assignments.firstWhere(
+          (b) => b.items.any((a) => a.id == batch.first.id),
+      orElse: () => batch,
+    );
+    setState(() => _openBatch = full);
     _handleViewChange('assignment-details');
   }
 
@@ -1386,66 +1687,293 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     }
   }
 
-  Widget _buildRosterSubmission(TeacherAssignment a) {
-    final done = a.isDone;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF9FAFB)), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
-      child: Row(
-        children: [
-          Container(
-            width: 44, height: 44,
-            decoration: BoxDecoration(
-              color: done ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2)),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: done ? ThemedColors.line(const Color(0xFFA7F3D0)) : ThemedColors.line(const Color(0xFFFCA5A5)), width: 2),
-            ),
-            child: Center(child: Text(done ? '😊' : '😟', style: const TextStyle(fontSize: 20))),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(a.childName ?? 'Student', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: done ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2)),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: done ? ThemedColors.line(const Color(0xFFA7F3D0)) : ThemedColors.line(const Color(0xFFFCA5A5))),
+  // Lower-case file extension of a submission, from its name or its URL.
+  String _submissionExt(TeacherAssignment a) {
+    String ext(String s) {
+      final clean = s.split('?').first.toLowerCase();
+      final i = clean.lastIndexOf('.');
+      return i == -1 ? '' : clean.substring(i + 1);
+    }
+
+    final fromName = ext(a.submissionName ?? '');
+    return fromName.isNotEmpty ? fromName : ext(a.submissionUrl ?? '');
+  }
+
+  bool _isImageSubmission(TeacherAssignment a) =>
+      const {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'}.contains(_submissionExt(a));
+
+  IconData _submissionIcon(String ext) {
+    switch (ext) {
+      case 'pdf':
+        return Icons.picture_as_pdf_outlined;
+      case 'doc':
+      case 'docx':
+      case 'txt':
+        return Icons.description_outlined;
+      case 'mp3':
+      case 'm4a':
+      case 'wav':
+      case 'aac':
+        return Icons.audiotrack_outlined;
+      case 'mp4':
+      case 'mov':
+        return Icons.videocam_outlined;
+      default:
+        return Icons.insert_drive_file_outlined;
+    }
+  }
+
+  // Full-screen, pinch-to-zoom preview of an image submission.
+  void _viewSubmissionImage(TeacherAssignment a) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        insetPadding: EdgeInsets.zero,
+        backgroundColor: Colors.black,
+        shape: const RoundedRectangleBorder(),
+        child: SizedBox.expand(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 5,
+                  child: Center(
+                    child: Image.network(
+                      a.submissionUrl!,
+                      fit: BoxFit.contain,
+                      loadingBuilder: (c, child, p) => p == null
+                          ? child
+                          : const Center(child: CircularProgressIndicator(color: Colors.white)),
+                      errorBuilder: (c, e, s) => const Center(
+                        child: Text("Couldn't load this image",
+                            style: TextStyle(color: Colors.white70)),
+                      ),
+                    ),
                   ),
-                  child: Text(done ? '✓ Turned In' : 'Missing',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: done ? ThemedColors.fg(const Color(0xFF065F46)) : ThemedColors.fg(const Color(0xFF991B1B)))),
                 ),
-                if (a.submittedAt != null) ...[
-                  const SizedBox(height: 4),
-                  Text('Submitted ${DateFormat('MMM d, h:mm a').format(a.submittedAt!.toLocal())}',
-                      style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
-                ],
-              ],
-            ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${a.childName ?? 'Student'} · ${a.submissionName ?? 'Submission'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Open in another app',
+                        icon: const Icon(Icons.open_in_new, color: Colors.white),
+                        onPressed: () => _openSubmission(a.submissionUrl!),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          if (a.submissionUrl != null)
+        ),
+      ),
+    );
+  }
+
+  // The "what the student handed in" block inside a roster card.
+  Widget _buildSubmissionAttachment(TeacherAssignment a) {
+    final ext = _submissionExt(a);
+    final isImage = _isImageSubmission(a);
+    final name = a.submissionName ?? 'Submission';
+    final indigo = ThemedColors.bg(const Color(0xFF4338CA));
+
+    Widget fileTile() => Row(
+      children: [
+        Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(
+            color: ThemedColors.bg(const Color(0xFFE0E7FF)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(_submissionIcon(ext), color: indigo, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+              if (ext.isNotEmpty)
+                Text(ext.toUpperCase(),
+                    style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Submitted work',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+        const SizedBox(height: 8),
+        if (isImage)
+          GestureDetector(
+            onTap: () => _viewSubmissionImage(a),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(maxHeight: 220),
+                color: ThemedColors.bg(const Color(0xFFF3F4F6)),
+                child: Image.network(
+                  a.submissionUrl!,
+                  fit: BoxFit.cover,
+                  height: 180,
+                  width: double.infinity,
+                  loadingBuilder: (c, child, p) => p == null
+                      ? child
+                      : const SizedBox(height: 180, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                  errorBuilder: (c, e, s) => Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: fileTile(),
+                  ),
+                ),
+              ),
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: ThemedColors.bg(Colors.white),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 1.5),
+            ),
+            child: fileTile(),
+          ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            if (isImage)
+              Expanded(
+                child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              )
+            else
+              const Spacer(),
+            const SizedBox(width: 8),
+            if (isImage)
+              TextButton.icon(
+                onPressed: () => _viewSubmissionImage(a),
+                icon: const Icon(Icons.zoom_in, size: 18),
+                label: const Text('View'),
+                style: TextButton.styleFrom(foregroundColor: indigo),
+              ),
             TextButton.icon(
               onPressed: () => _openSubmission(a.submissionUrl!),
-              icon: const Icon(Icons.description_outlined, size: 18),
-              label: Text(
-                a.submissionName ?? 'View submission',
-                overflow: TextOverflow.ellipsis,
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: ThemedColors.bg(const Color(0xFF4338CA)),
-                maximumSize: const Size(200, 40),
-              ),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Open'),
+              style: TextButton.styleFrom(foregroundColor: indigo),
             ),
-          IconButton(
-            tooltip: 'Remove',
-            icon: Icon(Icons.delete_outline, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
-            onPressed: () => _removeAssignment(a),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRosterSubmission(TeacherAssignment a) {
+    final done = a.isDone;
+    final hasWork = a.submissionUrl != null && a.submissionUrl!.isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(const Color(0xFFF9FAFB)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: avatar, name + status, remove
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(
+                  color: done ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2)),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: done ? ThemedColors.line(const Color(0xFFA7F3D0)) : ThemedColors.line(const Color(0xFFFCA5A5)), width: 2),
+                ),
+                child: Center(child: Text(done ? '😊' : '😟', style: const TextStyle(fontSize: 20))),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(a.childName ?? 'Student',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: done ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFFEE2E2)),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: done ? ThemedColors.line(const Color(0xFFA7F3D0)) : ThemedColors.line(const Color(0xFFFCA5A5))),
+                          ),
+                          child: Text(done ? '✓ Turned In' : 'Missing',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: done ? ThemedColors.fg(const Color(0xFF065F46)) : ThemedColors.fg(const Color(0xFF991B1B)))),
+                        ),
+                        if (a.submittedAt != null)
+                          Text(DateFormat('MMM d, h:mm a').format(a.submittedAt!.toLocal()),
+                              style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.delete_outline, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
+                onPressed: () => _removeAssignment(a),
+              ),
+            ],
           ),
+          // Body: what they handed in
+          if (hasWork) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, color: ThemedColors.line(const Color(0xFFE5E7EB))),
+            const SizedBox(height: 12),
+            _buildSubmissionAttachment(a),
+          ] else if (!done && a.requiresSubmission) ...[
+            const SizedBox(height: 10),
+            Text('Nothing uploaded yet',
+                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
+          ],
         ],
       ),
     );
@@ -2009,6 +2537,57 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     );
   }
 
+  /// Opens the chat between this teacher and the given student's parent.
+  Future<void> _openParentChat(StudentSkills s) async {
+    if (_openingChat) return;
+    _openingChat = true;
+    try {
+      final links = await MessagingService.myLinks();
+      final match = links.where((l) => l.childId == s.id).toList();
+
+      if (!mounted) return;
+
+      if (match.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("${s.name}'s parent hasn't connected with you yet.")),
+        );
+        return;
+      }
+
+      final link = match.firstWhere(
+            (l) => l.isAccepted,
+        orElse: () => match.first,
+      );
+
+      if (!link.isAccepted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(link.isPending
+                ? "Your connection request with ${link.parentName} is still pending."
+                : "This connection is no longer active."),
+          ),
+        );
+        return;
+      }
+
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (ctx) => ChatRoomScreen(
+            link: link,
+            onBack: () => Navigator.of(ctx).pop(),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open chat: $e')),
+      );
+    } finally {
+      _openingChat = false;
+    }
+  }
+
   /// Opens the Student Details page for one child and loads their latest games.
   Future<void> _openStudentProfile(StudentSkills s) async {
     setState(() {
@@ -2102,7 +2681,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => setState(() => _showMessageModal = true),
+                      onTap: () => _openParentChat(s),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFF6366F1)), borderRadius: BorderRadius.circular(24)),
@@ -2211,7 +2790,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               ),
               const SizedBox(height: 14),
               GestureDetector(
-                onTap: () => _handleViewChange('assignments'),
+                onTap: () => _openAssignmentsFor(s),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 12),

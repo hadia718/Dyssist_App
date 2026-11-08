@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../theme/app_theme.dart';
@@ -87,6 +88,10 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
   /// The assignment whose work is being uploaded, if any.
   String? _submittingId;
+
+  /// Which Today's Challenge tab is open: 0 = Challenge, 1 = Assignments.
+  /// Null until the child taps one (see [_buildAssignmentsCard]).
+  int? _challengeTab;
 
   String get _childId => childService.currentChild?['id']?.toString() ?? '';
 
@@ -1043,11 +1048,17 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   /// and live on the parent dashboard next to the "Why?" button.
   Widget _buildAssignmentsCard() {
     final items = _todaysChallenges();
-    final done = items.where((c) => c.isDone).length;
-    final nextChallenge =
-        items.where((c) => !c.isAssignment && !c.isDone).firstOrNull;
-    final nextAssignment =
-        items.where((c) => c.isAssignment && !c.isDone).firstOrNull;
+    final challenges = items.where((c) => !c.isAssignment).toList();
+    final assignments = items.where((c) => c.isAssignment).toList();
+
+    // Until the child taps a tab, open on Assignments when the teacher has
+    // set something (that is what they are most likely here for), otherwise
+    // on Challenge.
+    final showAssignments = (_challengeTab ?? (assignments.isNotEmpty ? 1 : 0)) == 1;
+    final shown = showAssignments ? assignments : challenges;
+    final done = shown.where((c) => c.isDone).length;
+    final nextChallenge = challenges.where((c) => !c.isDone).firstOrNull;
+    final nextAssignment = assignments.where((c) => !c.isDone).firstOrNull;
 
     return Container(
       decoration: BoxDecoration(
@@ -1092,6 +1103,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         color: ThemedColors.fg(const Color(0xFF333333)),
                       ),
                     ),
+                    const SizedBox(height: 14),
+
+                    // Challenge (left) / Assignments (right). One list and one
+                    // start button at a time, so nothing is squeezed and the
+                    // child only has one thing to look at.
+                    _challengeTabSwitch(
+                      showingAssignments: showAssignments,
+                      assignmentCount: assignments.length,
+                    ),
                     const SizedBox(height: 16),
 
                     if (_recommendationLoading)
@@ -1105,22 +1125,24 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                           ),
                         ),
                       )
-                    else if (items.isEmpty)
+                    else if (shown.isEmpty)
                       Text(
-                        _suggestionHeadline(_recommendation),
+                        showAssignments
+                            ? 'No assignments from your teacher right now \u{1F389}'
+                            : _suggestionHeadline(_recommendation),
                         style: TextStyle(
                             fontSize: 16, color: ThemedColors.fg(const Color(0xFF374151)), height: 1.5),
                       )
                     else ...[
-                        for (var i = 0; i < items.length; i++) ...[
+                        for (var i = 0; i < shown.length; i++) ...[
                           if (i > 0) const SizedBox(height: 12),
-                          _buildAssignmentItem(items[i]),
+                          _buildAssignmentItem(shown[i]),
                         ],
                         const SizedBox(height: 16),
 
                         // Progress text
                         Text(
-                          '$done/${items.length} completed',
+                          '$done/${shown.length} completed',
                           style: TextStyle(
                             fontSize: 14,
                             color: ThemedColors.fg(const Color(0xFF6B7280)),
@@ -1133,7 +1155,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
-                            value: done / items.length,
+                            value: done / shown.length,
                             minHeight: 12,
                             backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
                             valueColor: AlwaysStoppedAnimation<Color>(
@@ -1142,35 +1164,36 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                           ),
                         ),
                       ],
-                    const SizedBox(height: 16),
 
-                    // Start Challenge: the next recommended game.
-                    // Start Assignment: the next game a teacher set.
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _startButton(
-                            label: nextChallenge == null
-                                ? 'PICK A GAME'
-                                : 'START CHALLENGE',
-                            colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF4F46E5))],
-                            onTap: () => nextChallenge == null
-                                ? _handleTabChange('learn')
-                                : _startChallenge(nextChallenge),
-                          ),
+                    // One full-width start button for whichever tab is open.
+                    // The Assignments tab has nothing to start when empty.
+                    if (!_recommendationLoading &&
+                        (!showAssignments || nextAssignment != null)) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: _startButton(
+                          label: showAssignments
+                              ? 'START ASSIGNMENT'
+                              : (nextChallenge == null
+                              ? 'PICK A GAME'
+                              : 'START CHALLENGE'),
+                          colors: [
+                            ThemedColors.bg(const Color(0xFF6366F1)),
+                            ThemedColors.bg(const Color(0xFF4F46E5)),
+                          ],
+                          onTap: () {
+                            if (showAssignments) {
+                              _startChallenge(nextAssignment!);
+                            } else if (nextChallenge == null) {
+                              _handleTabChange('learn');
+                            } else {
+                              _startChallenge(nextChallenge);
+                            }
+                          },
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _startButton(
-                            label: 'START ASSIGNMENT',
-                            colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF4F46E5))],
-                            onTap: () => nextAssignment == null
-                                ? _showNoAssignment()
-                                : _startChallenge(nextAssignment),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1212,20 +1235,108 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     );
   }
 
-  void _showNoAssignment() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('No assignments due \u{1F389}'),
-        content: const Text(
-          "Your teacher hasn't set anything for you right now. "
-              'Try Start Challenge instead!',
+  /// The Challenge | Assignments switch at the top of Today's Challenge.
+  /// Challenge (made by the app) is on the left, Assignments (set by the
+  /// teacher) on the right. Labels shrink to fit rather than overflow, and
+  /// the badge tells the child something is waiting on the other tab.
+  Widget _challengeTabSwitch({
+    required bool showingAssignments,
+    required int assignmentCount,
+  }) {
+    const indigo = Color(0xFF6366F1);
+
+    Widget tab({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+      int badge = 0,
+    }) {
+      final textColor = selected
+          ? ThemedColors.fg(Colors.white)
+          : ThemedColors.fg(const Color(0xFF4B5563));
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: badge > 0 ? '$label, $badge waiting' : label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? ThemedColors.bg(indigo) : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    if (badge > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        constraints:
+                        const BoxConstraints(minWidth: 20, minHeight: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? ThemedColors.bg(Colors.white)
+                              : ThemedColors.bg(indigo),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$badge',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: selected
+                                ? ThemedColors.fg(indigo)
+                                : ThemedColors.fg(Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(const Color(0xFFEEF0FF)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          tab(
+            label: 'Challenge',
+            selected: !showingAssignments,
+            onTap: () => setState(() => _challengeTab = 0),
+          ),
+          const SizedBox(width: 4),
+          tab(
+            label: 'Assignments',
+            selected: showingAssignments,
+            badge: assignmentCount,
+            onTap: () => setState(() => _challengeTab = 1),
           ),
         ],
       ),
@@ -1237,7 +1348,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   Widget _buildAssignmentItem(_Challenge c) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _startChallenge(c),
+      onTap: () => c.assignment != null
+          ? _showAssignmentDetails(c)
+          : _startChallenge(c),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1253,11 +1366,15 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                       child: Text(
                         c.label,
                         style: TextStyle(fontSize: 16, color: ThemedColors.fg(const Color(0xFF333333)), fontWeight: FontWeight.w500),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
-                      c.isDone ? 'Done ✓' : 'To do',
+                      c.isDone
+                          ? 'Done ✓'
+                          : (c.assignment != null ? 'View details' : 'To do'),
                       style: TextStyle(
                         fontSize: 14,
                         color: c.isDone ? ThemedColors.fg(const Color(0xFF10B981)) : ThemedColors.fg(const Color(0xFF6366F1)),
@@ -1267,30 +1384,13 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(c.subtitle, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
-                if (c.assignment case final a? when a.isMaterialOnly || a.requiresSubmission) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (a.fileUrl != null)
-                        _materialButton('📄 Open file', ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFF4338CA)),
-                                () => _openUrl(a.fileUrl!)),
-                      if (a.link != null)
-                        _materialButton('🔗 Open link', ThemedColors.bg(const Color(0xFFDBEAFE)), ThemedColors.bg(const Color(0xFF1D4ED8)),
-                                () => _openUrl(a.link!)),
-                      if (a.requiresSubmission)
-                        _materialButton(
-                            _submittingId == a.id ? 'Sending…' : '📤 Submit work',
-                            ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(Colors.white),
-                                () => _submitWork(a))
-                      else
-                        _materialButton('✓ Mark as completed', ThemedColors.bg(const Color(0xFF10B981)), ThemedColors.bg(Colors.white),
-                                () => _markDone(a)),
-                    ],
-                  ),
-                ],
+                Text(
+                  c.subtitle,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
+                ),
+
               ],
             ),
           ),
@@ -1310,15 +1410,335 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     );
   }
 
+  Widget _detailRow(String icon, String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(icon, style: const TextStyle(fontSize: 20)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                const SizedBox(height: 2),
+                Text(value,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: valueColor ??
+                            ThemedColors.fg(const Color(0xFF333333)))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Everything the teacher set for one assignment, with the button that
+  /// starts it. Reads from the already-loaded TeacherAssignment.
+  /// Everything the teacher set for one assignment, with the button that
+  /// starts it. Reads from the already-loaded TeacherAssignment.
+  /// For hand-in assignments the sheet stays open while the child picks a
+  /// file, then asks "Are you sure?" before uploading.
+  Future<void> _showAssignmentDetails(_Challenge c) async {
+    final a = c.assignment;
+    if (a == null) return;
+    final fmt = DateFormat('EEE, MMM d, y');
+    final assigned = fmt.format(a.createdAt.toLocal());
+    final due = a.dueDate;
+    final deadline = due == null
+        ? 'No deadline'
+        : '${fmt.format(due)}${a.isOverdue ? '  (overdue)' : ''}';
+
+    // Upload state lives for as long as the sheet is open.
+    PlatformFile? picked;
+    bool sending = false;
+    String? uploadError;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ThemedColors.bg(Colors.white),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(builder: (ctx, setSheet) {
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: ThemedColors.bg(const Color(0xFFD1D5DB)),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    a.displayTitle,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: ThemedColors.fg(const Color(0xFF333333)),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _detailRow('📅', 'Assigned', assigned),
+                  _detailRow(
+                    '⏰',
+                    'Deadline',
+                    deadline,
+                    valueColor: a.isOverdue
+                        ? ThemedColors.fg(const Color(0xFFDC2626))
+                        : null,
+                  ),
+                  if (a.teacherName != null && a.teacherName!.isNotEmpty)
+                    _detailRow('👩‍🏫', 'From', a.teacherName!),
+                  _detailRow('⭐', 'Points',
+                      a.points != null ? '${a.points} points' : 'No points set'),
+                  _detailRow(
+                    '📝',
+                    "Teacher's note",
+                    a.note ?? 'No note from your teacher',
+                  ),
+                  if (!a.isMaterialOnly)
+                    _detailRow('🎮', 'What to do', 'Play ${a.activityLabel}'),
+                  if (a.requiresSubmission)
+                    _detailRow('📤', 'Hand in', 'Upload your work when you finish'),
+                  const SizedBox(height: 6),
+                  if (a.isDone)
+                    Center(
+                      child: Text(
+                        'Done ✓',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: ThemedColors.fg(const Color(0xFF10B981)),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    if (a.fileUrl != null || a.link != null) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (a.fileUrl != null)
+                            _materialButton(
+                                '📄 Open file',
+                                ThemedColors.bg(const Color(0xFFE0E7FF)),
+                                ThemedColors.bg(const Color(0xFF4338CA)),
+                                    () => _openUrl(a.fileUrl!)),
+                          if (a.link != null)
+                            _materialButton(
+                                '🔗 Open link',
+                                ThemedColors.bg(const Color(0xFFDBEAFE)),
+                                ThemedColors.bg(const Color(0xFF1D4ED8)),
+                                    () => _openUrl(a.link!)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                    // Game to play.
+                    if (!a.isMaterialOnly)
+                      SizedBox(
+                        width: double.infinity,
+                        child: _startButton(
+                          label: 'START ASSIGNMENT',
+                          colors: [
+                            ThemedColors.bg(const Color(0xFF6366F1)),
+                            ThemedColors.bg(const Color(0xFF4F46E5)),
+                          ],
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _startChallenge(c);
+                          },
+                        ),
+                      ),
+
+                    // Hand-in: choose a file, then submit (with confirmation).
+                    if (a.requiresSubmission) ...[
+                      if (!a.isMaterialOnly) const SizedBox(height: 12),
+                      GestureDetector(
+                        onTap: sending
+                            ? null
+                            : () async {
+                          final result = await FilePicker.platform
+                              .pickFiles(withData: true);
+                          final f = result?.files.firstOrNull;
+                          if (f == null || !ctx.mounted) return;
+                          setSheet(() {
+                            picked = f;
+                            uploadError = null;
+                          });
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: ThemedColors.bg(const Color(0xFFEEF0FF)),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: ThemedColors.line(const Color(0xFF6366F1)),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Text(
+                            picked == null
+                                ? '📎 Choose a file'
+                                : '📎 ${picked!.name}  (tap to change)',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: ThemedColors.fg(const Color(0xFF4338CA)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (picked == null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Pick your file first, then tap Submit.',
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: ThemedColors.fg(const Color(0xFF6B7280))),
+                        ),
+                      ],
+                      if (uploadError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          uploadError!,
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: ThemedColors.fg(const Color(0xFFDC2626))),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Opacity(
+                        opacity: (picked == null || sending) ? 0.5 : 1,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: _startButton(
+                            label: sending ? 'SENDING…' : '📤 SUBMIT WORK',
+                            colors: [
+                              ThemedColors.bg(const Color(0xFF6366F1)),
+                              ThemedColors.bg(const Color(0xFF4F46E5)),
+                            ],
+                            onTap: () async {
+                              final f = picked;
+                              if (f == null || sending) return;
+                              final bytes = f.bytes;
+                              if (bytes == null) {
+                                setSheet(() => uploadError =
+                                "Couldn't read that file. Please choose it again.");
+                                return;
+                              }
+                              final sure = await showDialog<bool>(
+                                context: ctx,
+                                builder: (d) => AlertDialog(
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(20)),
+                                  title: const Text('Are you sure?'),
+                                  content: Text(
+                                      'Send "${f.name}" to your teacher?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(d, false),
+                                      child: const Text('No'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(d, true),
+                                      child: const Text('Yes'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (sure != true || !ctx.mounted) return;
+                              setSheet(() {
+                                sending = true;
+                                uploadError = null;
+                              });
+                              try {
+                                await TeacherAssignmentService.submit(
+                                    a.id, _childId, f.name, bytes);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content:
+                                      Text('Sent to your teacher! 🎉')),
+                                );
+                                _refreshDashboard();
+                              } catch (e) {
+                                if (!ctx.mounted) return;
+                                setSheet(() {
+                                  sending = false;
+                                  uploadError =
+                                  "Couldn't send that. Try again. (${e.toString().replaceFirst('Exception: ', '')})";
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                    ]
+
+                    // File/link only, nothing to hand in.
+                    else if (a.isMaterialOnly)
+                      SizedBox(
+                        width: double.infinity,
+                        child: _startButton(
+                          label: '✓ MARK AS COMPLETED',
+                          colors: [
+                            ThemedColors.bg(const Color(0xFF10B981)),
+                            ThemedColors.bg(const Color(0xFF059669)),
+                          ],
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _markDone(a);
+                          },
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+  }
+
   Future<void> _startChallenge(_Challenge c) async {
     final a = c.assignment;
+    // Hand-in assignments go through the details sheet (choose file, then
+    // confirm), never straight to the picker.
+    if (a != null && a.isMaterialOnly && a.requiresSubmission) {
+      await _showAssignmentDetails(c);
+      return;
+    }
     if (a != null && a.isMaterialOnly) {
       final url = a.fileUrl ?? a.link;
-      if (url != null) {
-        await _openUrl(url);
-      } else if (a.requiresSubmission) {
-        await _submitWork(a);
-      }
+      if (url != null) await _openUrl(url);
       return;
     }
     final route = AppRoutes.routeForActivity(c.activityCode);
@@ -1417,22 +1837,23 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   List<_Challenge> _todaysChallenges() {
     final out = <_Challenge>[];
     final seen = <String>{};
-    // All pending assignments plus at least one recommended game, and at
-    // least [_challengeCount] rows in total when there are enough games.
-    final limit = _teacherAssignments.length + 1 > _challengeCount
-        ? _teacherAssignments.length + 1
-        : _challengeCount;
+    // Challenge and Assignments are separate tabs, so each has its own list:
+    // every pending assignment, and up to [_challengeCount] recommended
+    // games. A teacher-set game no longer hides the same recommended game.
+    var challengeRows = 0;
     void add(_Challenge c) {
       final a = c.assignment;
-      // Each file/link/hand-in task is its own row; games appear once.
+      // Each file/link/hand-in task is its own row; games appear once per tab.
       final key = a != null && (a.isMaterialOnly || a.requiresSubmission)
           ? 'assignment:${a.id}'
-          : c.activityCode;
-      if (out.length < limit && seen.add(key)) out.add(c);
+          : '${c.isAssignment ? 'a' : 'c'}:${c.activityCode}';
+      if (!c.isAssignment && challengeRows >= _challengeCount) return;
+      if (seen.add(key)) {
+        out.add(c);
+        if (!c.isAssignment) challengeRows++;
+      }
     }
 
-    // The limit leaves at least one slot for a recommended game, so the
-    // Start Challenge button always has something to start.
     for (final a in _teacherAssignments) {
       add(_Challenge(
         activityCode: a.activityCode,
