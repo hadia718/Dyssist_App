@@ -1211,8 +1211,69 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   // UI
   // ═══════════════════════════════════════════════════════════════════
 
+  bool get _questRoundInProgress =>
+      _screen == 2 &&
+      !_isPracticeMode &&
+      !_loadingUnits &&
+      _loadError == null &&
+      _units.isNotEmpty &&
+      _unitIdx < _units.length;
+
+  Future<void> _handleBack() async {
+    switch (_screen) {
+      case 0:
+        Navigator.of(context).pop();
+        return;
+      case 1:
+        _backToLobby();
+        return;
+      case 3:
+        if (_isPracticeMode) {
+          setState(() => _screen = 4);
+        } else {
+          _backToLobby();
+        }
+        return;
+      case 4:
+        setState(() => _screen = 0);
+        return;
+    }
+
+    // Screen 2 (play).
+    // Last item answered, session is being saved: ignore for a moment.
+    if (!_loadingUnits &&
+        _loadError == null &&
+        _units.isNotEmpty &&
+        _unitIdx >= _units.length) {
+      return;
+    }
+    if (!_questRoundInProgress) {
+      _backFromPlay();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) _backFromPlay();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFBF6EA),
       body: SafeArea(
@@ -1458,7 +1519,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     ];
     return Column(
       children: [
-        _topBar('Letter Trace', onBack: () => Navigator.of(context).pop()),
+        _topBar('Letter Trace', onBack: _backToLobby),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -1987,7 +2048,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       children: [
         _buildOceanTopBar(
           _isPracticeMode ? 'Practice Mode' : 'Level $_activeLevel',
-          onBack: _backFromPlay,
+          onBack: _handleBack,
         ),
         if (unit.parentSentenceLabel.isNotEmpty) ...[
           const SizedBox(height: 6),

@@ -13,6 +13,7 @@ import '../../services/supabase_client.dart';
 import '../../services/notification_service.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
+import '../../theme/app_theme.dart' show AppNav;
 
 enum _Phase { categorySelect, ready, recording, analyzing, results, timedDone }
 
@@ -212,8 +213,36 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
     });
   }
 
+  Future<void> _handleBack() async {
+    final active =
+        _phase == _Phase.recording || _phase == _Phase.analyzing;
+    if (!active) {
+      widget.onBack();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave activity?',
+      message: 'You will need to start this activity again.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep going',
+    );
+    if (leave && mounted) widget.onBack();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
       body: Column(children: [
@@ -236,7 +265,7 @@ class _QuickNamingScreenState extends State<QuickNamingScreen> with TickerProvid
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(children: [
               GestureDetector(
-                onTap: widget.onBack,
+                onTap: _handleBack,
                 child: Container(padding: const EdgeInsets.all(8),
                   child: const Icon(Icons.arrow_back_ios_new_rounded, size: 22, color: Color(0xFF6366F1))),
               ),

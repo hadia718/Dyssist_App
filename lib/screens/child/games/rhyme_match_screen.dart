@@ -9,6 +9,7 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
+import '../../../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 
@@ -644,8 +645,35 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
   // UI BUILDERS
   // ============================================================================
 
+  Future<void> _handleBack() async {
+    // Puzzle success = session already saved as finished, so leave freely.
+    if (!_isPlaying || _showPuzzleSuccess) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: _bgColor,
       appBar: AppBar(
@@ -658,7 +686,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF2D3748)),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _handleBack,
         ),
       ),
       body: _isLoading

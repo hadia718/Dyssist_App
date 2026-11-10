@@ -833,8 +833,41 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
   // BUILD
   // ═══════════════════════════════════════════════════════════════════
 
+  bool get _roundInProgress =>
+      _screen == 1 && !_loadingRounds && _rounds.isNotEmpty;
+
+  Future<void> _handleBack() async {
+    if (_screen == 0 || _loadingProgress || _loadingRounds) {
+      Navigator.of(context).pop();
+      return;
+    }
+    if (!_roundInProgress) {
+      _backToLevelSelect();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) _backToLevelSelect();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: Stack(
         children: [
@@ -955,7 +988,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       children: [
         _topBar(
           'Level $_activeLevel',
-          onBack: _backToLevelSelect,
+          onBack: _handleBack,
           trailing: Padding(
             padding: const EdgeInsets.only(right: 4),
             child: Text(

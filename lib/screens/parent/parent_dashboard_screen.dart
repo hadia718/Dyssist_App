@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:intl/intl.dart';
@@ -15,6 +16,7 @@ import '../../services/supabase_client.dart';
 import '../../providers/accessibility_provider.dart';
 import '../../services/child_service.dart';
 import '../../services/parent_dashboard_service.dart';
+import '../../services/parent_profile_service.dart';
 import '../../services/teacher_assignment_service.dart';
 
 import '../../theme/themed_colors.dart';
@@ -164,6 +166,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
         vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _fadeCtrl.forward();
+    ParentProfileService.load(); // fills ParentProfileService.avatarUrl
     _fetchData();
   }
 
@@ -357,8 +360,30 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   void _goActivitiesReport() => Navigator.pushNamed(context, AppRoutes.activitiesReport);
   void _goSideNav() => Navigator.pushNamed(context, AppRoutes.parentSideNav);
 
+  Future<void> _handleSystemBack() async {
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Close Dyssist?',
+      message: 'Do you want to close the app?',
+      confirmLabel: 'Close app',
+      cancelLabel: 'Stay',
+    );
+    if (leave && mounted) SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: ThemedColors.bg(const Color(0xFFF8FAFC)),
       floatingActionButton: _buildFAB(),
@@ -409,10 +434,16 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           constraints: const BoxConstraints(),
         ),
         const SizedBox(width: 6),
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: ThemedColors.bg(const Color(0xFF4A90E2)),
-          child: Text('P', style: TextStyle(color: ThemedColors.fg(Colors.white), fontWeight: FontWeight.bold, fontSize: 14)),
+        ValueListenableBuilder<String?>(
+          valueListenable: ParentProfileService.avatarUrl,
+          builder: (_, url, __) => CircleAvatar(
+            radius: 18,
+            backgroundColor: ThemedColors.bg(const Color(0xFF4A90E2)),
+            backgroundImage: url != null ? NetworkImage(url) : null,
+            child: url == null
+                ? Text('P', style: TextStyle(color: ThemedColors.fg(Colors.white), fontWeight: FontWeight.bold, fontSize: 14))
+                : null,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -891,4 +922,4 @@ class _LineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LineChartPainter old) => false;
-}
+}

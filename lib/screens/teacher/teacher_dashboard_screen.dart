@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../widgets/class_ai_chat.dart';
 import '../../theme/app_theme.dart';
@@ -12,6 +13,7 @@ import 'package:intl/intl.dart';
 import '../../services/teacher_assignment_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/messaging_service.dart';
+import '../../services/parent_profile_service.dart';
 import '../shared/chat_room_screen.dart';
 import '../../theme/themed_colors.dart';
 // ─── Data Models ─────────────────────────────────────────────────────────────
@@ -217,9 +219,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     });
   }
 
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   void initState() {
     super.initState();
+    ParentProfileService.load(); // fills name + photo notifiers
     _loadNotifications();
     _loadAssignments();
     _loadClassSkills();
@@ -327,8 +337,81 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   // ─── BUILD ──────────────────────────────────────────────────────────────────
 
+  Future<void> _handleSystemBack() async {
+    // 1. Overlays, top-most first.
+    if (_showLogoutConfirm) {
+      setState(() => _showLogoutConfirm = false);
+      return;
+    }
+    if (_showBadgeModal != null) {
+      setState(() => _showBadgeModal = null);
+      return;
+    }
+    if (_showMessageModal) {
+      setState(() => _showMessageModal = false);
+      return;
+    }
+    if (_showCreateGroup) {
+      setState(() => _showCreateGroup = false);
+      return;
+    }
+    if (_showAIExplanation != null) {
+      setState(() => _showAIExplanation = null);
+      return;
+    }
+    if (_showNavigationSidebar) {
+      setState(() => _showNavigationSidebar = false);
+      return;
+    }
+    if (_showSidebar) {
+      setState(() => _showSidebar = false);
+      return;
+    }
+
+    // 2. Views, matching each view's on-screen back button.
+    switch (_activeView) {
+      case 'overview':
+        break;
+      case 'student-profile':
+        _handleViewChange(_profileReturnView);
+        return;
+      case 'assignment-details':
+        _handleViewChange('assignments');
+        return;
+      case 'messages':
+      case 'assignment-history':
+        _handleViewChange(
+            _previousView == _activeView ? 'overview' : _previousView);
+        return;
+      default:
+        _handleViewChange('overview');
+        return;
+    }
+
+    // 3. Home view: ask before closing the app.
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Close Dyssist?',
+      message: 'Do you want to close the app?',
+      confirmLabel: 'Close app',
+      cancelLabel: 'Stay',
+    );
+    if (leave && mounted) SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final isMessages = _activeView == 'messages' || _activeView == 'assignment-history';
 
     return Scaffold(
@@ -402,10 +485,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      'Good morning, Ms. Thompson!',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333))),
-                      overflow: TextOverflow.ellipsis,
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: ParentProfileService.displayName,
+                      builder: (_, name, __) => Text(
+                        name.isEmpty ? '${_greeting()}!' : '${_greeting()}, $name!',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF333333))),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -453,15 +539,31 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   const SizedBox(width: 6),
                   GestureDetector(
                     onTap: () => setState(() => _showLogoutConfirm = true),
-                    child: Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: ThemedColors.bg(const Color(0xFFC7D2FE)),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2.5),
+                    child: ValueListenableBuilder<String?>(
+                      valueListenable: ParentProfileService.avatarUrl,
+                      builder: (_, url, __) => Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: ThemedColors.bg(const Color(0xFFC7D2FE)),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2.5),
+                          image: url != null
+                              ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover)
+                              : null,
+                        ),
+                        child: url != null
+                            ? null
+                            : Center(
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: ParentProfileService.displayName,
+                            builder: (_, n, __) => Text(
+                              n.isEmpty ? '?' : initialsOf(n),
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF4338CA))),
+                            ),
+                          ),
+                        ),
                       ),
-                      child: Center(child: Text('MT', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF4338CA))))),
                     ),
                   ),
                 ],

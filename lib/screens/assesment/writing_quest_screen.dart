@@ -11,6 +11,7 @@ import '../../services/writing_assessment_service.dart';
 import 'writing_results_screen.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
+import '../../theme/app_theme.dart' show AppNav;
 import '../../app_router.dart';
 
 class WritingQuestScreen extends StatefulWidget {
@@ -257,8 +258,34 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
 
   // ── Build ─────────────────────────────────────────────────────
 
+  Future<void> _handleBack() async {
+    if (_selectedImage == null && !_isAnalyzing) {
+      widget.onBack();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave activity?',
+      message: 'Your photo has not been checked yet. You will need to start again.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep going',
+    );
+    if (leave && mounted) widget.onBack();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
       body: Column(
@@ -314,7 +341,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: widget.onBack,
+                    onPressed: _handleBack,
                     icon: const Icon(Icons.arrow_back_ios_new_rounded,
                         color: Color(0xFF6366F1)),
                   ),

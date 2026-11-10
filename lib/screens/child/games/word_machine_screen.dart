@@ -30,6 +30,7 @@ import '../../../widgets/success_modal.dart';
 import 'word_machine_data.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../theme/app_theme.dart' show AppNav;
 
 /// The wizard's tower at the end of the road — reached once all three levels
 /// of word-magic are mastered. The traveller is the same Girl Knight from
@@ -467,8 +468,42 @@ class _WordMachineScreenState extends State<WordMachineScreen>
 
   // ── UI ────────────────────────────────────────────────────────
 
+  void _leaveScreen() {
+    if (widget.onBack != null) {
+      widget.onBack!();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _handleBack() async {
+    if (_phase != _Phase.playing) {
+      _leaveScreen();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) _leaveScreen();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -503,7 +538,7 @@ class _WordMachineScreenState extends State<WordMachineScreen>
       child: Row(
         children: [
           GestureDetector(
-            onTap: widget.onBack,
+            onTap: _handleBack,
             child: const Padding(
               padding: EdgeInsets.all(8),
               child: Icon(Icons.arrow_back, color: Color(0xFF6366F1)),

@@ -43,6 +43,7 @@ import '../../../widgets/success_modal.dart';
 import 'monster_names_data.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../theme/app_theme.dart' show AppNav;
 
 /// Judges whether a transcribed utterance is a correct reading of a
 /// nonsense word. Compares full canonicalized words (vowels included) with
@@ -861,8 +862,34 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
 
   // ── UI ────────────────────────────────────────────────────────
 
+  Future<void> _handleBack() async {
+    if (_phase != _Phase.playing) {
+      widget.onBack();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) widget.onBack();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -897,7 +924,7 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: widget.onBack,
+            onTap: _handleBack,
             child: const Padding(
               padding: EdgeInsets.all(8),
               child: Icon(Icons.arrow_back, color: Color(0xFF6366F1)),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../services/parent_profile_service.dart';
+import '../services/messaging_service.dart' show initialsOf;
+import '../services/supabase_client.dart';
 
 import '../theme/themed_colors.dart';
 class Group {
@@ -115,47 +118,61 @@ class TeacherSideNav extends StatelessWidget {
                     Center(
                       child: Column(
                         children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
-                              ),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 8),
+                          ValueListenableBuilder<String?>(
+                            valueListenable: ParentProfileService.avatarUrl,
+                            builder: (_, url, __) => Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [ThemedColors.bg(const Color(0xFF6366F1)), ThemedColors.bg(const Color(0xFF8B5CF6))],
                                 ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                'MT',
-                                style: TextStyle(
-                                  color: ThemedColors.fg(Colors.white),
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w700,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.3),
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                                image: url != null
+                                    ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover)
+                                    : null,
+                              ),
+                              child: url != null
+                                  ? null
+                                  : Center(
+                                child: ValueListenableBuilder<String>(
+                                  valueListenable: ParentProfileService.displayName,
+                                  builder: (_, n, __) => Text(
+                                    n.isEmpty ? '?' : initialsOf(n),
+                                    style: TextStyle(
+                                      color: ThemedColors.fg(Colors.white),
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Text(
-                            'Ms. Thompson',
-                            style: TextStyle(
-                              color: ThemedColors.fg(const Color(0xFF333333)),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 18,
+                          ValueListenableBuilder<String>(
+                            valueListenable: ParentProfileService.displayName,
+                            builder: (_, n, __) => Text(
+                              n.isEmpty ? 'Teacher' : n,
+                              style: TextStyle(
+                                color: ThemedColors.fg(const Color(0xFF333333)),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 18,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'teacher@school.edu',
+                            supabase.auth.currentUser?.email ?? '',
                             style: TextStyle(
                               color: ThemedColors.fg(const Color(0xFF6B7280)),
                               fontSize: 14,

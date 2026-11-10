@@ -72,6 +72,7 @@ class TeacherListing {
   final String? email; // null unless the teacher chose to show it
   final String? phone; // null unless the teacher chose to show it
   final bool acceptingRequests;
+  final String? avatarUrl;
 
   const TeacherListing({
     required this.id,
@@ -85,6 +86,7 @@ class TeacherListing {
     this.email,
     this.phone,
     this.acceptingRequests = true,
+    this.avatarUrl,
   });
 
   factory TeacherListing.fromJson(Map<String, dynamic> j) => TeacherListing(
@@ -99,6 +101,7 @@ class TeacherListing {
     email: _clean(j['email']),
     phone: _clean(j['phone']),
     acceptingRequests: j['accepting_requests'] == true,
+    avatarUrl: _clean(j['avatar_url']),
   );
 
   String get initials => initialsOf(name);
@@ -145,8 +148,10 @@ class ChatLink {
   final String teacherId;
   final String teacherName;
   final String? teacherSpecialization;
+  final String? teacherAvatarUrl;
   final String parentId;
   final String parentName;
+  final String? parentAvatarUrl;
   final String? lastKind;
   final String? lastBody;
   final DateTime? lastAt;
@@ -165,6 +170,8 @@ class ChatLink {
     this.teacherSpecialization,
     required this.parentId,
     required this.parentName,
+    this.teacherAvatarUrl,
+    this.parentAvatarUrl,
     this.lastKind,
     this.lastBody,
     this.lastAt,
@@ -184,6 +191,8 @@ class ChatLink {
     teacherSpecialization: _clean(j['teacher_specialization']),
     parentId: j['parent_id'].toString(),
     parentName: _clean(j['parent_name']) ?? 'Parent',
+    teacherAvatarUrl: _clean(j['teacher_avatar_url']),
+    parentAvatarUrl: _clean(j['parent_avatar_url']),
     lastKind: _clean(j['last_kind']),
     lastBody: _clean(j['last_body']),
     lastAt: DateTime.tryParse(j['last_at']?.toString() ?? ''),

@@ -355,14 +355,19 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
     ],
   );
 
-  Widget _avatar(String emoji, {bool highlight = false}) => Container(
+  Widget _avatar(String emoji, {bool highlight = false, String? url}) => Container(
     width: 48,
     height: 48,
     decoration: BoxDecoration(
       color: highlight ? const Color(0xFFE0E7FF) : const Color(0xFFF3F4F6),
       shape: BoxShape.circle,
+      image: url != null
+          ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover)
+          : null,
     ),
-    child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+    child: url != null
+        ? null
+        : Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
   );
 
   Widget _requestCard(ChatLink l) {
@@ -377,7 +382,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
           children: [
             Row(
               children: [
-                _avatar('👤', highlight: true),
+                _avatar('👤', highlight: true, url: l.parentAvatarUrl),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -482,7 +487,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                 border: unread ? const Color(0xFFE0E7FF) : null),
             child: Row(
               children: [
-                _avatar('👤', highlight: unread),
+                _avatar('👤', highlight: unread, url: l.parentAvatarUrl),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

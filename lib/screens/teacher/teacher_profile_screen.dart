@@ -1,7 +1,10 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../services/messaging_service.dart';
+import '../../services/parent_profile_service.dart';
 import '../../services/supabase_client.dart';
 
 import '../../theme/themed_colors.dart';
@@ -29,6 +32,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   bool _showPhone = false;
   bool _listed = false;
   bool _accepting = true;
+
+  Uint8List? _pickedPhotoBytes;
+  String? _avatarUrl;
+  bool _uploadingPhoto = false;
+  final ImagePicker _picker = ImagePicker();
 
   String get _email => supabase.auth.currentUser?.email ?? '';
 
@@ -64,8 +72,10 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
     });
     try {
       final p = await MessagingService.loadMyTeacherProfile();
+      final me = await ParentProfileService.load();
       if (!mounted) return;
       setState(() {
+        _avatarUrl = me?.avatarUrl;
         _nameCtrl.text = p.fullName;
         _schoolCtrl.text = p.school ?? '';
         _specializationCtrl.text = p.specialization ?? '';
@@ -136,6 +146,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
         isListed: _listed,
         acceptingRequests: _accepting,
       ));
+      ParentProfileService.displayName.value = name;
       if (!mounted) return;
       _snack('Profile saved');
       Navigator.pop(context);
@@ -164,6 +175,8 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
               ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 children: [
+                  _buildPhotoCard(),
+                  const SizedBox(height: 16),
                   _buildPersonalCard(),
                   const SizedBox(height: 16),
                   _buildProfessionalCard(),
@@ -253,6 +266,126 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   }
 
   // ─── Cards ────────────────────────────────────────────────
+  Future<void> _pickImage(ImageSource source) async {
+    Navigator.pop(context); // close the sheet
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedPhotoBytes = bytes;
+        _uploadingPhoto = true;
+      });
+      final isPng = image.name.toLowerCase().endsWith('.png');
+      final url = await ParentProfileService.uploadAvatar(
+        bytes,
+        ext: isPng ? 'png' : 'jpg',
+        mime: isPng ? 'image/png' : 'image/jpeg',
+      );
+      if (!mounted) return;
+      setState(() => _avatarUrl = url);
+    } catch (_) {
+      _snack('Could not upload photo');
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  void _showPhotoOptions() {
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Upload from gallery'),
+              onTap: () => _pickImage(ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => _pickImage(ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhotoCard() {
+    final hasPhoto = _pickedPhotoBytes != null || _avatarUrl != null;
+    return _card(
+      title: 'Profile Photo',
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ThemedColors.bg(const Color(0xFFE2E8F0)),
+                border: Border.all(color: const Color(0xFF6366F1), width: 3),
+              ),
+              child: ClipOval(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_pickedPhotoBytes != null)
+                      Image.memory(_pickedPhotoBytes!, fit: BoxFit.cover)
+                    else if (_avatarUrl != null)
+                      Image.network(_avatarUrl!, fit: BoxFit.cover)
+                    else
+                      Icon(Icons.person,
+                          size: 44, color: ThemedColors.fg(const Color(0xFF94A3B8))),
+                    if (_uploadingPhoto)
+                      Container(
+                        color: Colors.black38,
+                        child: const Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 3, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _uploadingPhoto ? null : _showPhotoOptions,
+                    icon: const Icon(Icons.camera_alt, size: 18),
+                    label: Text(hasPhoto ? 'Change Photo' : 'Add Photo'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Parents see this photo in the teacher directory and in chats.',
+                    style: TextStyle(
+                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
   Widget _buildPersonalCard() {
     return _card(
       title: 'Personal Information',

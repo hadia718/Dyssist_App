@@ -186,7 +186,12 @@ class AuthService {
 
   // ── Sign out ─────────────────────────────────────────────────
   Future<void> signOut() async {
-    await GoogleSignIn().signOut();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {
+      // Google sign-out can throw on web (no client ID set) or when the
+      // user never used Google. It must not block the real sign-out.
+    }
     await supabase.auth.signOut();
   }
 

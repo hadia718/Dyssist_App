@@ -30,6 +30,7 @@ import '../../services/stt_service.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
 
+import '../../theme/app_theme.dart' show AppNav;
 import '../../theme/themed_colors.dart';
 class SpeechToTextScreen extends StatefulWidget {
   const SpeechToTextScreen({super.key});
@@ -411,8 +412,34 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
   // ─────────────────────────────────────────
   // BUILD
   // ─────────────────────────────────────────
+  Future<void> _handleBack() async {
+    if (!_hasText) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave without saving?',
+      message: 'Your text will be lost. You can tap Save first.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Stay',
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -492,7 +519,7 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back, color: _accent, size: 26),
-            onPressed: () => Navigator.pop(context),
+            onPressed: _handleBack,
           ),
           const SizedBox(width: 4),
           Expanded(

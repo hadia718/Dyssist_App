@@ -7,6 +7,7 @@ import '../../app_router.dart';
 import '../../services/auth_service.dart'; // if needed
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
+import '../../theme/app_theme.dart' show AppNav;
 
 class SoundGamesScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -258,14 +259,46 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
 
   // ── Build ──────────────────────────────────────────────────
 
+  Future<void> _handleBack() async {
+    final active =
+        !_isLoadingData && _loadError == null && _questions.isNotEmpty;
+    if (!active) {
+      widget.onBack();
+      return;
+    }
+    // Last question answered, session is being saved: ignore for a moment.
+    if (_selectedAnswer != null && _currentIndex >= _questions.length - 1) {
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave activity?',
+      message: 'You will need to start this activity again.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep going',
+    );
+    if (leave && mounted) widget.onBack();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
       body: Column(
         children: [
           _StickyHeader(
-            onBack: widget.onBack,
+            onBack: _handleBack,
             progressAnim: _progressAnim,
             progressCtrl: _progressCtrl,
             currentIndex: _currentIndex,

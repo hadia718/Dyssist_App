@@ -48,6 +48,7 @@ import '../../../widgets/level_path_widget.dart';
 import '../../../widgets/success_modal.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../theme/app_theme.dart' show AppNav;
 
 /// Set true to show every word written instead of playing it — a stand-in
 /// for when the bank has no recordings. With recordings in place this stays
@@ -630,8 +631,42 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
 
   // ── UI ────────────────────────────────────────────────────────
 
+  void _leaveScreen() {
+    if (widget.onBack != null) {
+      widget.onBack!();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _handleBack() async {
+    if (_phase != _Phase.playing) {
+      _leaveScreen();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) _leaveScreen();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -666,7 +701,7 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
       child: Row(
         children: [
           GestureDetector(
-            onTap: widget.onBack,
+            onTap: _handleBack,
             child: const Padding(
               padding: EdgeInsets.all(8),
               child: Icon(Icons.arrow_back, color: Color(0xFF4CAF50)),

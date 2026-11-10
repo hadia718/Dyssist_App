@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
+import 'dart:typed_data';
 import '../../services/parent_profile_service.dart';
 
 import '../../theme/themed_colors.dart';
@@ -16,7 +16,9 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String? _profilePhotoPath;
+  Uint8List? _pickedPhotoBytes; // instant local preview
+  String? _avatarUrl;           // saved photo from Supabase
+  bool _uploadingPhoto = false;
   String _gender = 'prefer-not-to-say';
   DateTime _dateOfBirth = DateTime(1985, 6, 15);
 
@@ -44,6 +46,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _emailController.text = data.email;
         _phoneController.text = data.phone;
         _gender = data.gender;
+        _avatarUrl = data.avatarUrl;
         if (data.dateOfBirth != null) _dateOfBirth = data.dateOfBirth!;
       }
     } finally {
@@ -60,11 +63,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
-    final XFile? image = await _picker.pickImage(source: source);
-    if (image != null) {
-      setState(() => _profilePhotoPath = image.path);
+    Navigator.pop(context); // close the bottom sheet
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+      if (image == null) return;
+      final bytes = await image.readAsBytes(); // works on web + Android
+      if (!mounted) return;
+      setState(() {
+        _pickedPhotoBytes = bytes;
+        _uploadingPhoto = true;
+      });
+      final isPng = image.name.toLowerCase().endsWith('.png');
+      final url = await ParentProfileService.uploadAvatar(
+        bytes,
+        ext: isPng ? 'png' : 'jpg',
+        mime: isPng ? 'image/png' : 'image/jpeg',
+      );
+      if (!mounted) return;
+      setState(() => _avatarUrl = url);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not upload photo.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
     }
-    if (mounted) Navigator.pop(context);
   }
 
   void _showPhotoOptions() {
@@ -250,6 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildHeader() {
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -353,18 +384,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 96,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _profilePhotoPath == null
+                  color: (_pickedPhotoBytes == null && _avatarUrl == null)
                       ? ThemedColors.bg(const Color(0xFFE2E8F0))
                       : Colors.transparent,
                   border: Border.all(
                       color: ThemedColors.line(const Color(0xFF667eea)), width: 3),
                 ),
                 child: ClipOval(
-                  child: _profilePhotoPath != null
-                      ? Image.file(File(_profilePhotoPath!),
-                      fit: BoxFit.cover)
-                      : Icon(Icons.person,
-                      size: 48, color: ThemedColors.fg(const Color(0xFF94A3B8))),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (_pickedPhotoBytes != null)
+                        Image.memory(_pickedPhotoBytes!, fit: BoxFit.cover)
+                      else if (_avatarUrl != null)
+                        Image.network(_avatarUrl!, fit: BoxFit.cover)
+                      else
+                        Icon(Icons.person,
+                            size: 48, color: ThemedColors.fg(const Color(0xFF94A3B8))),
+                      if (_uploadingPhoto)
+                        Container(
+                          color: Colors.black38,
+                          child: const Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 20),
@@ -374,9 +423,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ElevatedButton.icon(
-                      onPressed: _showPhotoOptions,
+                      onPressed: _uploadingPhoto ? null : _showPhotoOptions,
                       icon: const Icon(Icons.camera_alt, size: 18),
-                      label: Text(_profilePhotoPath != null
+                      label: Text((_pickedPhotoBytes != null || _avatarUrl != null)
                           ? 'Change Photo'
                           : 'Add Photo'),
                       style: ElevatedButton.styleFrom(

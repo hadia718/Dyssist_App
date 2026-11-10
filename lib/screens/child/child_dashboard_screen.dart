@@ -535,8 +535,50 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     });
   }
 
+  Future<void> _handleSystemBack() async {
+    if (_showPinSheet) {
+      setState(() {
+        _showPinSheet = false;
+        _pin = '';
+        _pinError = '';
+      });
+      return;
+    }
+    if (_showSuccessModal) {
+      setState(() => _showSuccessModal = false);
+      return;
+    }
+    if (_isMobileMenuOpen) {
+      setState(() => _isMobileMenuOpen = false);
+      return;
+    }
+    if (_currentView != 'home') {
+      _handleTabChange('home');
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Close Dyssist?',
+      message: 'Do you want to close the app?',
+      confirmLabel: 'Close app',
+      cancelLabel: 'Stay',
+    );
+    if (leave && mounted) SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: _buildDashboard(context),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context) {
     if (_restoringChild) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),

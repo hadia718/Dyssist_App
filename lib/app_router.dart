@@ -746,11 +746,20 @@ class AppRouter {
         return MaterialPageRoute(
           settings: settings,
           builder: (context) => TeacherDashboardScreen(
-            onLogout: () => Navigator.pushNamedAndRemoveUntil(
-              context,
-              AppRoutes.masterEntry,
+            onLogout: () async {
+              try {
+                await authService.signOut();
+              } catch (_) {
+                // Still leave the screen below.
+              }
+              if (context.mounted) {
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  AppRoutes.masterEntry,
                   (route) => false,
-            ),
+                );
+              }
+            },
           ),
         );
 

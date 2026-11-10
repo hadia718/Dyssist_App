@@ -106,6 +106,18 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
   // ── BUILD ─────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _selectedStation == null,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        setState(() => _selectedStation = null);
+        _reportMapContext();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: ThemedColors.bg(const Color(0xFFF8F9FC)),
       body: SafeArea(

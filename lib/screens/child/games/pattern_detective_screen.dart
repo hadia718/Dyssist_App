@@ -15,6 +15,7 @@ import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../theme/app_theme.dart' show AppNav;
 
 // ─── Models ─────────────────────────────────────────────────────────────────
 
@@ -833,8 +834,51 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
 
   // ── Build ─────────────────────────────────────────────────────────────────
 
+  void _backToLevelSelect(String description) {
+    setState(() => _screen = 0);
+    context.read<CompanionController>().updateScreenContext({
+      'screen': 'pattern_detective_level_select',
+      'description': description,
+    });
+  }
+
+  Future<void> _handleBack() async {
+    if (_loadingProgress) return;
+    if (_screen == 0) {
+      widget.onBack();
+      return;
+    }
+    if (_screen == 2) {
+      _backToLevelSelect(
+          'Child just finished a round and is back choosing a level in Pattern Detective.');
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) {
+      _backToLevelSelect(
+          'Child left mid-round and is back choosing a level in Pattern Detective.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     if (_loadingProgress) {
       return const Scaffold(
         backgroundColor: _bgStart,
@@ -1487,13 +1531,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
       children: [
         _topBar(
           level.title,
-          onBack: () {
-            setState(() => _screen = 0);
-            context.read<CompanionController>().updateScreenContext({
-              'screen': 'pattern_detective_level_select',
-              'description': 'Child left mid-round and is back choosing a level in Pattern Detective.',
-            });
-          },
+          onBack: _handleBack,
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(

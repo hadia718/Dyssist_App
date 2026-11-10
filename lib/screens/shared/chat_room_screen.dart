@@ -67,6 +67,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   String get _title =>
       _iAmTeacher ? widget.link.parentName : widget.link.teacherName;
 
+  String? get _otherAvatarUrl =>
+      _iAmTeacher ? widget.link.parentAvatarUrl : widget.link.teacherAvatarUrl;
+
   String get _subtitle => _iAmTeacher
       ? 'Parent of ${widget.link.childEmoji} ${widget.link.childName}'
       : 'Teacher · for ${widget.link.childEmoji} ${widget.link.childName}';
@@ -766,18 +769,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
             icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748)),
             onPressed: widget.onBack,
           ),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-                color: Color(0xFFE0E7FF), shape: BoxShape.circle),
-            child: Center(
-              child: Text(_initials(_title),
-                  style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _indigo)),
-            ),
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: const Color(0xFFE0E7FF),
+            backgroundImage:
+            _otherAvatarUrl != null ? NetworkImage(_otherAvatarUrl!) : null,
+            child: _otherAvatarUrl != null
+                ? null
+                : Text(_initials(_title),
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _indigo)),
           ),
           const SizedBox(width: 12),
           Expanded(

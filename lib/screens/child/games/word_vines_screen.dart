@@ -7,6 +7,8 @@ import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../theme/app_theme.dart';
+import '../../../theme/app_theme.dart' show AppNav;
 
 // ============================================================================
 // DATA MODELS
@@ -521,8 +523,34 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
   // UI BUILD METHODS
   // ============================================================================
 
+  Future<void> _handleBack() async {
+    if (!_isPlaying) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F8F2),
       appBar: AppBar(
@@ -532,7 +560,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF2E5A27)),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _handleBack,
         ),
       ),
       body: _isLoading

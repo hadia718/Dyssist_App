@@ -167,8 +167,29 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
+  void _backToActivityList() {
+    setState(() {
+      _selectedActivity = null;
+      _currentQuestion = 0;
+      _score = 0;
+      _feedback = null;
+    });
+    _updateCompanionContext();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _selectedActivity != 'phonics',
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _backToActivityList();
+      },
+      child: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
     if (_selectedActivity == 'phonics') {
       return _PhonicsView(
         questions: _questions,

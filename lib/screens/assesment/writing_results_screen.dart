@@ -132,6 +132,17 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        widget.onComplete();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FC),
       body: SafeArea(
@@ -189,7 +200,7 @@ class _WritingResultsScreenState extends State<WritingResultsScreen>
             child: Row(
               children: [
                 IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: widget.onComplete,
                   icon: const Icon(Icons.arrow_back_ios_new_rounded,
                       color: Color(0xFF6366F1)),
                 ),

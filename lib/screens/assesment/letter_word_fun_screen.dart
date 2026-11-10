@@ -28,6 +28,7 @@ import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
+import '../../theme/app_theme.dart' show AppNav;
 
 // ─── App Config  ──────────────────────────────────────────────────────────────
 // Create  lib/config/app_config.dart  with the content below and load these
@@ -1578,22 +1579,25 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.black54,
-      builder: (_) => _FeedbackDialog(
-        question: q,
-        spoken: spoken,
-        correct: correct,
-        score: score,
-        mode: _mode,
-        isLast: isLast,
-        onNext: () {
-          Navigator.of(context).pop();
-          if (isLast) {
-            _showResults();
-          } else {
-            setState(() => _currentIdx++);
-            _loadQuestion();
-          }
-        },
+      builder: (_) => PopScope(
+        canPop: false,
+        child: _FeedbackDialog(
+          question: q,
+          spoken: spoken,
+          correct: correct,
+          score: score,
+          mode: _mode,
+          isLast: isLast,
+          onNext: () {
+            Navigator.of(context).pop();
+            if (isLast) {
+              _showResults();
+            } else {
+              setState(() => _currentIdx++);
+              _loadQuestion();
+            }
+          },
+        ),
       ),
     );
   }
@@ -1663,8 +1667,38 @@ void _increaseFontSize() =>
 
 // ── Build ─────────────────────────────────────────────────────────────────
 
+Future<void> _handleBack() async {
+  if (_screen == 0) {
+    widget.onBack();
+    return;
+  }
+  if (_screen == 2) {
+    setState(() => _screen = 0);
+    return;
+  }
+  final leave = await AppNav.confirm(
+    context,
+    title: 'Leave activity?',
+    message: 'You will need to start this activity again.',
+    confirmLabel: 'Leave',
+    cancelLabel: 'Keep going',
+  );
+  if (leave && mounted) widget.onBack();
+}
+
 @override
 Widget build(BuildContext context) {
+  return PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, result) {
+      if (didPop) return;
+      _handleBack();
+    },
+    child: _buildScaffold(context),
+  );
+}
+
+Widget _buildScaffold(BuildContext context) {
   return Scaffold(
     backgroundColor: _bg,
     body: AnimatedSwitcher(
@@ -1789,6 +1823,7 @@ Widget _buildQuiz() {
         title: _mode.label,
         showFontControls: true,
         progressValue: progress,
+        onBack: _handleBack,
         trailing: Row(
           children: [
             Text('Q${_currentIdx + 1}/$total',

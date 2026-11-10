@@ -46,6 +46,7 @@ import 'beat_your_score_data.dart';
 import 'monster_names_data.dart' show GraphemeChunker;
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../theme/app_theme.dart' show AppNav;
 
 const String _girlAsset = 'assets/images/beat_your_score_girl.png';
 const String _homeAsset = 'assets/images/beat_your_score_home.png';
@@ -1031,8 +1032,34 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   }
   // ── UI ────────────────────────────────────────────────────────
 
+  Future<void> _handleBack() async {
+    if (_phase != _Phase.playing) {
+      widget.onBack();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) widget.onBack();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -1067,7 +1094,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
       child: Row(
         children: [
           GestureDetector(
-            onTap: widget.onBack,
+            onTap: _handleBack,
             child: const Padding(
               padding: EdgeInsets.all(8),
               child: Icon(Icons.arrow_back, color: Color(0xFFD97706)),

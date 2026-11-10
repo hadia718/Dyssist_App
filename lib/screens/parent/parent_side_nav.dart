@@ -6,6 +6,8 @@ import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import '../../services/parent_dashboard_service.dart';
 import '../../services/parent_progress_report_service.dart';
+import '../../services/parent_profile_service.dart';
+import '../../services/child_service.dart';
 import '../../theme/themed_colors.dart';
 class ParentSideNav extends StatefulWidget {
   const ParentSideNav({super.key});
@@ -84,11 +86,24 @@ class _ParentSideNavState extends State<ParentSideNav>
   }
 
   Future<void> _logout() async {
+    final confirmed = await AppNav.confirm(
+      context,
+      title: 'Log out?',
+      message: 'Are you sure you want to log out?',
+      confirmLabel: 'Log out',
+      cancelLabel: 'Stay',
+    );
+    if (!confirmed || !mounted) return;
+    final nav = Navigator.of(context, rootNavigator: true);
     await _close();
-    await authService.signOut();
-    if (mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    try {
+      await authService.signOut();
+    } catch (_) {
+      // Still leave the screen and clear local state below.
     }
+    ParentProfileService.avatarUrl.value = null;
+    childService.clearCurrentChild();
+    nav.pushNamedAndRemoveUntil('/', (route) => false);
   }
 
   // ─────────────────────────────────────────
@@ -317,15 +332,17 @@ class _ParentSideNavState extends State<ParentSideNav>
       padding: const EdgeInsets.all(24),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: ThemedColors.bg(const Color(0xFFE2E8F0)),
-              shape: BoxShape.circle,
+          ValueListenableBuilder<String?>(
+            valueListenable: ParentProfileService.avatarUrl,
+            builder: (_, url, __) => CircleAvatar(
+              radius: 24,
+              backgroundColor: ThemedColors.bg(const Color(0xFFE2E8F0)),
+              backgroundImage: url != null ? NetworkImage(url) : null,
+              child: url == null
+                  ? Icon(Icons.person,
+                  color: ThemedColors.fg(const Color(0xFF718096)), size: 26)
+                  : null,
             ),
-            child: Icon(Icons.person,
-                color: ThemedColors.fg(const Color(0xFF718096)), size: 26),
           ),
           const SizedBox(width: 12),
           Expanded(

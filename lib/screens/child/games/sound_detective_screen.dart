@@ -822,8 +822,41 @@ String _mapSdSkillTag(String tag) {
   // BUILD
   // ═══════════════════════════════════════════════════════════════
 
+  bool get _roundInProgress =>
+      _screen == 1 && !_loadingItems && _items.isNotEmpty;
+
+  Future<void> _handleBack() async {
+    if (_screen == 0 || _loadingProgress || _loadingItems) {
+      Navigator.of(context).pop();
+      return;
+    }
+    if (!_roundInProgress) {
+      _backToLevelSelect();
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Leave game?',
+      message: 'Your progress in this round will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Keep playing',
+    );
+    if (leave && mounted) _backToLevelSelect();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SoundDetectiveBackground(
@@ -913,7 +946,7 @@ String _mapSdSkillTag(String tag) {
 
     return Column(
       children: [
-        _topBar('Sound Detective', onBack: () => _backToLevelSelect()),
+        _topBar('Sound Detective', onBack: _handleBack),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),

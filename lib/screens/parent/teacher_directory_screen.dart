@@ -419,7 +419,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
             ),
             child: Row(
               children: [
-                _avatar(initialsOf(l.teacherName), color, 52),
+                _avatar(initialsOf(l.teacherName), color, 52, url: l.teacherAvatarUrl),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -595,7 +595,7 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _avatar(t.initials, color, 52),
+                _avatar(t.initials, color, 52, url: t.avatarUrl),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -665,22 +665,27 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
             fontSize: 12, fontWeight: FontWeight.w600, color: color)),
   );
 }
-
-Widget _avatar(String initials, Color color, double size) => Container(
-  width: size,
-  height: size,
-  decoration: BoxDecoration(
-    color: color.withOpacity(0.15),
-    shape: BoxShape.circle,
-  ),
-  child: Center(
-    child: Text(initials,
-        style: TextStyle(
-            fontSize: size * 0.36,
-            fontWeight: FontWeight.w700,
-            color: color)),
-  ),
-);
+Widget _avatar(String initials, Color color, double size, {String? url}) =>
+    Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.15),
+        shape: BoxShape.circle,
+        image: url != null
+            ? DecorationImage(image: NetworkImage(url), fit: BoxFit.cover)
+            : null,
+      ),
+      child: url != null
+          ? null
+          : Center(
+        child: Text(initials,
+            style: TextStyle(
+                fontSize: size * 0.36,
+                fontWeight: FontWeight.w700,
+                color: color)),
+      ),
+    );
 
 // ─────────────────────────────────────────
 // Teacher detail + request sheet
@@ -800,7 +805,7 @@ class _TeacherSheetState extends State<_TeacherSheet> {
               const SizedBox(height: 20),
               Row(
                 children: [
-                  _avatar(t.initials, color, 64),
+                  _avatar(t.initials, color, 64, url: t.avatarUrl),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(

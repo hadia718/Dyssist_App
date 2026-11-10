@@ -141,9 +141,24 @@ class _ActivityPlayerScreenState extends State<ActivityPlayerScreen>
     widget.onClose();
   }
 
+  void _handleBack() {
+    if (_isComplete) {
+      _handleReturnToPath();
+      return;
+    }
+    setState(() => _showQuitConfirm = !_showQuitConfirm);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return _isComplete ? _buildCompletionState() : _buildPlayingState();
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: _isComplete ? _buildCompletionState() : _buildPlayingState(),
+    );
   }
 
   // ─── COMPLETION STATE ───────────────────────────────────────────────────────

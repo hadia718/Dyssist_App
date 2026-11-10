@@ -389,3 +389,87 @@ class AppTheme {
     ),
   ), const Color(0xFFFFEB3B), Colors.white);
 }
+
+// ============================================================
+//  AppBackButton / AppNav — one consistent back affordance
+// ============================================================
+
+/// The single back button used on every screen: same icon, size and
+/// 52px tap target everywhere. Colours follow the active theme.
+class AppBackButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final Color? color;
+  final String tooltip;
+
+  const AppBackButton({
+    super.key,
+    this.onPressed,
+    this.color,
+    this.tooltip = 'Back',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = color ?? scheme.primary;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: scheme.surface,
+          elevation: 2,
+          shape: CircleBorder(
+            side: BorderSide(color: fg.withValues(alpha: 0.35), width: 2),
+          ),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed ?? () => Navigator.maybePop(context),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: Icon(Icons.arrow_back_rounded, size: 30, color: fg),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AppNav {
+  AppNav._();
+
+  /// Simple two-button confirmation. Returns true only if the user
+  /// chose the confirm button.
+  static Future<bool> confirm(
+      BuildContext context, {
+        required String title,
+        required String message,
+        String confirmLabel = 'Yes',
+        String cancelLabel = 'Stay',
+      }) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title, textAlign: TextAlign.center),
+        content: Text(message, textAlign: TextAlign.center),
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: Text(cancelLabel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+}
