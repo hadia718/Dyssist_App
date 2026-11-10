@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:math';
 import '../../theme/app_theme.dart';
 import 'admin_users_tab.dart';
@@ -100,8 +101,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
 
 
+  Future<void> _confirmLogout() async {
+    final ok = await AppNav.confirm(
+      context,
+      title: 'Log out?',
+      message: 'Are you sure you want to log out?',
+      confirmLabel: 'Log out',
+      cancelLabel: 'Stay',
+    );
+    if (ok && mounted) widget.onLogout();
+  }
+
+  Future<void> _handleSystemBack() async {
+    if (_isMobileMenuOpen) {
+      setState(() => _isMobileMenuOpen = false);
+      return;
+    }
+    if (_currentView != 'dashboard') {
+      setState(() => _currentView = 'dashboard');
+      return;
+    }
+    final leave = await AppNav.confirm(
+      context,
+      title: 'Close Dyssist?',
+      message: 'Do you want to close the app?',
+      confirmLabel: 'Close app',
+      cancelLabel: 'Stay',
+    );
+    if (leave && mounted) SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     return Scaffold(
@@ -137,7 +179,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _currentView = v;
                     _isMobileMenuOpen = false;
                   }),
-                  onLogout: widget.onLogout,
+                  onLogout: _confirmLogout,
                 ),
               ),
             ),
@@ -176,7 +218,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: _SidebarContent(
               currentView: _currentView,
               onNavigate: (v) => setState(() => _currentView = v),
-              onLogout: widget.onLogout,
+              onLogout: _confirmLogout,
             ),
           ),
         ),

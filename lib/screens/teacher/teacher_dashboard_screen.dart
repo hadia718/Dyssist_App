@@ -379,6 +379,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         _handleViewChange('assignments');
         return;
       case 'messages':
+        // The Messages tab has its own back handling
+        // (chat -> inbox -> previous view), so do nothing here.
+        return;
       case 'assignment-history':
         _handleViewChange(
             _previousView == _activeView ? 'overview' : _previousView);
