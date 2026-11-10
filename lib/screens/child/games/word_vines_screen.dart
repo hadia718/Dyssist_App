@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../services/activity_run_log.dart';
+import '../../../widgets/activity_result_report.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -106,6 +108,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
 
   List<GameRound> _rounds = [];
   String? _sessionId;
+  DateTime? _levelStartedAt;
   String? _activityUUID;
   final Stopwatch _roundStopwatch = Stopwatch();
 
@@ -279,6 +282,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
   }
 
   Future<void> _startSession(int level) async {
+    _levelStartedAt = DateTime.now();
     setState(() => _isLoading = true);
     _currentLevel = level;
     _currentRoundIndex = 0;
@@ -320,6 +324,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
 
         if (sessionResponse != null) {
           _sessionId = sessionResponse['id'] as String?;
+          ActivityRunLog.start(_sessionId);
         }
       }
     } catch (e) {
@@ -645,8 +650,10 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Round ${_currentRoundIndex + 1}/${_rounds.length}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Flexible(
+                child: Text('Round ${_currentRoundIndex + 1}/${_rounds.length}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
               Row(
                 children: [
                   const Icon(Icons.stars, color: Colors.amber),
@@ -893,7 +900,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     if (accuracy > 100) accuracy = 100;
     bool passed = accuracy >= 70.0;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(32.0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -918,6 +925,17 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
             ),
             onPressed: () => setState(() => _isFinished = false),
             child: const Text('Back to Levels', style: TextStyle(fontSize: 18, color: Colors.white)),
+          ),
+          const SizedBox(height: 24),
+          ActivityResultReport(
+            key: ValueKey(_sessionId),
+            sessionId: _sessionId,
+            activityName: 'Word Vines',
+            levelNumber: _currentLevel,
+            accuracyPercent: accuracy.round(),
+            correctCount: _correctCount,
+            totalCount: _totalPossibleCount,
+            startedAt: _levelStartedAt,
           ),
         ],
       ),

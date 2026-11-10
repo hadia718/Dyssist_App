@@ -9,6 +9,7 @@ import '../../services/admin_service.dart';
 import 'admin_content_review_tab.dart';
 
 import '../../theme/themed_colors.dart';
+import '../../widgets/system_alerts_panel.dart';
 // ─── Data Models ────────────────────────────────────────────────────────────
 
 
@@ -366,7 +367,7 @@ class _SidebarContent extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: _menuItems.map((item) {
@@ -385,12 +386,14 @@ class _SidebarContent extends StatelessWidget {
                       children: [
                         Icon(item['icon'] as IconData, size: 20, color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF6B7280))),
                         const SizedBox(width: 12),
-                        Text(
-                          item['label'] as String,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                            color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF333333)),
+                        Expanded(
+                          child: Text(
+                            item['label'] as String,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                              color: isActive ? ThemedColors.fg(const Color(0xFF6366F1)) : ThemedColors.fg(const Color(0xFF333333)),
+                            ),
                           ),
                         ),
                       ],
@@ -527,14 +530,26 @@ class _DashboardContent extends StatelessWidget {
           const SizedBox(height: 16),
         ],
 
+        // Failed API calls, from the app and the server.
+        const SystemAlertsPanel(),
+        const SizedBox(height: 24),
+
         // Status Cards
         isMobile
             ? Column(children: _buildStatusCards())
-            : Row(
-          children: _buildStatusCards()
-              .map((card) => Expanded(child: Padding(padding: const EdgeInsets.only(right: 12), child: card)))
-              .toList(),
-        ),
+            // Four across when there is room, otherwise two per row.
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final perRow = constraints.maxWidth >= 880 ? 4 : 2;
+                  final cardWidth = (constraints.maxWidth - 12 * (perRow - 1)) / perRow;
+                  return Wrap(
+                    spacing: 12,
+                    children: _buildStatusCards()
+                        .map((card) => SizedBox(width: cardWidth, child: card))
+                        .toList(),
+                  );
+                },
+              ),
         const SizedBox(height: 24),
 
         // Users by role

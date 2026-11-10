@@ -12,6 +12,7 @@ import 'skill_tags.dart';
 import 'supabase_client.dart';
 import 'activity_progress_service.dart';
 import 'adaptive_difficulty_service.dart';
+import 'activity_run_log.dart';
 
 /// One sound inside a word, from `word_phonemes` joined to `phonemes`.
 ///
@@ -298,7 +299,9 @@ class ActivityService {
     })
         .select('id')
         .single();
-    return row['id'] as String;
+    final id = row['id'] as String;
+    ActivityRunLog.start(id);
+    return id;
   }
 
   /// Logs one answered round, linked back to [sessionId]. [wordId] links
@@ -326,6 +329,17 @@ class ActivityService {
     bool usedHint = false,
     String? contentKey,
   }) async {
+    // Noted before the insert so the results report has it even if this
+    // write is still in flight (several games don't await it) or fails.
+    ActivityRunLog.attempt(
+      sessionId,
+      skillTag: skillTag,
+      target: targetText,
+      answer: selectedAnswer,
+      correct: wasCorrect,
+      responseTimeMs: responseTimeMs,
+      usedHint: usedHint,
+    );
     await supabase.from('activity_attempts').insert({
       'session_id': sessionId,
       'skill_tag': SkillTags.canonicalize(skillTag),

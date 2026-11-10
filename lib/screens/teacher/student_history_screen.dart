@@ -173,31 +173,41 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
       body: SafeArea(
         child: _isLoading 
           ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                _buildHeader(),
-                if (_recommendation != null)
-                  Padding(
-                    // Above the assignment list on purpose: what this student
-                    // should work on next is the first thing a teacher opens
-                    // this screen to find out.
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: RecommendationCard(
-                      recommendation: _recommendation!,
-                      audience: RecommendationAudience.teacher,
-                      childId: widget.studentId,
-                      childName: _firstName,
+          // One scroll view, so the header scrolls away on short
+          // (landscape) screens instead of squeezing the list.
+          : RefreshIndicator(
+              onRefresh: _loadHistory,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(child: _buildHeader()),
+                  if (_recommendation != null)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        // Above the assignment list on purpose: what this student
+                        // should work on next is the first thing a teacher opens
+                        // this screen to find out.
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: RecommendationCard(
+                          recommendation: _recommendation!,
+                          audience: RecommendationAudience.teacher,
+                          childId: widget.studentId,
+                          childName: _firstName,
+                        ),
+                      ),
                     ),
-                  ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _loadHistory,
-                    child: _filtered.isEmpty
-                        ? _buildEmptyState()
-                        : _buildList(),
-                  ),
-                ),
-              ],
+                  if (_filtered.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _buildEmptyState(),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.all(16),
+                      sliver: _buildList(),
+                    ),
+                ],
+              ),
             ),
       ),
     );
@@ -298,8 +308,7 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
   // ── List ──────────────────────────────────────────────────────────────────────
 
   Widget _buildList() {
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
+    return SliverList.separated(
       itemCount: _filtered.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {

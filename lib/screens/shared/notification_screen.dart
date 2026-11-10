@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../app_router.dart';
+import '../../services/activity_report.dart';
+import '../../services/assignment_report_notifier.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/supabase_client.dart';
 
 import '../../theme/themed_colors.dart';
+import '../../widgets/report_download_button.dart';
 // ─────────────────────────────────────────
 // Screen
 // ─────────────────────────────────────────
@@ -51,6 +54,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
         'childName': childName,
         'assignmentId': n.id,
       });
+    } else if (n.type == AssignmentReportNotifier.type && _role != 'teacher') {
+      await Navigator.pushNamed(context, AppRoutes.parentAssignments, arguments: {
+        'childId': childId,
+        'childName': childName,
+        'assignmentId': m['assignment_id']?.toString(),
+      });
     } else if (_role == 'teacher' && childId != null) {
       await Navigator.pushNamed(context, AppRoutes.studentHistory, arguments: {
         'studentId': childId,
@@ -64,6 +73,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   bool _opens(AppNotification n) =>
       n.type == 'assignment' ||
+      n.type == AssignmentReportNotifier.type ||
       n.type == 'assessment_complete' ||
       (_role == 'teacher' && n.metadata['child_id'] != null);
 
@@ -243,6 +253,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
     final assessType = n.metadata['assessment_type'] as String?;
     final riskLevel  = n.metadata['risk_level'] as String?;
     final accent     = n.type == 'assignment' ? ThemedColors.bg(const Color(0xFF6366F1)) : _accentColor(score);
+    // An "assignment completed" notification carries the full report.
+    final report     = n.type == AssignmentReportNotifier.type
+        ? ActivityReportData.tryFromJson(n.metadata['report'])
+        : null;
     final grade      = _gradeLabel(score);
 
     return GestureDetector(
@@ -299,6 +313,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   height: 1.35,
                                 ),
                               ),
+                              if (report != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Finished ${report.dateText}, ${report.timeText} · '
+                                  'took ${ActivityReportData.formatDuration(report.timeTaken)}',
+                                  style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.4),
+                                ),
+                              ],
                               if (assessType != null) ...[
                                 const SizedBox(height: 5),
                                 Container(
@@ -443,6 +465,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           ),
                       ],
                     ),
+                    if (report != null) ...[
+                      const SizedBox(height: 12),
+                      ReportDownloadButton(report: report),
+                    ],
                   ],
                 ),
               ),

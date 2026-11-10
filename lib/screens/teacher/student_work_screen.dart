@@ -181,11 +181,13 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
                       Icon(Icons.access_time,
                           size: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
                       const SizedBox(width: 4),
-                      Text('Submitted ${widget.submittedAt}',
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                      Expanded(
+                        child: Text('Submitted ${widget.submittedAt}',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                      ),
                     ],
                   ),
                 ],
@@ -282,11 +284,13 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Questions Answered',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: ThemedColors.fg(const Color(0xFF333333)))),
+              Expanded(
+                child: Text('Questions Answered',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
+              ),
               Text('$_questionsCorrect/$_questionsAttempted',
                   style: TextStyle(
                       fontSize: 13,
@@ -435,11 +439,13 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               Icon(Icons.emoji_events,
                   size: 20, color: ThemedColors.fg(const Color(0xFF6366F1))),
               const SizedBox(width: 8),
-              Text('Grade Assignment',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: ThemedColors.fg(const Color(0xFF333333)))),
+              Expanded(
+                child: Text('Grade Assignment',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -482,11 +488,13 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
               Icon(Icons.chat_bubble_outline,
                   size: 16, color: ThemedColors.fg(const Color(0xFF6B7280))),
               const SizedBox(width: 6),
-              Text('Feedback for Student',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              Expanded(
+                child: Text('Feedback for Student',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -518,10 +526,10 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
           // Save button
           SizedBox(
             width: double.infinity,
-            height: 48,
             child: ElevatedButton(
               onPressed: () {},
               style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
                 backgroundColor: ThemedColors.bg(const Color(0xFF6366F1)),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
@@ -533,11 +541,14 @@ class _StudentWorkScreenState extends State<StudentWorkScreen> {
                   Icon(Icons.check_circle,
                       size: 20, color: ThemedColors.fg(Colors.white)),
                   const SizedBox(width: 8),
-                  Text('Save Grade & Feedback',
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: ThemedColors.fg(Colors.white))),
+                  Flexible(
+                    child: Text('Save Grade & Feedback',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: ThemedColors.fg(Colors.white))),
+                  ),
                 ],
               ),
             ),

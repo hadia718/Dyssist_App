@@ -236,12 +236,14 @@ class _DisplayTextSheetState extends State<DisplayTextSheet> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Display & Text',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: ThemedColors.fg(const Color(0xFF333333))),
+                    Expanded(
+                      child: Text(
+                        'Display & Text',
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: ThemedColors.fg(const Color(0xFF333333))),
+                      ),
                     ),
                     GestureDetector(
                       onTap: () => Navigator.pop(context),

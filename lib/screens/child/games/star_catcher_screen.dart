@@ -43,6 +43,7 @@ import 'sight_word_data.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../widgets/activity_result_report.dart';
 
 const List<String> _starAssets = [
   'assets/images/star_single.png',
@@ -97,6 +98,7 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
   List<BankWord> _words = [];
   int _index = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
 
   _Beat _beat = _Beat.flash;
   List<_Star> _stars = [];
@@ -242,6 +244,7 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
   SightWord? get _sight => SightWordBank.find(_word.text);
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     if (level > _unlockedLevel || _childId == null || _activityId == null) {
       return;
     }
@@ -1006,6 +1009,17 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
                           ],
                         ),
                         const SizedBox(height: 24),
+                        ActivityResultReport(
+                          key: ValueKey(_sessionId),
+                          sessionId: _sessionId,
+                          activityName: 'Star Catcher',
+                          levelNumber: _selectedLevel,
+                          accuracyPercent: _accuracyPercent,
+                          correctCount: _caughtCount,
+                          totalCount: _words.length,
+                          startedAt: _levelStartedAt,
+                        ),
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),
@@ -1022,15 +1036,9 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
           'You caught $_caughtCount of ${_words.length} stars first time on Level $_selectedLevel.',
           pointsEarned: _caughtCount * 10,
           onClose: () {
-            setState(() {
-              _showSuccessModal = false;
-              _selectedLevel = null;
-              _phase = _Phase.levelSelect;
-              context.read<CompanionController>().updateScreenContext({
-                'screen': 'star_catcher_level_select', // change per game
-                'description': 'Child is choosing a level, no round started yet.',
-              });
-            });
+            // Stay on the results so the report can be read; the
+            // buttons above lead back to the levels.
+            setState(() => _showSuccessModal = false);
           },
         ),
       ],

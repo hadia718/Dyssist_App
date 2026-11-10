@@ -3,6 +3,7 @@ import 'activity_progress_service.dart';
 import 'activity_service.dart';
 import 'skill_tags.dart';
 import 'supabase_client.dart';
+import 'activity_run_log.dart';
 
 /// Storage service for the Sound Smash phonics activity.
 ///
@@ -58,7 +59,9 @@ class SoundSmashStorageService {
           .select('id')
           .single();
 
-      return response['id'] as String?;
+      final startedId = response['id'] as String?;
+      ActivityRunLog.start(startedId);
+      return startedId;
     } catch (e) {
       debugPrint('Error starting Sound Smash session: $e');
       return null;

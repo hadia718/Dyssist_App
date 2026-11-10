@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+import 'report_saver.dart';
 
 class TextReaderPdfService {
   /// Loads a .ttf font from Flutter assets.
@@ -12,7 +12,7 @@ class TextReaderPdfService {
   }
 
   /// Builds and downloads or shares the PDF with dyslexia-friendly spacing and custom font.
-  static Future<void> downloadAsPdf({
+  static Future<String?> downloadAsPdf({
     required String text,
     required String fontFamily,
     required Uint8List fontBytes,
@@ -148,10 +148,6 @@ class TextReaderPdfService {
     final pdfBytes = await pdf.save();
     final filename = 'dyssist_text_reader_${DateTime.now().millisecondsSinceEpoch}.pdf';
 
-    if (kIsWeb) {
-      await Printing.layoutPdf(onLayout: (_) async => pdfBytes);
-    } else {
-      await Printing.sharePdf(bytes: pdfBytes, filename: filename);
-    }
+    return ReportSaver.save(pdfBytes, filename);
   }
 }

@@ -207,8 +207,10 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
           children: [
             Text('📷', style: TextStyle(fontSize: 24)),
             SizedBox(width: 10),
-            Text('Retake Photo',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Expanded(
+              child: Text('Retake Photo',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
           ],
         ),
         content: Column(

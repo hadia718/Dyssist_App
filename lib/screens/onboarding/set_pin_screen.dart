@@ -113,71 +113,79 @@ class _SetPinScreenState extends State<SetPinScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 448),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFDCFCE7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check_circle_outline,
-                      size: 32,
-                      color: Color(0xFF16A34A),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'PIN Set Successfully',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Your Parent Dashboard is now protected',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: Color(0xFF6B7280),
-                      height: 1.6,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: widget.onComplete,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B5CF6),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.lg),
+              constraints: BoxConstraints(
+                  minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 448),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFDCFCE7),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check_circle_outline,
+                            size: 32,
+                            color: Color(0xFF16A34A),
+                          ),
                         ),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        'Continue →',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 24),
+                        const Text(
+                          'PIN Set Successfully',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF333333),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Your Parent Dashboard is now protected',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: Color(0xFF6B7280),
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: widget.onComplete,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF8B5CF6),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppRadius.lg),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: const Text(
+                              'Continue →',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -192,97 +200,105 @@ class _SetPinScreenState extends State<SetPinScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 448),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Icon
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEEF2FF),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.lock_outline,
-                      size: 32,
-                      color: Color(0xFF8B5CF6),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Title
-                  Text(
-                    _step == _PINStep.set ? 'Set Your Parent PIN' : 'Confirm Your PIN',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF333333),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Subtitle
-                  Text(
-                    _step == _PINStep.set
-                        ? 'Choose a 4-digit PIN to protect the Parent Dashboard'
-                        : 'Re-enter your PIN to confirm',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF6B7280),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // PIN dots
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(4, (i) {
-                      final filled = _currentPin.length > i;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 16,
-                        height: 16,
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: filled
-                              ? const Color(0xFF8B5CF6)
-                              : const Color(0xFFD1D5DB),
-                          shape: BoxShape.circle,
+              constraints: BoxConstraints(
+                  minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 448),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Icon
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEEF2FF),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.lock_outline,
+                            size: 32,
+                            color: Color(0xFF8B5CF6),
+                          ),
                         ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Error
-                  AnimatedOpacity(
-                    opacity: _error.isNotEmpty ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        _error,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFFEF4444),
+                        const SizedBox(height: 16),
+      
+                        // Title
+                        Text(
+                          _step == _PINStep.set ? 'Set Your Parent PIN' : 'Confirm Your PIN',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF333333),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 6),
+      
+                        // Subtitle
+                        Text(
+                          _step == _PINStep.set
+                              ? 'Choose a 4-digit PIN to protect the Parent Dashboard'
+                              : 'Re-enter your PIN to confirm',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+      
+                        // PIN dots
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(4, (i) {
+                            final filled = _currentPin.length > i;
+                            return AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              width: 16,
+                              height: 16,
+                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: filled
+                                    ? const Color(0xFF8B5CF6)
+                                    : const Color(0xFFD1D5DB),
+                                shape: BoxShape.circle,
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 12),
+      
+                        // Error
+                        AnimatedOpacity(
+                          opacity: _error.isNotEmpty ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              _error,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFFEF4444),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+      
+                        // Number pad
+                        _buildNumpad(),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-
-                  // Number pad
-                  _buildNumpad(),
-                ],
+                ),
               ),
             ),
           ),

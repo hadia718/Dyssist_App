@@ -268,21 +268,23 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Messages',
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: ThemedColors.fg(Color(0xFF333333)))),
-              SizedBox(height: 2),
-              Text('Your child\'s teachers and support team',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Messages',
+                    style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: ThemedColors.fg(Color(0xFF333333)))),
+                SizedBox(height: 2),
+                Text('Your child\'s teachers and support team',
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              ],
+            ),
           ),
         ],
       ),
@@ -290,20 +292,28 @@ class _TeacherDirectoryScreenState extends State<TeacherDirectoryScreen>
   }
 
   Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off, size: 40, color: ThemedColors.fg(Color(0xFF9CA3AF))),
-            const SizedBox(height: 12),
-            Text(_error ?? 'Something went wrong',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
-            const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Try again')),
-          ],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.cloud_off, size: 40, color: ThemedColors.fg(Color(0xFF9CA3AF))),
+                  const SizedBox(height: 12),
+                  Text(_error ?? 'Something went wrong',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
+                  const SizedBox(height: 16),
+                  ElevatedButton(onPressed: _load, child: const Text('Try again')),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

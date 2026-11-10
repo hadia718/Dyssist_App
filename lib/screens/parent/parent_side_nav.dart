@@ -61,7 +61,10 @@ class _ParentSideNavState extends State<ParentSideNav>
     final child = await ParentDashboardService.resolveChild();
     if (!mounted || child == null) return;
     try {
-      await ParentProgressReportService.export(child: child);
+      final saved = await ParentProgressReportService.export(child: child);
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved)));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not generate report.')));
@@ -177,12 +180,15 @@ class _ParentSideNavState extends State<ParentSideNav>
             ),
           ),
           const SizedBox(width: 12),
-          Text('Dyssist',
-              style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: ThemedColors.fg(const Color(0xFF2D3748)))),
-          const Spacer(),
+          Expanded(
+            child: Text('Dyssist',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: ThemedColors.fg(const Color(0xFF2D3748)))),
+          ),
           IconButton(
             icon: Icon(Icons.close,
                 color: ThemedColors.fg(const Color(0xFF718096)), size: 26),
@@ -309,13 +315,15 @@ class _ParentSideNavState extends State<ParentSideNav>
               children: [
                 Icon(item.icon, color: iconColor, size: 24),
                 const SizedBox(width: 16),
-                Text(item.label,
-                    style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: item.highlight || item.isLogout
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: fg)),
+                Expanded(
+                  child: Text(item.label,
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: item.highlight || item.isLogout
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: fg)),
+                ),
               ],
             ),
           ),

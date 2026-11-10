@@ -248,8 +248,10 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  Text('Two-Factor Authentication',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Flexible(
+                    child: Text('Two-Factor Authentication',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  ),
                   if (_twoFactorEnabled) ...[
                     const SizedBox(width: 8),
                     Container(
@@ -333,11 +335,13 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(
-              _twoFactorStep == 'qr' ? 'Set Up Two-Factor Authentication'
-                  : _twoFactorStep == 'verify' ? 'Verify Your Code'
-                  : 'Success!',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))),
+            Expanded(
+              child: Text(
+                _twoFactorStep == 'qr' ? 'Set Up Two-Factor Authentication'
+                    : _twoFactorStep == 'verify' ? 'Verify Your Code'
+                    : 'Success!',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))),
+              ),
             ),
             GestureDetector(
               onTap: () => setState(() => _showTwoFactorModal = false),
@@ -618,7 +622,7 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
               ),
             )),
             const SizedBox(width: 8),
-            _outlineBtn('Close', onTap: () => setState(() => _showBackupCodes = false)),
+            Expanded(child: _outlineBtn('Close', onTap: () => setState(() => _showBackupCodes = false))),
           ]),
         ],
       ),

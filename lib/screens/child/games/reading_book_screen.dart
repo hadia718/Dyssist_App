@@ -34,6 +34,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../services/reading_time_storage_service.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/activity_result_report.dart';
 
 const Color _paper = Color(0xFFFFF8EE); // light, never pure white
 const Color _paperDeep = Color(0xFFF6E7D2);
@@ -69,6 +70,7 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
 
   int _index = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   bool _completionRecorded = false;
 
   /// The word currently glowing from a tap — acknowledgement only.
@@ -97,6 +99,7 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
   }
 
   Future<void> _load() async {
+    _levelStartedAt = DateTime.now();
     final content =
     await ReadingTimeStorageService.fetchBookContent(widget.bookId);
     final sessionId = await ReadingTimeStorageService.startSession(
@@ -227,6 +230,16 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
                       onReadAgain: _readAgain,
                       onBackToShelf: () =>
                           Navigator.maybePop(context),
+                      // Reading isn't marked, so the report only gives the
+                      // date, time and how long the book took.
+                      report: ActivityResultReport(
+                        key: ValueKey(_sessionId),
+                        sessionId: _sessionId,
+                        activityName: 'Reading Time',
+                        levelNumber: widget.levelNumber,
+                        startedAt: _levelStartedAt,
+                        scored: false,
+                      ),
                     );
                   }
                   return _PageContent(
@@ -573,11 +586,13 @@ class _ClosingPage extends StatefulWidget {
   final String title;
   final VoidCallback onReadAgain;
   final VoidCallback onBackToShelf;
+  final Widget? report;
 
   const _ClosingPage({
     required this.title,
     required this.onReadAgain,
     required this.onBackToShelf,
+    this.report,
   });
 
   @override
@@ -724,6 +739,10 @@ class _ClosingPageState extends State<_ClosingPage>
               ),
             ],
           ),
+          if (widget.report != null) ...[
+            const SizedBox(height: 24),
+            widget.report!,
+          ],
         ],
       ),
     );

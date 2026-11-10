@@ -153,11 +153,17 @@ class _AssistiveToolsScreenState extends State<AssistiveToolsScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          Text('🛠️ My Toolbox',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: ThemedColors.fg(const Color(0xFF333333)))),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('🛠️ My Toolbox',
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
+            ),
+          ),
         ],
       ),
     );

@@ -11,6 +11,8 @@ import '../../../services/supabase_client.dart';
 import '../../../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../services/activity_run_log.dart';
+import '../../../widgets/activity_result_report.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -213,6 +215,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
   OverlayEntry? _flyingCloneOverlay;
 
   String? _sessionId;
+  DateTime? _levelStartedAt;
   String? _activityUUID;
   final Stopwatch _roundStopwatch = Stopwatch();
 
@@ -479,6 +482,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
   }
 
   Future<void> _startSession(int level) async {
+    _levelStartedAt = DateTime.now();
     setState(() => _isLoading = true);
     _currentLevel = level;
     _currentRoundIndex = 0;
@@ -513,6 +517,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
         }).select('id').maybeSingle();
 
         _sessionId = res?['id'] as String?;
+        ActivityRunLog.start(_sessionId);
       }
     } catch (e) {
       debugPrint('Error starting session: $e');
@@ -934,9 +939,11 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'Sentence ${round.sentenceIndex + 1}/2 • Slot ${round.slotIndex + 1}/5',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF334155)),
+          Flexible(
+            child: Text(
+              'Sentence ${round.sentenceIndex + 1}/2 • Slot ${round.slotIndex + 1}/5',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF334155)),
+            ),
           ),
           Row(
             children: [
@@ -972,7 +979,9 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
         children: List.generate(5, (index) {
           final slotFilled = _assembledSlots[index];
 
-          return Container(
+          // Flexible lets the five slots narrow on small phones.
+          return Flexible(
+            child: Container(
             key: _slotKeys[index],
             width: 58,
             height: 64,
@@ -1002,6 +1011,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
                 : Text(
               '${index + 1}',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8)),
+            ),
             ),
           );
         }),
@@ -1210,7 +1220,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
     final accuracy = (_firstTryCorrectCount / _roundsPerSession) * 100.0;
     final passed = accuracy >= 70.0;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(32.0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1249,6 +1259,17 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
               });
             },
             child: const Text('Back to Levels', style: TextStyle(fontSize: 18, color: Colors.white)),
+          ),
+          const SizedBox(height: 24),
+          ActivityResultReport(
+            key: ValueKey(_sessionId),
+            sessionId: _sessionId,
+            activityName: 'Odd One Out',
+            levelNumber: _currentLevel,
+            accuracyPercent: accuracy.round(),
+            correctCount: _firstTryCorrectCount,
+            totalCount: _roundsPerSession,
+            startedAt: _levelStartedAt,
           ),
         ],
       ),

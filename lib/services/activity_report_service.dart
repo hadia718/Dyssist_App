@@ -13,6 +13,9 @@ class ActivityReportItem {
   final int progress;
   final int sessions;
 
+  /// The most recent finished session, for downloading its report.
+  final String? lastSessionId;
+
   const ActivityReportItem({
     required this.activityId,
     required this.name,
@@ -24,6 +27,7 @@ class ActivityReportItem {
     required this.points,
     required this.progress,
     required this.sessions,
+    this.lastSessionId,
   });
 }
 
@@ -59,7 +63,7 @@ class ActivityReportService {
         supabase.from('activities').select('id, code, name'),
         supabase
             .from('activity_sessions')
-            .select('activity_id, started_at, completed_at, duration_ms, points_earned, correct_count, total_rounds, accuracy_percent')
+            .select('id, activity_id, started_at, completed_at, duration_ms, points_earned, correct_count, total_rounds, accuracy_percent')
             .eq('child_id', childId)
             .order('started_at', ascending: false),
       ]);
@@ -80,6 +84,7 @@ class ActivityReportService {
         final rows = byActivity[id] ?? const <Map<String, dynamic>>[];
         DateTime? lastStarted;
         DateTime? lastCompleted;
+        String? lastSessionId;
         var duration = 0;
         var points = 0;
         var completedSessions = 0;
@@ -90,7 +95,10 @@ class ActivityReportService {
           final started = DateTime.tryParse(s['started_at']?.toString() ?? '')?.toLocal();
           final completed = DateTime.tryParse(s['completed_at']?.toString() ?? '')?.toLocal();
           if (started != null && (lastStarted == null || started.isAfter(lastStarted))) lastStarted = started;
-          if (completed != null && (lastCompleted == null || completed.isAfter(lastCompleted))) lastCompleted = completed;
+          if (completed != null && (lastCompleted == null || completed.isAfter(lastCompleted))) {
+            lastCompleted = completed;
+            lastSessionId = s['id']?.toString();
+          }
           if (completed == null) hasOpenSession = true;
           if (completed != null) {
             completedSessions++;
@@ -123,6 +131,7 @@ class ActivityReportService {
           points: points,
           progress: status == 'complete' ? 100 : bestProgress,
           sessions: rows.length,
+          lastSessionId: lastSessionId,
         ));
       }
 

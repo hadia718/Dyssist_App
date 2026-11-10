@@ -31,6 +31,7 @@ import 'package:flutter/foundation.dart';
 
 import 'activity_progress_service.dart';
 import 'supabase_client.dart';
+import 'activity_run_log.dart';
 
 /// A book as the shelf needs it. [id] is the `words` row id.
 class ReadingBook {
@@ -304,7 +305,9 @@ class ReadingTimeStorageService {
           .insert(base)
           .select('id')
           .single();
-      return response['id']?.toString();
+      final startedId = response['id']?.toString();
+      ActivityRunLog.start(startedId);
+      return startedId;
     } catch (e) {
       debugPrint('Reading Time: lean session insert failed ($e) — retrying '
           'with placeholders for NOT NULL score columns');
@@ -320,7 +323,9 @@ class ReadingTimeStorageService {
         })
             .select('id')
             .single();
-        return response['id']?.toString();
+        final startedId = response['id']?.toString();
+        ActivityRunLog.start(startedId);
+        return startedId;
       } catch (e2) {
         debugPrint('Error starting Reading Time session: $e2');
         return null;
@@ -357,6 +362,8 @@ class ReadingTimeStorageService {
       'attempted_at': DateTime.now().toIso8601String(),
     };
 
+    ActivityRunLog.attempt(sessionId,
+        target: bookTitle, answer: '', correct: true);
     try {
       await supabase.from('activity_attempts').insert(attempt);
     } catch (e) {

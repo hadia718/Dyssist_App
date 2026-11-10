@@ -87,6 +87,8 @@ import '../../../services/activity_service.dart';
 import '../../../services/letter_trace_storage_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../providers/accessibility_provider.dart';
+import '../../../widgets/activity_result_report.dart';
+import '../../../services/activity_run_log.dart';
 
 const Color _ink = Color(0xFF3E3226);
 
@@ -525,6 +527,11 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   int _unitIdx = 0;
   int _cellIdx = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
+
+  /// Practice never writes to the database, so its answers are kept under a
+  /// local id just for the end-of-practice report.
+  String? _practiceRunId;
 
   int _cellStreak = 0;
   int _missStreak = 0;
@@ -605,6 +612,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   }
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     setState(() {
       _activeLevel = level;
       _loadingUnits = true;
@@ -1072,6 +1080,17 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     _cellAttempts++;
     final attemptCap = unit.requiresMasteryGate ? 8 : 4;
 
+    if (_isPracticeMode) {
+      ActivityRunLog.attempt(
+        _practiceRunId,
+        skillTag: unit.skillTagForLog,
+        target: unit.displayLabel,
+        answer: '',
+        correct: passed,
+        responseTimeMs: _cellStopwatch.elapsedMilliseconds,
+        usedHint: _usedHintThisCell,
+      );
+    }
     await LetterTraceStorageService.logAttempt(
       sessionId: _sessionId,
       wordId: unit.logWordId,
@@ -1295,29 +1314,37 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       children: [
         _topBar('Letter Trace', onBack: () => Navigator.of(context).pop()),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _BigButton(
-                  title: 'Practice A-B-C',
-                  subtitle: 'Pick any letter to practice',
-                  emoji: '🎨',
-                  color: AppColors.dyslexicYellow,
-                  onTap: () => setState(() => _screen = 4),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _BigButton(
+                        title: 'Practice A-B-C',
+                        subtitle: 'Pick any letter to practice',
+                        emoji: '🎨',
+                        color: AppColors.dyslexicYellow,
+                        onTap: () => setState(() => _screen = 4),
+                      ),
+                      const SizedBox(height: 24),
+                      _BigButton(
+                        title: 'Play Quests',
+                        subtitle: 'Complete levels to unlock more',
+                        emoji: '🚀',
+                        color: _glow,
+                        textColor: Colors.white,
+                        onTap: () => setState(() => _screen = 1),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-                _BigButton(
-                  title: 'Play Quests',
-                  subtitle: 'Complete levels to unlock more',
-                  emoji: '🚀',
-                  color: _glow,
-                  textColor: Colors.white,
-                  onTap: () => setState(() => _screen = 1),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1407,6 +1434,11 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   }
 
   Future<void> _startPracticeLetter(String char) async {
+    _levelStartedAt = DateTime.now();
+    // Practice must not log into the last quest's session.
+    _sessionId = null;
+    _practiceRunId = 'practice-${DateTime.now().microsecondsSinceEpoch}';
+    ActivityRunLog.start(_practiceRunId);
     setState(() {
       _loadingUnits = true;
       _loadError = null;
@@ -2257,6 +2289,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           _topBar('Practice Results',
               onBack: () => setState(() => _screen = 4)),
           Expanded(
+            child: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -2304,8 +2337,16 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                           borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
+                  const SizedBox(height: 24),
+                  ActivityResultReport(
+                    key: ValueKey(_practiceRunId),
+                    sessionId: _practiceRunId,
+                    activityName: 'Letter Trace Practice',
+                    startedAt: _levelStartedAt,
+                  ),
                 ],
               ),
+            ),
             ),
           ),
         ],
@@ -2344,6 +2385,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       children: [
         _topBar('Results', onBack: () => _backToLobby()),
         Expanded(
+          child: SingleChildScrollView(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -2379,8 +2421,17 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
                       style:
                       AppTextStyles.button.copyWith(color: Colors.white)),
                 ),
+                const SizedBox(height: 24),
+                ActivityResultReport(
+                  key: ValueKey(_sessionId),
+                  sessionId: _sessionId,
+                  activityName: 'Letter Trace',
+                  levelNumber: _activeLevel,
+                  startedAt: _levelStartedAt,
+                ),
               ],
             ),
+          ),
           ),
         ),
       ],

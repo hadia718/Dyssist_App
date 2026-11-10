@@ -896,12 +896,14 @@ class _SpeechToTextScreenState extends State<SpeechToTextScreen>
             children: [
               Icon(icon, color: ThemedColors.fg(Colors.white), size: 20),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: ThemedColors.fg(Colors.white),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: ThemedColors.fg(Colors.white),
+                  ),
                 ),
               ),
             ],

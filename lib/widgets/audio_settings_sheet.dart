@@ -97,22 +97,24 @@ Navigator.pop(context);
                 child: Icon(icon, color: ThemedColors.fg(Colors.white), size: 24),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$title $emoji',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: ThemedColors.fg(const Color(0xFF333333)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$title $emoji',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: ThemedColors.fg(const Color(0xFF333333)),
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
-                  ),
-                ],
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -177,12 +179,14 @@ Navigator.pop(context);
                       iconSize: 22,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      '🔊 Audio Settings',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: ThemedColors.fg(const Color(0xFF333333)),
+                    Expanded(
+                      child: Text(
+                        '🔊 Audio Settings',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: ThemedColors.fg(const Color(0xFF333333)),
+                        ),
                       ),
                     ),
                   ],

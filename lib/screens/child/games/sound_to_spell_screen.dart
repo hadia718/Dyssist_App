@@ -49,6 +49,7 @@ import '../../../widgets/success_modal.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../widgets/activity_result_report.dart';
 
 /// Set true to show every word written instead of playing it — a stand-in
 /// for when the bank has no recordings. With recordings in place this stays
@@ -103,6 +104,7 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
   List<BankWord> _words = [];
   int _index = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   DateTime? _wordShownAt;
 
   static const List<String> _vowels = ['a', 'e', 'i', 'o', 'u'];
@@ -239,6 +241,7 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
       _tier == _Tier.noBank && (_selectedLevel ?? 1) != 1;
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     if (level > _unlockedLevel || _childId == null || _activityId == null) {
       return;
     }
@@ -1280,6 +1283,17 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
                           ],
                         ),
                         const SizedBox(height: 24),
+                        ActivityResultReport(
+                          key: ValueKey(_sessionId),
+                          sessionId: _sessionId,
+                          activityName: 'Sound to Spell',
+                          levelNumber: _selectedLevel,
+                          accuracyPercent: _accuracyPercent,
+                          correctCount: _independentCount,
+                          totalCount: _words.length,
+                          startedAt: _levelStartedAt,
+                        ),
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),
@@ -1296,15 +1310,9 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
           'You spelled $_accuracyPercent% of the words all by yourself on Level $_selectedLevel.',
           pointsEarned: _independentCount * 10,
           onClose: () {
-            setState(() {
-              _showSuccessModal = false;
-              _selectedLevel = null;
-              _phase = _Phase.levelSelect;
-              context.read<CompanionController>().updateScreenContext({
-                'screen': 'sound_to_spell_level_select', // change per game
-                'description': 'Child is choosing a level, no round started yet.',
-              });
-            });
+            // Stay on the results so the report can be read; the
+            // buttons above lead back to the levels.
+            setState(() => _showSuccessModal = false);
           },
         ),
       ],

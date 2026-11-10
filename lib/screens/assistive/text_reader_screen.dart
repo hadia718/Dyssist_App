@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../services/ocr_service.dart';
+import '../../services/document_text_service.dart';
 import '../../services/tts_service.dart';
 import '../../services/text_reader_pdf_service.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +20,11 @@ class TextReaderScreen extends StatefulWidget {
 
 class _TextReaderScreenState extends State<TextReaderScreen> {
   bool _hasImage = false;
-  File? _imageFile;
+  /// The photo's bytes, so the preview works on every platform (web has no
+  /// dart:io File).
+  Uint8List? _imageBytes;
+  /// Name of the uploaded file, shown when it isn't a photo.
+  String? _fileName;
   String _extractedText = '';
   bool _isLoading = false;
   bool _isReading = false;
@@ -142,11 +148,14 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
       }
 
       final fontBytes = await TextReaderPdfService.loadFontBytes(assetPath);
-      await TextReaderPdfService.downloadAsPdf(
+      final saved = await TextReaderPdfService.downloadAsPdf(
         text: _extractedText,
         fontFamily: _extractedTextFont,
         fontBytes: fontBytes,
       );
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved)));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -162,57 +171,127 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
       }
     }
   }
-  Future<void> _pickAndProcessImage(ImageSource source) async {
+  /// image_picker can only open a camera on phones and in the browser; on
+  /// Windows/macOS/Linux it throws, so the camera option is refused there.
+  static bool get _cameraSupported =>
+      kIsWeb || Platform.isAndroid || Platform.isIOS;
+
+  Future<void> _handleCapture() async {
+    setState(() => _errorMessage = null);
+
+    if (!_cameraSupported) {
+      setState(() => _errorMessage =
+          "There's no camera here. Use \"Upload from Device\" instead.");
+      return;
+    }
+
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: ImageSource.camera,
+        // Full-size camera photos are several MB; this keeps uploads quick
+        // while staying sharp enough to read.
+        imageQuality: 85,
+        maxWidth: 2000,
+        maxHeight: 2000,
+      );
+      if (picked == null) return;
+
+      await _processFile(
+        // Camera photos can have an empty or extension-less name.
+        name: picked.name.contains('.') ? picked.name : 'photo.jpg',
+        bytes: await picked.readAsBytes(),
+        path: kIsWeb ? null : picked.path,
+      );
+    } on PlatformException catch (e) {
+      debugPrint('[TextReader] camera failed: ${e.code} ${e.message}');
+      if (mounted) {
+        setState(() => _errorMessage = e.code.contains('access_denied')
+            ? 'Camera access is turned off. Allow it in your phone settings and try again.'
+            : 'Could not open the camera. Please try again.');
+      }
+    } catch (e) {
+      debugPrint('[TextReader] camera failed: $e');
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not open the camera. Please try again.');
+      }
+    }
+  }
+
+  /// Any readable file: photos, PDFs, Word/PowerPoint/OpenDocument files,
+  /// EPUB books and plain text — see DocumentTextService.
+  Future<void> _handleUpload() async {
+    setState(() => _errorMessage = null);
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: DocumentTextService.pickerType,
+        allowedExtensions: DocumentTextService.pickerExtensions,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        setState(() => _errorMessage = 'That file looks empty — try another one. 📄');
+        return;
+      }
+      await _processFile(
+        name: file.name,
+        bytes: bytes,
+        path: kIsWeb ? null : file.path,
+      );
+    } catch (e) {
+      debugPrint('[TextReader] could not pick file: $e');
+      if (mounted) {
+        setState(() => _errorMessage = 'Could not open that file. Please try again.');
+      }
+    }
+  }
+
+  /// Shows the file (a preview for photos, its name otherwise) and reads the
+  /// text out of it.
+  Future<void> _processFile({
+    required String name,
+    required Uint8List bytes,
+    String? path,
+  }) async {
     setState(() {
-      _errorMessage = null;
+      _isLoading = true;
+      _hasImage = true;
+      _fileName = name;
+      _imageBytes = DocumentTextService.isImage(name, bytes) ? bytes : null;
+      _extractedText = '';
     });
 
     try {
-      final XFile? pickedFile = await _picker.pickImage(
-        source: source,
-        imageQuality: 90,
+      final text = await DocumentTextService.extract(
+        name: name,
+        bytes: bytes,
+        path: path,
       );
-
-      if (pickedFile == null) return;
-
-      final file = File(pickedFile.path);
-
-      setState(() {
-        _isLoading = true;
-        _imageFile = file;
-        _hasImage = true;
-      });
-
-      final text = await OcrService.instance.extractTextFromImage(file);
-
       if (mounted) {
         setState(() {
-          _extractedText = text.isEmpty
-              ? 'No text found in the image. Please try a clearer photo.'
-              : text;
+          _extractedText = text;
           _isLoading = false;
         });
       }
-    } on OcrUnsupportedException catch (e) {
+    } on DocumentReadException catch (e) {
       if (mounted) {
         setState(() {
           _errorMessage = e.message;
           _isLoading = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[TextReader] could not read file: $e');
       if (mounted) {
         setState(() {
-          _errorMessage = 'Could not read that image. Please try again.';
+          _errorMessage = 'Could not read that file. Please try again.';
           _isLoading = false;
         });
       }
     }
   }
-
-  void _handleCapture() => _pickAndProcessImage(ImageSource.camera);
-
-  void _handleUpload() => _pickAndProcessImage(ImageSource.gallery);
 
   void _handleRead() async {
     if (_extractedText.isEmpty) return;
@@ -230,7 +309,8 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     _tts.stop();
     setState(() {
       _hasImage = false;
-      _imageFile = null;
+      _imageBytes = null;
+      _fileName = null;
       _extractedText = '';
       _isReading = false;
       _isLoading = false;
@@ -282,12 +362,17 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          Text('Text Reader 📖',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: ThemedColors.fg(const Color(0xFF333333)))),
-          const Spacer(),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Text Reader 📖',
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
+            ),
+          ),
           IconButton(
             icon: Icon(Icons.font_download_outlined,
                 color: ThemedColors.fg(const Color(0xFF6366F1)), size: 24),
@@ -341,7 +426,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Take a picture or upload text to read aloud.',
+        Text('Take a picture or upload a file (PDF, Word, text, photo…) to read aloud.',
             style: TextStyle(
                 fontSize: 16, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.6)),
         const SizedBox(height: 24),
@@ -357,7 +442,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
         const SizedBox(height: 16),
         _optionCard(
           title: 'Upload from Device 📁',
-          subtitle: 'Choose from files or gallery',
+          subtitle: 'PDF, Word, PowerPoint, text, e-books or photos',
           icon: Icons.upload_outlined,
           iconBg: ThemedColors.bg(const Color(0xFFD1FAE5)),
           iconColor: ThemedColors.bg(const Color(0xFF10B981)),
@@ -440,13 +525,33 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: _imageFile != null
-                ? (kIsWeb
-                ? Image.network(_imageFile!.path, fit: BoxFit.cover)
-                : Image.file(_imageFile!, fit: BoxFit.cover))
+            child: _imageBytes != null
+                ? Image.memory(_imageBytes!, fit: BoxFit.cover)
+                // A document: show its name instead of a picture.
                 : Center(
-              child: Icon(Icons.image_outlined,
-                  color: ThemedColors.fg(const Color(0xFF9CA3AF)), size: 64),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.description_outlined,
+                        color: ThemedColors.fg(const Color(0xFF6366F1)), size: 56),
+                    if (_fileName != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _fileName!,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: ThemedColors.fg(const Color(0xFF333333))),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -524,12 +629,14 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                   size: 22,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  _isReading ? 'Stop Reading' : 'Read Text',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: ThemedColors.fg(Colors.white)),
+                Flexible(
+                  child: Text(
+                    _isReading ? 'Stop Reading' : 'Read Text',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: ThemedColors.fg(Colors.white)),
+                  ),
                 ),
               ],
             ),
@@ -566,12 +673,14 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
                     size: 22,
                   ),
                 const SizedBox(width: 8),
-                Text(
-                  _isPdfGenerating ? 'Generating PDF...' : 'Download as PDF',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: ThemedColors.fg(Colors.white),
+                Flexible(
+                  child: Text(
+                    _isPdfGenerating ? 'Generating PDF...' : 'Download as PDF',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: ThemedColors.fg(Colors.white),
+                    ),
                   ),
                 ),
               ],

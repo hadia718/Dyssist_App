@@ -49,6 +49,13 @@ dependencies:
   speech_to_text: ^7.3.0
   permission_handler: ^11.3.0
   intl: ^0.20.2
+  # Reading uploaded documents aloud (Text Reader / Text to Speech):
+  # PDF text, and the zip + XML inside .docx/.pptx/.odt/.epub files.
+  syncfusion_flutter_pdf: ^33.2.13
+  archive: ^3.6.1
+  xml: ^6.6.1
+  # Browser download of report PDFs (report_saver_web.dart).
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:

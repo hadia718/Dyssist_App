@@ -278,11 +278,13 @@ class _SubmissionsTrackerScreenState extends State<SubmissionsTrackerScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Completion Progress',
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: ThemedColors.fg(const Color(0xFF333333)))),
+              Expanded(
+                child: Text('Completion Progress',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: ThemedColors.fg(const Color(0xFF333333)))),
+              ),
               Text('$pct%',
                   style: TextStyle(
                       fontSize: 15,

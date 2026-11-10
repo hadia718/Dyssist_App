@@ -167,12 +167,18 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
             onPressed: widget.onBack,
           ),
           const SizedBox(width: 4),
-          Text(
-            '🗺️ Your Learning Journey',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: ThemedColors.fg(const Color(0xFF333333)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '🗺️ Your Learning Journey',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: ThemedColors.fg(const Color(0xFF333333)),
+                ),
+              ),
             ),
           ),
         ],
@@ -211,9 +217,9 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
           Row(
             children: [
               _statBox('Completed', '2/8'),
-              const SizedBox(width: 24),
+              const SizedBox(width: 16),
               _statBox('In Progress', '1'),
-              const SizedBox(width: 24),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,12 +355,14 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          station.name,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: ThemedColors.fg(const Color(0xFF333333)),
+                        Flexible(
+                          child: Text(
+                            station.name,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: ThemedColors.fg(const Color(0xFF333333)),
+                            ),
                           ),
                         ),
                         if (isCurrent) ...[
@@ -472,12 +480,12 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
                   fontWeight: FontWeight.w600,
                   color: ThemedColors.fg(const Color(0xFF333333)))),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
             children: [
               _legendDot(ThemedColors.bg(const Color(0xFF6FCF97)), 'Completed'),
-              const SizedBox(width: 16),
               _legendDot(ThemedColors.bg(const Color(0xFFF59E0B)), 'In Progress'),
-              const SizedBox(width: 16),
               _legendDot(ThemedColors.fg(const Color(0xFF9CA3AF)), 'Locked'),
             ],
           ),
@@ -496,6 +504,7 @@ class _FullLearningMapScreenState extends State<FullLearningMapScreen> {
 
   Widget _legendDot(Color color, String label) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 16,

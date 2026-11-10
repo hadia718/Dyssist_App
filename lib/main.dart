@@ -4,25 +4,47 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_router.dart';
+import 'config/app_config.dart';
 import 'providers/accessibility_provider.dart';
 import 'providers/companion_controller.dart';
 import 'providers/font_provider.dart';
+import 'services/api_monitor.dart';
 import 'theme/app_theme.dart';
 import 'widgets/companion/companion_overlay.dart';
 import 'widgets/companion/companion_route_observer.dart';
 
 Future<void> main() async {
+  // Every network call goes through MonitoredClient so failures reach the
+  // admin dashboard as system alerts. The whole app runs inside
+  // runWithClient (binding included, so taps and timers share the zone),
+  // which makes plain http.get/post use it; Supabase gets it explicitly.
+  final rawClient = http.Client();
+  await http.runWithClient(() => _run(rawClient), () => MonitoredClient(rawClient));
+}
+
+Future<void> _run(http.Client rawClient) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await dotenv.load(fileName: 'assets/.env');
 
+  ApiMonitor.install(
+    raw: rawClient,
+    supabaseUrl: dotenv.env['SUPABASE_URL']!,
+    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+    apiBaseUrl: () => AppConfig.apiBaseUrl,
+    accessToken: () => Supabase.instance.client.auth.currentSession?.accessToken,
+    userId: () => Supabase.instance.client.auth.currentUser?.id,
+  );
+
   await Supabase.initialize(
     url: dotenv.env['SUPABASE_URL']!,
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+    httpClient: MonitoredClient(rawClient),
     authOptions: const FlutterAuthClientOptions(
       // Use implicit flow to avoid email scanners consuming PKCE links.
       authFlowType: AuthFlowType.implicit,

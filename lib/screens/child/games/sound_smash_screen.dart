@@ -29,6 +29,7 @@ import '../../../services/activity_service.dart';
 import '../../../services/sound_smash_storage_service.dart';
 import '../../../services/supabase_client.dart';
 import '../../../theme/app_theme.dart';
+import '../../../widgets/activity_result_report.dart';
 
 // ═══════════════════════════════════════════════════════════════════════
 // DATA MODELS
@@ -210,6 +211,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
   int _correctCount = 0;
   int _hintAssistedCount = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   final Stopwatch _roundStopwatch = Stopwatch();
 
   // ── Per-round gameplay state ─────────────────────────────────────────
@@ -309,6 +311,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
   }
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     setState(() {
       _activeLevel = level;
       _loadingRounds = true;
@@ -1382,6 +1385,7 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       children: [
         _topBar('Results', onBack: _backToLevelSelect),
         Expanded(
+          child: SingleChildScrollView(
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -1418,9 +1422,21 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
                     _backToLevelSelect,
                     filled: false,
                   ),
+                  const SizedBox(height: 24),
+                  ActivityResultReport(
+                    key: ValueKey(_sessionId),
+                    sessionId: _sessionId,
+                    activityName: 'Sound Smash',
+                    levelNumber: _activeLevel,
+                    accuracyPercent: accuracy.round(),
+                    correctCount: _correctCount,
+                    totalCount: total,
+                    startedAt: _levelStartedAt,
+                  ),
                 ],
               ),
             ),
+          ),
           ),
         ),
       ],

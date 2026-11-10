@@ -395,23 +395,26 @@ class _AnimatedAvatarCardState extends State<_AnimatedAvatarCard>
             clipBehavior: Clip.none,
             children: [
               Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      widget.avatar.emoji,
-                      style: const TextStyle(fontSize: 42),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      widget.avatar.name,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF333333),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        widget.avatar.emoji,
+                        style: const TextStyle(fontSize: 42),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.avatar.name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF333333),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (widget.isSelected)

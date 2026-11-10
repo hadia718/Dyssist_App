@@ -8,6 +8,7 @@ import '../../services/auth_service.dart'; // if needed
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
 import '../../theme/app_theme.dart' show AppNav;
+import '../../widgets/shrink_to_fit.dart';
 
 class SoundGamesScreen extends StatefulWidget {
   final VoidCallback onBack;
@@ -326,33 +327,41 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
     }
 
     if (_loadError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('😕', style: TextStyle(fontSize: 48)),
-              const SizedBox(height: 16),
-              const Text('Could not load questions.',
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF333333))),
-              const SizedBox(height: 8),
-              Text(_loadError!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF6B7280))),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() { _isLoadingData = true; _loadError = null; });
-                  _loadSession();
-                },
-                child: const Text('Try Again'),
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('😕', style: TextStyle(fontSize: 48)),
+                    const SizedBox(height: 16),
+                    const Text('Could not load questions.',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF333333))),
+                    const SizedBox(height: 8),
+                    Text(_loadError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF6B7280))),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: () {
+                        setState(() { _isLoadingData = true; _loadError = null; });
+                        _loadSession();
+                      },
+                      child: const Text('Try Again'),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       );
@@ -543,26 +552,30 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
             ),
           ],
         ),
-        child: Row(
-          mainAxisAlignment: fullWidth
-              ? MainAxisAlignment.spaceBetween
-              : MainAxisAlignment.center,
-          children: [
-            Text(
-              text.toUpperCase() == text ? text : _capitalize(text),
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: textColor,
+        child: ShrinkToFit(
+          child: Row(
+            mainAxisAlignment: fullWidth
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  text.toUpperCase() == text ? text : _capitalize(text),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
               ),
-            ),
-            if (isSelected)
-              Icon(
-                isCorrect ? Icons.check_circle : Icons.cancel,
-                color: Colors.white,
-                size: 20,
-              ),
-          ],
+              if (isSelected)
+                Icon(
+                  isCorrect ? Icons.check_circle : Icons.cancel,
+                  color: Colors.white,
+                  size: 20,
+                ),
+            ],
+          ),
         ),
       ),
     );

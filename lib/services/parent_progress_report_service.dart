@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'activity_report_service.dart';
 import 'dashboard_data_service.dart';
 import 'supabase_client.dart';
+import 'report_saver.dart';
 
 class ParentProgressReportService {
   ParentProgressReportService._();
@@ -123,9 +124,12 @@ class ParentProgressReportService {
     return out;
   }
 
-  static Future<void> export({required Map<String, dynamic> child}) async {
+  /// Saves the report as a file (see ReportSaver); returns a message to
+  /// show, or null if the user cancelled.
+  static Future<String?> export({required Map<String, dynamic> child}) async {
     final bytes = await generate(child: child);
-    await Printing.layoutPdf(onLayout: (_) async => bytes);
+    final name = (child['name'] ?? 'child').toString().toLowerCase().replaceAll(' ', '_');
+    return ReportSaver.save(bytes, 'dyssist_${name}_progress_report.pdf');
   }
 
   static Future<void> share({required Map<String, dynamic> child}) async {

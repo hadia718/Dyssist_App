@@ -34,7 +34,10 @@ class _RanResultsWidgetState extends State<RanResultsWidget> {
         childAge:  widget.childAge,
         result:    widget.result,
       );
-      await reportService.downloadReport(bytes, widget.childName ?? 'child');
+      final saved = await reportService.downloadReport(bytes, widget.childName ?? 'child');
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved)));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

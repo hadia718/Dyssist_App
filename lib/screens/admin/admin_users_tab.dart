@@ -700,7 +700,9 @@ class _ActionMenu extends StatelessWidget {
       child: Row(children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 10),
-        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+        Expanded(
+          child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+        ),
       ]),
     ),
   );
@@ -847,7 +849,9 @@ class _UserProfileModal extends StatelessWidget {
                                 Row(children: [
                                   Icon(Icons.warning_amber_outlined, size: 20, color: ThemedColors.fg(const Color(0xFFEF4444))),
                                   const SizedBox(width: 8),
-                                  Text('Screening Flags', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                                  Expanded(
+                                    child: Text('Screening Flags', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                                  ),
                                 ]),
                                 const SizedBox(height: 12),
                                 if (user.flaggedInteractions.isEmpty)
@@ -1013,7 +1017,9 @@ class _HorizontalBarChart extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+        Expanded(
+          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+        ),
         Text('$value%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
       ]),
       const SizedBox(height: 6),
@@ -1053,7 +1059,9 @@ class _CreateUserModal extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Text('Create New User', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
+                      Expanded(
+                        child: Text('Create New User', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ThemedColors.fg(const Color(0xFF333333)))),
+                      ),
                       GestureDetector(onTap: onClose, child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ]),
                     const SizedBox(height: 32),

@@ -16,6 +16,8 @@ import '../../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../services/activity_run_log.dart';
+import '../../../widgets/activity_result_report.dart';
 
 // ─── Models ─────────────────────────────────────────────────────────────────
 
@@ -220,6 +222,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   String? _childId;
   String? _activityUUID;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   final Stopwatch _roundStopwatch = Stopwatch();
 
   PatternLevel? _activeLevel;
@@ -602,6 +605,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
   // ── Game Flow ────────────────────────────────────────────────────────────
 
   Future<void> _startLevel(PatternLevel levelDef) async {
+    _levelStartedAt = DateTime.now();
     setState(() => _loadingProgress = true);
 
     final generatedRounds = await _fetchAndBuildRounds(levelDef.number);
@@ -640,6 +644,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
         }).select('id').maybeSingle();
 
         _sessionId = res?['id'] as String?;
+        ActivityRunLog.start(_sessionId);
       }
     } catch (e) {
       debugPrint('Error starting session: $e');
@@ -1907,6 +1912,17 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
                           color: Colors.white70,
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 24),
+                    ActivityResultReport(
+                      key: ValueKey(_sessionId),
+                      sessionId: _sessionId,
+                      activityName: 'Pattern Detective',
+                      levelNumber: _activeLevel?.number,
+                      accuracyPercent: accuracy.round(),
+                      correctCount: _correctCount,
+                      totalCount: _totalPossibleCount,
+                      startedAt: _levelStartedAt,
                     ),
                   ],
                 ),

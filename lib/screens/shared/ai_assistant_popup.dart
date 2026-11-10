@@ -205,20 +205,24 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(Icons.track_changes,
-                    color: ThemedColors.fg(const Color(0xFFE53E3E)), size: 16),
-                const SizedBox(width: 6),
-                Text(
-                  'Priority Focus Areas:',
-                  style: TextStyle(
-                    color: ThemedColors.fg(const Color(0xFF2D3748)),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(Icons.track_changes,
+                      color: ThemedColors.fg(const Color(0xFFE53E3E)), size: 16),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Priority Focus Areas:',
+                      style: TextStyle(
+                        color: ThemedColors.fg(const Color(0xFF2D3748)),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             TextButton(
               onPressed: () {},
@@ -294,12 +298,14 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
             Icon(Icons.error_outline,
                 color: ThemedColors.fg(const Color(0xFFE53E3E)), size: 16),
             const SizedBox(width: 6),
-            Text(
-              'Weekly Goal Suggestion',
-              style: TextStyle(
-                color: ThemedColors.fg(const Color(0xFF2D3748)),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                'Weekly Goal Suggestion',
+                style: TextStyle(
+                  color: ThemedColors.fg(const Color(0xFF2D3748)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -356,12 +362,14 @@ class _AIAssistantPopupState extends State<AIAssistantPopup>
           children: [
             Icon(Icons.send, color: ThemedColors.fg(const Color(0xFF6366F1)), size: 16),
             const SizedBox(width: 6),
-            Text(
-              'Send New question...',
-              style: TextStyle(
-                color: ThemedColors.fg(const Color(0xFF2D3748)),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                'Send New question...',
+                style: TextStyle(
+                  color: ThemedColors.fg(const Color(0xFF2D3748)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

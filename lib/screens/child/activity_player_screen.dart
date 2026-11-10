@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
 import '../../providers/companion_controller.dart';
+import '../../widgets/activity_result_report.dart';
 
 class ActivityData {
   final int id;
@@ -43,6 +44,7 @@ class _ActivityPlayerScreenState extends State<ActivityPlayerScreen>
   bool _showQuitConfirm = false;
   bool _isComplete = false;
   final int _totalSteps = 5;
+  final DateTime _levelStartedAt = DateTime.now();
 
   late AnimationController _progressController;
   late Animation<double> _progressAnimation;
@@ -176,13 +178,27 @@ class _ActivityPlayerScreenState extends State<ActivityPlayerScreen>
         child: Stack(
           children: [
             _buildConfetti(),
-            Center(
-              child: ScaleTransition(
-                scale: CurvedAnimation(
-                  parent: _completionController,
-                  curve: Curves.elasticOut,
+            SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    ScaleTransition(
+                      scale: CurvedAnimation(
+                        parent: _completionController,
+                        curve: Curves.elasticOut,
+                      ),
+                      child: _buildCompletionCard(),
+                    ),
+                    // No right/wrong answers here, so timing and steps only.
+                    ActivityResultReport(
+                      activityName: widget.activity.title,
+                      startedAt: _levelStartedAt,
+                      totalCount: _totalSteps,
+                      scored: false,
+                    ),
+                  ],
                 ),
-                child: _buildCompletionCard(),
               ),
             ),
           ],
@@ -503,84 +519,92 @@ class _ActivityPlayerScreenState extends State<ActivityPlayerScreen>
   }
 
   Widget _buildStage() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(scale: animation, child: child),
-          ),
-          child: Container(
-            key: ValueKey(_currentStep),
-            width: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 672, minHeight: 400),
-            padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.4),
-                  blurRadius: 60,
-                  offset: const Offset(0, 20),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(widget.activity.emoji, style: const TextStyle(fontSize: 56)),
-                const SizedBox(height: 16),
-                Text(
-                  widget.activity.title,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF333333),
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Step $_currentStep of $_totalSteps',
-                  style: const TextStyle(fontSize: 18, color: Color(0xFF6B7280)),
-                ),
-                const SizedBox(height: 32),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFD1D5DB),
-                      width: 2,
-                      style: BorderStyle.solid,
+    // Scrolls when the card is taller than the space left (small or
+    // landscape screens, large text).
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              minHeight: max(0, constraints.maxHeight - 32)),
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              ),
+              child: Container(
+                key: ValueKey(_currentStep),
+                width: double.infinity,
+                constraints: const BoxConstraints(maxWidth: 672, minHeight: 400),
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.4),
+                      blurRadius: 60,
+                      offset: const Offset(0, 20),
                     ),
-                  ),
-                  child: const Column(
-                    children: [
-                      Text(
-                        '🎮 Game Content Goes Here',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Color(0xFF6B7280),
-                          fontStyle: FontStyle.italic,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        '(e.g., Drag and Drop Letters, Multiple Choice, Word Matching, etc.)',
-                        style: TextStyle(fontSize: 14, color: Color(0xFF9CA3AF)),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(widget.activity.emoji, style: const TextStyle(fontSize: 56)),
+                    const SizedBox(height: 16),
+                    Text(
+                      widget.activity.title,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF333333),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Step $_currentStep of $_totalSteps',
+                      style: const TextStyle(fontSize: 18, color: Color(0xFF6B7280)),
+                    ),
+                    const SizedBox(height: 32),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFD1D5DB),
+                          width: 2,
+                          style: BorderStyle.solid,
+                        ),
+                      ),
+                      child: const Column(
+                        children: [
+                          Text(
+                            '🎮 Game Content Goes Here',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Color(0xFF6B7280),
+                              fontStyle: FontStyle.italic,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            '(e.g., Drag and Drop Letters, Multiple Choice, Word Matching, etc.)',
+                            style: TextStyle(fontSize: 14, color: Color(0xFF9CA3AF)),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

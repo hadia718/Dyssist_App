@@ -563,11 +563,12 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
           const SizedBox(height: 16),
           SizedBox(height: 220, child: _skillsData.isEmpty ? const Center(child: Text('No completed activities in this period', style: TextStyle(color: Color(0xFF9CA3AF)))) : CustomPaint(painter: _LineChartPainter(data: _skillsData), child: const SizedBox.expand())),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 20,
+            runSpacing: 8,
             children: [
               _legendDot(ThemedColors.bg(const Color(0xFF6366F1)), 'Avg. Activity Score (%)'),
-              const SizedBox(width: 20),
               _legendDot(ThemedColors.bg(const Color(0xFFF97316)), 'Time Spent (mins)'),
             ],
           ),
@@ -578,6 +579,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
 
   Widget _legendDot(Color color, String label) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
@@ -597,7 +599,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [Icon(Icons.access_time, color: ThemedColors.fg(const Color(0xFF10B981)), size: 20), const SizedBox(width: 8), Text('Time Spent by Activity Type', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))]),
+          Row(children: [Icon(Icons.access_time, color: ThemedColors.fg(const Color(0xFF10B981)), size: 20), const SizedBox(width: 8), Expanded(child: Text('Time Spent by Activity Type', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))))]),
           const SizedBox(height: 16),
           if (_activityTimeData.isEmpty)
             const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('No activity time in this period', style: TextStyle(color: Color(0xFF9CA3AF)))))
@@ -652,7 +654,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFF10B981)), size: 18), const SizedBox(width: 6), Text('Strengths', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))]),
+          Row(children: [Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFF10B981)), size: 18), const SizedBox(width: 6), Expanded(child: Text('Strengths', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))))]),
           const SizedBox(height: 12),
           if (_strengths.isEmpty)
             Text('More practice is needed before a reliable strength is shown.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)), height: 1.5))
@@ -704,7 +706,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEDE9FE)), borderRadius: BorderRadius.circular(24), boxShadow: [BoxShadow(color: ThemedColors.bg(Colors.black).withOpacity(0.07), blurRadius: 16, offset: const Offset(0, 4))]),
       child: Column(
         children: [
-          Row(children: [Icon(Icons.emoji_events, color: ThemedColors.fg(const Color(0xFF9B7BB3)), size: 20), const SizedBox(width: 8), Text('Next Milestone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))]),
+          Row(children: [Icon(Icons.emoji_events, color: ThemedColors.fg(const Color(0xFF9B7BB3)), size: 20), const SizedBox(width: 8), Expanded(child: Text('Next Milestone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))))]),
           const SizedBox(height: 20),
           SizedBox(width: 128, height: 128, child: Stack(children: [CustomPaint(size: const Size(128, 128), painter: _RingPainter(progress: _milestone.progress.clamp(0, 1).toDouble(), remaining: (1 - _milestone.progress).clamp(0, 1).toDouble())), Center(child: Container(width: 56, height: 56, decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF97316)), shape: BoxShape.circle), child: Icon(Icons.star, color: ThemedColors.fg(Colors.white), size: 30)))])),
           const SizedBox(height: 16),

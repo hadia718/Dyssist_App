@@ -336,8 +336,14 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          const Text('Writing Helper ✍️',
-              style: AppTextStyles.h3),
+          const Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Writing Helper ✍️',
+                  style: AppTextStyles.h3),
+            ),
+          ),
         ],
       ),
     );
@@ -655,9 +661,11 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             else
               Icon(Icons.check_circle_outline, color: ThemedColors.fg(Colors.white), size: 22),
             const SizedBox(width: 10),
-            Text(
-              isChecking ? 'Checking...' : 'Check Writing',
-              style: AppTextStyles.button.copyWith(fontSize: 16),
+            Flexible(
+              child: Text(
+                isChecking ? 'Checking...' : 'Check Writing',
+                style: AppTextStyles.button.copyWith(fontSize: 16),
+              ),
             ),
           ],
         ),
@@ -709,9 +717,11 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             children: [
               Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFFF59E0B)), size: 22),
               const SizedBox(width: 12),
-              Text(
-                  'Found ${changes.length} suggestion${changes.length > 1 ? 's' : ''}:',
-                  style: AppTextStyles.h4.copyWith(fontSize: 16)),
+              Expanded(
+                child: Text(
+                    'Found ${changes.length} suggestion${changes.length > 1 ? 's' : ''}:',
+                    style: AppTextStyles.h4.copyWith(fontSize: 16)),
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -774,8 +784,10 @@ class _WritingHelperScreenState extends State<WritingHelperScreen> {
             children: [
               Icon(Icons.check_circle, color: ThemedColors.fg(const Color(0xFF10B981)), size: 20),
               const SizedBox(width: 10),
-              Text('Corrected Text:',
-                  style: AppTextStyles.h4.copyWith(fontSize: 16)),
+              Expanded(
+                child: Text('Corrected Text:',
+                    style: AppTextStyles.h4.copyWith(fontSize: 16)),
+              ),
             ],
           ),
           const SizedBox(height: 12),
