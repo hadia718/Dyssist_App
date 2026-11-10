@@ -1003,7 +1003,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 Text(n.time, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 if (n.report != null) ...[
                   const SizedBox(height: 8),
-                  ReportDownloadButton(report: n.report!, compact: true),
+                  ReportActions(report: n.report!),
                 ],
               ],
             ),
@@ -2436,7 +2436,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (n.report != null) ReportDownloadButton(report: n.report!, compact: true),
+              if (n.report != null) ReportActions(report: n.report!),
               if (n.type == 'message')
                 GestureDetector(
                   onTap: () => setState(() => _replyingToNotification = n.id),
@@ -3136,7 +3136,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           ),
           // Full report for this game, on the right of each activity.
           if (sessionId != null)
-            ReportDownloadButton.load(
+            ReportActions.load(
               loader: () => SessionReportLoader.load(sessionId, childName: childName),
             ),
         ],

@@ -56,6 +56,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   int _localSeq = 0;
   RealtimeChannel? _channel;
 
+  /// The message being replied to, shown above the input bar.
+  LinkMessage? _replyingTo;
+
+  /// One key per message bubble, so tapping a quote can scroll to it.
+  final Map<String, GlobalKey> _bubbleKeys = {};
+
   // Voice recording
   bool _recording = false;
   int _recSeconds = 0;
@@ -244,6 +250,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       body: text,
       createdAt: DateTime.now(),
       state: SendState.sending,
+      replyTo: _takeReply(),
     );
     setState(() => _messages = [..._messages, local]);
     _scrollToBottom();
@@ -279,6 +286,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       localBytes: bytes,
       createdAt: DateTime.now(),
       state: SendState.sending,
+      replyTo: _takeReply(),
     );
     setState(() => _messages = [..._messages, local]);
     _scrollToBottom();
@@ -317,7 +325,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
       final LinkMessage saved;
       if (local.kind == 'text') {
         saved = await MessagingService.sendText(
-            widget.link.linkId, local.body ?? '');
+            widget.link.linkId, local.body ?? '',
+            replyTo: local.replyTo);
       } else {
         final path = await _ensureUploaded(local);
         saved = await MessagingService.sendMedia(
@@ -328,6 +337,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
           mime: local.mediaMime,
           size: local.mediaSize,
           durationMs: local.durationMs,
+          replyTo: local.replyTo,
         );
       }
       if (!mounted) return;
@@ -364,6 +374,229 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   Future<void> _copy(LinkMessage m) async {
     await Clipboard.setData(ClipboardData(text: m.body ?? ''));
     _snack('Copied');
+  }
+
+  // ─── Reply & delete ───────────────────────────────────────
+  /// The quote for the next message sent, cleared once used.
+  MessageRef? _takeReply() {
+    final r = _replyingTo?.toRef();
+    if (_replyingTo != null) setState(() => _replyingTo = null);
+    return r;
+  }
+
+  void _startReply(LinkMessage m) {
+    if (_ended || m.isDeleted || m.isLocal) return;
+    setState(() => _replyingTo = m);
+    _focus.requestFocus();
+  }
+
+  String _nameOf(String senderId) => senderId == _me ? 'You' : _title;
+
+  /// Long-press (or right-click) on a message.
+  void _messageActions(LinkMessage m) {
+    if (m.isLocal) return;
+    final mine = m.senderId == _me;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!_ended && !m.isDeleted)
+              ListTile(
+                leading: const Icon(Icons.reply),
+                title: const Text('Reply'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _startReply(m);
+                },
+              ),
+            if (m.kind == 'text' && !m.isDeleted)
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: const Text('Copy'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _copy(m);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Delete for me'),
+              onTap: () {
+                Navigator.pop(sheet);
+                _delete(m, everyone: false);
+              },
+            ),
+            if (mine && !m.isDeleted)
+              ListTile(
+                leading: const Icon(Icons.delete_forever_outlined, color: Color(0xFFDC2626)),
+                title: const Text('Delete for everyone',
+                    style: TextStyle(color: Color(0xFFDC2626))),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _delete(m, everyone: true);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(LinkMessage m, {required bool everyone}) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(everyone ? 'Delete for everyone?' : 'Delete for you?'),
+        content: Text(everyone
+            ? 'This message will be removed for you and $_title.'
+            : 'This message will be removed from your chat only. $_title will still see it.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete', style: TextStyle(color: Color(0xFFDC2626))),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      if (everyone) {
+        await MessagingService.deleteForEveryone(m);
+        if (!mounted) return;
+        // Show it straight away; the live update confirms it on both sides.
+        setState(() => _merge([_asDeleted(m)]));
+      } else {
+        await MessagingService.deleteForMe(m);
+        if (!mounted) return;
+        setState(() => _merge([_asHiddenForMe(m)]));
+      }
+      if (_replyingTo?.id == m.id) setState(() => _replyingTo = null);
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  LinkMessage _asDeleted(LinkMessage m) => LinkMessage(
+        id: m.id,
+        linkId: m.linkId,
+        senderId: m.senderId,
+        kind: m.kind,
+        createdAt: m.createdAt,
+        readAt: m.readAt,
+        deletedAt: DateTime.now(),
+        hiddenFor: m.hiddenFor,
+      );
+
+  LinkMessage _asHiddenForMe(LinkMessage m) => LinkMessage(
+        id: m.id,
+        linkId: m.linkId,
+        senderId: m.senderId,
+        kind: m.kind,
+        body: m.body,
+        mediaPath: m.mediaPath,
+        mediaName: m.mediaName,
+        mediaMime: m.mediaMime,
+        mediaSize: m.mediaSize,
+        durationMs: m.durationMs,
+        createdAt: m.createdAt,
+        readAt: m.readAt,
+        replyTo: m.replyTo,
+        deletedAt: m.deletedAt,
+        hiddenFor: [...m.hiddenFor, _me],
+      );
+
+  /// Tapping a quote jumps to the original, if it is loaded.
+  void _jumpTo(String messageId) {
+    final ctx = _bubbleKeys[messageId]?.currentContext;
+    if (ctx == null) {
+      _snack('That message is further up in the chat.');
+      return;
+    }
+    Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 300), alignment: 0.5);
+  }
+
+  Widget _quote(MessageRef ref, bool mine) {
+    final stillThere = _messages.any((x) => x.id == ref.id && !x.isDeleted);
+    return GestureDetector(
+      onTap: () => _jumpTo(ref.id),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+        decoration: BoxDecoration(
+          color: mine ? Colors.white.withOpacity(0.18) : Colors.black.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(10),
+          border: Border(
+            left: BorderSide(color: mine ? Colors.white : _indigo, width: 3),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_nameOf(ref.senderId),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: mine ? Colors.white : _indigo)),
+            Text(
+              stillThere || !_messages.any((x) => x.id == ref.id)
+                  ? ref.preview
+                  : 'Deleted message',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 13,
+                  color: mine ? Colors.white.withOpacity(0.85) : const Color(0xFF4B5563)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _replyBar() {
+    final r = _replyingTo!;
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEEF2FF),
+          borderRadius: BorderRadius.circular(12),
+          border: const Border(left: BorderSide(color: _indigo, width: 3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.reply, size: 18, color: _indigo),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Replying to ${_nameOf(r.senderId)}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _indigo)),
+                  Text(r.preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: Color(0xFF4B5563))),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Cancel reply',
+              icon: const Icon(Icons.close, size: 20),
+              onPressed: () => setState(() => _replyingTo = null),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ─── Attachments ──────────────────────────────────────────
@@ -707,6 +940,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     final out = <Object>[];
     DateTime? lastDay;
     for (final m in _messages) {
+      if (m.hiddenFor.contains(_me)) continue; // deleted just for me
       final day = DateTime(m.createdAt.year, m.createdAt.month, m.createdAt.day);
       if (lastDay == null || day != lastDay) {
         out.add(day);
@@ -898,9 +1132,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     final isImage = m.kind == 'image';
 
     return Align(
+      key: _bubbleKeys.putIfAbsent(m.id, GlobalKey.new),
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
-        onLongPress: m.kind == 'text' ? () => _copy(m) : null,
+        // Long-press (phones) or right-click (computers): reply / copy / delete.
+        onLongPress: m.isLocal ? null : () => _messageActions(m),
+        onSecondaryTap: m.isLocal ? null : () => _messageActions(m),
+        // Swipe a message sideways to reply to it.
+        onHorizontalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0).abs() > 250) _startReply(m);
+        },
         onTap: failed ? () => _failedSheet(m) : null,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxW),
@@ -922,6 +1163,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (m.replyTo != null && !m.isDeleted) _quote(m.replyTo!, mine),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: _content(m, mine),
@@ -961,6 +1203,25 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   }
 
   Widget _content(LinkMessage m, bool mine) {
+    if (m.isDeleted) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.block, size: 16, color: mine ? Colors.white70 : const Color(0xFF9CA3AF)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              mine ? 'You deleted this message' : 'This message was deleted',
+              style: TextStyle(
+                fontSize: 14,
+                fontStyle: FontStyle.italic,
+                color: mine ? Colors.white70 : const Color(0xFF6B7280),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     switch (m.kind) {
       case 'image':
         return ChatImageBubble(message: m);
@@ -1026,7 +1287,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
 
   Widget _buildInputBar() {
     if (_recording) return _buildRecordingBar();
+    if (_replyingTo == null || _ended) return _buildComposer();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [_replyBar(), _buildComposer()],
+    );
+  }
 
+  Widget _buildComposer() {
     final showSend = _canSend;
     return Container(
       color: Colors.white,

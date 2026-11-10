@@ -467,7 +467,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     ),
                     if (report != null) ...[
                       const SizedBox(height: 12),
-                      ReportDownloadButton(report: report),
+                      ReportActions(report: report),
                     ],
                   ],
                 ),

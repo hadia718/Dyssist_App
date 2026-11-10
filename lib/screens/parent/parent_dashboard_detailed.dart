@@ -788,14 +788,14 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             Text(s.score == null ? 'Result' : '${s.score}%', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF1E293B)))),
             Text(s.improvement, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF10B981)))),
           ]),
-          // Full report for this session, on the right of each activity.
+          // View the full report, or download it as a PDF.
           if (s.sessionId != null)
-            ReportDownloadButton.load(
+            ReportActions.load(
               loader: () => SessionReportLoader.load(s.sessionId!,
                   childName: _child?['name']?.toString()),
             )
           else if (s.assessmentRow != null)
-            ReportDownloadButton.load(
+            ReportActions.load(
               loader: () => SessionReportLoader.loadAssessment(s.assessmentRow!,
                   childName: _child?['name']?.toString()),
             ),

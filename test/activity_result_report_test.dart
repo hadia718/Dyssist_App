@@ -7,6 +7,8 @@ import 'package:dyssist/services/activity_report.dart';
 import 'package:dyssist/services/activity_run_log.dart';
 import 'package:dyssist/services/session_report_loader.dart';
 import 'package:dyssist/widgets/activity_result_report.dart';
+import 'package:dyssist/widgets/report_download_button.dart';
+import 'package:dyssist/screens/shared/activity_report_screen.dart';
 
 void fillRun(String id, {Duration took = const Duration(minutes: 4, seconds: 12)}) {
   ActivityRunLog.startAt(id, DateTime.now().subtract(took));
@@ -199,5 +201,64 @@ void main() {
     final restored = ActivityReportData.tryFromJson(writing.toJson())!;
     expect(restored.riskLevel, 'Low Risk');
     expect(String.fromCharCodes((await writing.buildPdf()).take(4)), '%PDF');
+  });
+
+  ActivityReportData sampleReport() => ActivityReportData(
+        activityName: 'Monster Names',
+        childName: 'Ayesha',
+        levelNumber: 2,
+        accuracyOverride: 63,
+        startedAt: DateTime(2026, 11, 10, 15, 24, 24),
+        completedAt: DateTime(2026, 11, 10, 15, 30),
+        attempts: const [
+          ReportAttempt(skill: 'Three-sound words like "cat"', target: 'zib', answer: 'zib', correct: true, responseMs: 3200, usedHint: false),
+          ReportAttempt(skill: 'Letter blends like "bl" and "st"', target: 'plin', answer: 'pin', correct: false, responseMs: 6100, usedHint: true),
+        ],
+      ).withAssignment(ReportAssignment(
+        title: 'Monster Names, Level 2',
+        teacherName: 'Ms Khan',
+        assignedAt: DateTime(2026, 11, 8, 9),
+        dueDate: DateTime(2026, 11, 12),
+      ));
+
+  testWidgets('detailed report screen shows every section, no overflow on a small phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(320 * 2, 4000 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(size: Size(320, 4000), textScaler: TextScaler.linear(1.15)),
+        child: ActivityReportScreen(report: sampleReport()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    for (final title in [
+      '📊 Monster Names Report', '📋 Assignment', '🕒 Session details',
+      '🧠 Skill breakdown', '📝 Question by question', '💡 What this means',
+    ]) {
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    expect(find.text('Ms Khan'), findsOneWidget);
+    expect(find.text('5 min 36 sec'), findsOneWidget);
+    expect(find.text('Answered: pin'), findsOneWidget);
+    expect(find.text('Download report'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"View report" opens the detailed report; the PDF button sits beside it',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Center(child: ReportActions.load(loader: () async => sampleReport()))),
+    ));
+    expect(find.byTooltip('View report'), findsOneWidget);
+    expect(find.byTooltip('Download report'), findsOneWidget);
+    // View is on the left of the PDF icon.
+    expect(tester.getCenter(find.byTooltip('View report')).dx,
+        lessThan(tester.getCenter(find.byTooltip('Download report')).dx));
+    await tester.tap(find.byTooltip('View report'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityReportScreen), findsOneWidget);
+    expect(find.text('📝 Question by question'), findsOneWidget);
   });
 }

@@ -442,7 +442,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
               ),
               // Report for the latest finished session, on the right.
               if (a.lastSessionId != null)
-                ReportDownloadButton.load(
+                ReportActions.load(
                   loader: () => SessionReportLoader.load(a.lastSessionId!),
                 ),
             ],
