@@ -46,6 +46,24 @@ app = FastAPI(
     version="2.0.0",
 )
 
+
+# Any 5xx answer or uncaught error is reported to the admins as a system
+# alert (see system_alerts.py).
+import system_alerts
+from fastapi import Request
+
+
+@app.middleware("http")
+async def alert_admins_on_failure(request: Request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception as e:
+        system_alerts.report(request.method, request.url.path, None, repr(e))
+        raise
+    if response.status_code >= 500:
+        system_alerts.report(request.method, request.url.path, response.status_code, None)
+    return response
+
 app.include_router(generation_router)
 
 app.add_middleware(
@@ -1344,6 +1362,23 @@ def teacher_student_recent(child_id: str, authorization: str | None = Header(def
         raise HTTPException(status_code=403, detail=str(e))
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/teacher/session/{session_id}/report")
+def teacher_session_report(session_id: str, authorization: str | None = Header(default=None)):
+    """One finished game with every answer, for the teacher's report download."""
+    try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        return assignments.session_report(teacher, session_id)
+    except assignments.ForbiddenError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
