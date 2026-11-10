@@ -508,7 +508,7 @@ def recent_activity(teacher: dict[str, Any], child_id: str, limit: int = 5) -> l
     rows = get_supabase().select(
         "activity_sessions",
         {
-            "select": "accuracy_percent,completed_at,activities!inner(code)",
+            "select": "id,accuracy_percent,completed_at,activities!inner(code)",
             "child_id": f"eq.{child_id}",
             "completed_at": "not.is.null",
             "order": "completed_at.desc",
@@ -519,12 +519,47 @@ def recent_activity(teacher: dict[str, Any], child_id: str, limit: int = 5) -> l
     for r in rows:
         code = (r.get("activities") or {}).get("code")
         out.append({
+            "session_id": r.get("id"),
             "activity_code": code,
             "activity_name": activity_name(code) if code else "Game",
             "accuracy": r.get("accuracy_percent"),
             "completed_at": r["completed_at"],
         })
     return out
+
+
+def session_report(teacher: dict[str, Any], session_id: str) -> dict[str, Any]:
+    """One finished game session with every answer, for the teacher's
+    "Download report" — the app builds the PDF from this."""
+    sb = get_supabase()
+    sessions = sb.select(
+        "activity_sessions",
+        {
+            "select": "id,child_id,level_number,started_at,completed_at,"
+                      "accuracy_percent,correct_count,total_rounds,activities(code,name)",
+            "id": f"eq.{session_id}",
+            "limit": "1",
+        },
+    )
+    if not sessions:
+        raise LookupError("Session not found.")
+    session = sessions[0]
+    assert_teacher_linked(teacher["id"], session["child_id"])
+    attempts = sb.select(
+        "activity_attempts",
+        {
+            "select": "skill_tag,target_text,selected_answer,was_correct,"
+                      "response_time_ms,used_hint,attempted_at",
+            "session_id": f"eq.{session_id}",
+            "order": "attempted_at.asc",
+        },
+    )
+    children = sb.select("children", {"select": "name", "id": f"eq.{session['child_id']}", "limit": "1"})
+    return {
+        "session": session,
+        "attempts": attempts,
+        "child_name": (children[0].get("name") if children else None),
+    }
 
 
 # ─── Class analytics (teacher Analytics tab) ─────────────────────────────────
