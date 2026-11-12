@@ -55,7 +55,7 @@ class ActivityReportScreen extends StatelessWidget {
                   _sessionCard(r),
                   if (r.scored && r.skills.isNotEmpty) _skillsCard(r),
                   if (r.attempts.isNotEmpty) _itemsCard(r),
-                  if (r.scored) _guidanceCard(r),
+                  if (r.scored || r.notes.isNotEmpty) _guidanceCard(r),
                   const SizedBox(height: 14),
                   Align(child: ReportDownloadButton(report: r)),
                 ],

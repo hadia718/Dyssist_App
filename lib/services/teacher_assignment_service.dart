@@ -506,6 +506,27 @@ class TeacherAssignmentService {
     return const [];
   }
 
+  /// The same list as [recentActivity], for the child's own parent as well
+  /// as a linked teacher. Null when the server could not be reached, so the
+  /// caller can fall back to its own read.
+  static Future<List<RecentActivity>?> childRecentActivity(String childId, {int limit = 5}) async {
+    try {
+      final r = await http
+          .get(_uri('/child/$childId/recent?limit=$limit'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return [
+          for (final j in jsonDecode(r.body) as List)
+            RecentActivity.fromJson(j as Map<String, dynamic>),
+        ];
+      }
+      debugPrint('[TeacherAssignments] child recent activity: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] child recent activity failed: $e');
+    }
+    return null;
+  }
+
   /// One finished game session with its answers, for the teacher's report
   /// download: `{session, attempts, child_name}`. Null on any failure.
   static Future<Map<String, dynamic>?> sessionReport(String sessionId) async {

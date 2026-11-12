@@ -134,7 +134,11 @@ class DashboardDataService {
           'activity_code': activityMap['code'],
           'task_category': activityMap['name'] ?? activityMap['code'] ?? 'Learning Activity',
           'level_number': row['level_number'],
-          'total_score': row['accuracy_percent'] ?? row['score'],
+          'total_score': row['accuracy_percent'] ??
+              // Older sessions saved only the counts — work the % out.
+              (((row['total_rounds'] as num?) ?? 0) > 0 && row['correct_count'] != null
+                  ? ((row['correct_count'] as num) * 100 / (row['total_rounds'] as num)).round()
+                  : null),
           'accuracy_percent': row['accuracy_percent'],
           'correct_count': row['correct_count'],
           'total_rounds': row['total_rounds'],
@@ -191,6 +195,8 @@ class DashboardDataService {
           'total_score': null,
           'risk_level': w['risk_level'],
           'dyslexia_probability': w['dyslexia_probability'],
+          'summary': w['summary'],
+          'feature_flags': w['feature_flags'],
           'session_duration_ms': ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0) * 1000,
           'created_at': w['created_at'],
           'completed_at': w['created_at'],
@@ -241,6 +247,7 @@ class DashboardDataService {
             'created_at': r['created_at'],
             'completed_at': r['created_at'],
             'risk_level': r['risk_level'],
+            'raw_result': r['raw_result'],
             'status': 'complete',
           });
         }

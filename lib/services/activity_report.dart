@@ -132,6 +132,10 @@ class ActivityReportData {
   /// session. Lets the activity lists find the full saved report.
   final String? sessionId;
 
+  /// Findings to show under "What this means" ahead of the worked-out
+  /// guidance — e.g. what a Writing Quest assessment noticed.
+  final List<String> notes;
+
   const ActivityReportData({
     required this.activityName,
     required this.childName,
@@ -146,6 +150,7 @@ class ActivityReportData {
     this.assignment,
     this.riskLevel,
     this.sessionId,
+    this.notes = const [],
   });
 
   ActivityReportData withAssignment(ReportAssignment a) => ActivityReportData(
@@ -162,6 +167,7 @@ class ActivityReportData {
         assignment: a,
         riskLevel: riskLevel,
         sessionId: sessionId,
+        notes: notes,
       );
 
   // ── JSON (stored in notification metadata) ─────────────────────────
@@ -181,6 +187,7 @@ class ActivityReportData {
         if (assignment != null) 'assignment': assignment!.toJson(),
         if (riskLevel != null) 'risk': riskLevel,
         if (sessionId != null) 'session': sessionId,
+        if (notes.isNotEmpty) 'notes': notes,
       };
 
   static ActivityReportData? tryFromJson(Object? raw) {
@@ -207,6 +214,7 @@ class ActivityReportData {
             : null,
         riskLevel: j['risk']?.toString(),
         sessionId: j['session']?.toString(),
+        notes: [for (final n in (j['notes'] as List? ?? const [])) '$n'],
       );
     } catch (e) {
       debugPrint('[ActivityReport] unreadable report: $e');
@@ -274,7 +282,9 @@ class ActivityReportData {
   }
 
   List<String> get guidance {
-    final out = <String>[];
+    final out = <String>[...notes];
+    // An unmarked activity has no score to draw advice from.
+    if (!scored) return out;
     final ranked = skills.entries.where((e) => e.value.total >= 2).toList()
       ..sort((a, b) => a.value.percent.compareTo(b.value.percent));
     if (ranked.length >= 2) {
@@ -431,7 +441,7 @@ class ActivityReportData {
             cellAlignment: pw.Alignment.centerLeft,
           ),
         ],
-        if (scored) ...[
+        if (scored || notes.isNotEmpty) ...[
           heading('What this means'),
           for (final g in guidance) pw.Bullet(text: _pdfSafe(g)),
         ],

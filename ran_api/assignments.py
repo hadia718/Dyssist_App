@@ -515,6 +515,17 @@ def class_skills(teacher: dict[str, Any]) -> list[dict[str, Any]]:
 def recent_activity(teacher: dict[str, Any], child_id: str, limit: int = 5) -> list[dict[str, Any]]:
     """A child's latest finished games, newest first, for Student Details."""
     assert_teacher_linked(teacher["id"], child_id)
+    return _recent_activity_rows(child_id, limit)
+
+
+def child_recent_activity(access_token: str | None, child_id: str, limit: int = 5) -> list[dict[str, Any]]:
+    """recent_activity for the child's own parent (or a linked teacher), so
+    the parent's Recent Activity is the very same list the teacher sees."""
+    assert_child_access(access_token, child_id)
+    return _recent_activity_rows(child_id, limit)
+
+
+def _recent_activity_rows(child_id: str, limit: int) -> list[dict[str, Any]]:
     rows = get_supabase().select(
         "activity_sessions",
         {

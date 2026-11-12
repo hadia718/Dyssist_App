@@ -1394,6 +1394,21 @@ def teacher_session_report(session_id: str, authorization: str | None = Header(d
         raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
 
 
+@app.get("/child/{child_id}/recent")
+def child_recent_activity(child_id: str, limit: int = 5,
+                          authorization: str | None = Header(default=None)):
+    """A child's latest finished games, for the child's parent (or a linked
+    teacher) — the same list as the teacher's Student Details page."""
+    try:
+        return assignments.child_recent_activity(
+            _bearer(authorization), child_id, max(1, min(limit, 50)))
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
 @app.get("/session/{session_id}/report")
 def child_session_report(session_id: str, authorization: str | None = Header(default=None)):
     """One finished game with every answer, for the child's parent (or a

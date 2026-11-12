@@ -1,3 +1,4 @@
+import 'dart:convert';
 // lib/services/session_report_loader.dart
 //
 // Builds the full activity report for one finished game session, for the
@@ -175,6 +176,7 @@ class SessionReportLoader {
       assignment: saved.assignment ?? fromDb.assignment,
       riskLevel: saved.riskLevel ?? fromDb.riskLevel,
       sessionId: fromDb.sessionId ?? saved.sessionId,
+      notes: saved.notes.isNotEmpty ? saved.notes : fromDb.notes,
     );
   }
 
@@ -282,7 +284,55 @@ class SessionReportLoader {
       }
     }
 
+    // Quick Naming keeps every named item in raw_result.item_results.
+    if (attempts.isEmpty && row['raw_result'] != null) {
+      try {
+        var raw = row['raw_result'];
+        if (raw is String) raw = jsonDecode(raw);
+        final items = raw is Map ? raw['item_results'] : null;
+        if (items is List) {
+          attempts = [
+            for (final it in items.whereType<Map>())
+              ReportAttempt(
+                skill: 'Rapid naming',
+                target: 'Item ${it['position'] ?? ''}: ${it['expected'] ?? ''}'.trim(),
+                answer: '${it['spoken'] ?? it['raw_word'] ?? ''}'.trim().isEmpty
+                    ? '(not said)'
+                    : '${it['spoken'] ?? it['raw_word']}',
+                correct: it['correct'] == true,
+                responseMs: (it['articulation_ms'] as num?)?.toInt() ?? 0,
+                usedHint: false,
+              ),
+          ];
+        }
+      } catch (e) {
+        debugPrint('[SessionReport] Quick Naming items unavailable: $e');
+      }
+    }
+
+    // Writing Quest: what the handwriting check found.
+    final notes = <String>[];
+    if (row['source'] == 'writing_assessments') {
+      final summary = row['summary']?.toString().trim() ?? '';
+      if (summary.isNotEmpty) notes.add(summary);
+      final p = (row['dyslexia_probability'] as num?)?.toDouble();
+      if (p != null) {
+        notes.add('Likelihood of dyslexia-type writing signs: ${((p <= 1 ? p * 100 : p)).round()}%.');
+      }
+      final flags = row['feature_flags'];
+      if (flags is Map) {
+        final flagged = [
+          for (final e in flags.entries)
+            if (e.value == true) '${e.key}'.replaceAll('_', ' '),
+        ];
+        notes.add(flagged.isEmpty
+            ? 'No writing features were flagged.'
+            : 'Flagged (${flagged.length} of ${flags.length}): ${flagged.join(', ')}.');
+      }
+    }
+
     return ActivityReportData(
+      notes: notes,
       activityName: '${row['task_category'] ?? 'Assessment'}',
       childName: name,
       // Writing Quest reports a risk result rather than a score.
