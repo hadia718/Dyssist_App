@@ -44,8 +44,9 @@ class _Student {
   });
 }
 
+// AFTER
 class _Group {
-  final int id;
+  final String id;
   final String name;
   final int studentCount;
   final int avgProgress;
@@ -145,7 +146,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   String? _showAIExplanation;
   bool _showMessageModal = false;
   bool _openingChat = false;
-  int? _selectedClass;
+  // AFTER
+  String? _selectedClass; // teacher_groups.id, null = all students
   String _rosterSearchQuery = '';
   int? _replyingToNotification;
   final _replyController = TextEditingController();
@@ -178,10 +180,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   ];
 
   // A getter so the colours follow the current theme.
+ // AFTER
+  // The teacher's real groups (loaded in _loadGroups).
+  List<TeacherGroup> _teacherGroups = [];
+
+  // A getter so the colours follow the current theme.
   List<_Group> get _groups => [
-    _Group(id: 1, name: 'Grade 3 - Group A', studentCount: 12, avgProgress: 75, color: ThemedColors.bg(const Color(0xFFA5B4FC)), emoji: '📘'),
-    _Group(id: 2, name: 'Advanced Readers', studentCount: 8, avgProgress: 88, color: ThemedColors.bg(const Color(0xFFA7F3D0)), emoji: '📗'),
-    _Group(id: 3, name: 'Phonics Focus', studentCount: 10, avgProgress: 68, color: ThemedColors.bg(const Color(0xFFFDE68A)), emoji: '📙'),
+    for (final g in _teacherGroups)
+      _Group(
+        id: g.id,
+        name: g.name,
+       // AFTER
+        studentCount: g.childIds.where((id) => _classSkills.any((s) => s.id == id)).length,
+        avgProgress: 0,
+        color: _groupColor(g.colorHex),
+        emoji: '📘',
+      ),
   ];
 
   List<_AssignmentBatch> _assignments = [];
@@ -199,14 +213,47 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   List<_Notification> _notifications = [];
   bool _notifLoading = true;
+// AFTER
+  /// Child ids in the selected group, or null when "All Classes" is selected.
+  Set<String>? get _selectedGroupIds {
+    final id = _selectedClass;
+    if (id == null) return null;
+    for (final g in _teacherGroups) {
+      if (g.id == id) return g.childIds;
+    }
+    return null;
+  }
 
-  List<_Student> get _filteredStudents => _selectedClass == null
-      ? _students
-      : _students.where((s) => s.groupId == _selectedClass).toList();
+  /// Every real student, or only the selected group's students. All the
+  /// dashboard tabs read this instead of _classSkills.
+  List<StudentSkills> get _visibleSkills {
+    final ids = _selectedGroupIds;
+    if (ids == null) return _classSkills;
+    return _classSkills.where((s) => ids.contains(s.id)).toList();
+  }
 
-  _Group? get _currentClass => _selectedClass == null
-      ? null
-      : _groups.firstWhere((g) => g.id == _selectedClass, orElse: () => _groups.first);
+  /// Average overall score of the visible students; null if nobody has played.
+  int? get _visibleAverage {
+    final v = [for (final s in _visibleSkills) if (s.overall != null) s.overall!];
+    return v.isEmpty ? null : (v.reduce((a, b) => a + b) / v.length).round();
+  }
+
+  int get _visibleActiveToday {
+    final now = DateTime.now();
+    return _visibleSkills.where((s) {
+      final t = s.lastActive?.toLocal();
+      return t != null && t.year == now.year && t.month == now.month && t.day == now.day;
+    }).length;
+  }
+
+  _Group? get _currentClass {
+    final id = _selectedClass;
+    if (id == null) return null;
+    for (final g in _groups) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
 
   void _handleViewChange(String view) {
     setState(() {
@@ -231,18 +278,265 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     super.initState();
     ParentProfileService.load(); // fills name + photo notifiers
     _loadNotifications();
+   // AFTER
     _loadAssignments();
     _loadClassSkills();
     _loadAnalytics();
+    _loadGroups();
   }
 
   Future<void> _loadAnalytics() async {
-    final a = await TeacherAssignmentService.classAnalytics();
+    final ids = _selectedGroupIds;
+    if (ids != null && ids.isEmpty) {
+      // Empty group: nothing to ask the server about.
+      setState(() {
+        _analytics = const ClassAnalytics(totalStudents: 0);
+        _analyticsLoading = false;
+      });
+      return;
+    }
+    final a = await TeacherAssignmentService.classAnalytics(childIds: ids);
     if (!mounted) return;
+    // Ignore a late answer if the group changed while it was loading.
+    if (ids?.length != _selectedGroupIds?.length) return;
     setState(() {
       _analytics = a;
       _analyticsLoading = false;
     });
+  }
+
+ // AFTER
+  // ─── GROUPS ──────────────────────────────────────────────────────────────────
+
+  Future<void> _loadGroups() async {
+    final rows = await TeacherGroupService.mine();
+    if (!mounted) return;
+    final hadSelection = _selectedClass != null;
+    setState(() {
+      _teacherGroups = rows;
+      if (_selectedClass != null && !rows.any((g) => g.id == _selectedClass)) {
+        _selectedClass = null;
+      }
+      if (hadSelection) _analyticsLoading = true;
+    });
+    // Members may have changed, or the open group was deleted.
+    if (hadSelection) _loadAnalytics();
+  }
+
+  Color _groupColor(String hex) =>
+      ThemedColors.bg(Color(int.tryParse('FF$hex', radix: 16) ?? 0xFFA5B4FC));
+
+  /// null = All Classes (every student).
+  void _selectGroup(String? id) {
+    setState(() {
+      _selectedClass = id;
+      _showSidebar = false;
+      _assignScope = 'all';
+      _assignStudentId = null;
+      _analyticsLoading = true;
+    });
+    _loadAnalytics();
+  }
+
+  Future<void> _confirmDeleteGroup(TeacherGroup g) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete "${g.name}"?'),
+        content: const Text(
+            'The students are not deleted, only this group. Assignments already sent stay as they are.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Color(0xFFEF4444))),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await TeacherGroupService.delete(g.id);
+      if (!mounted) return;
+      if (_selectedClass == g.id) setState(() => _selectedClass = null);
+      _loadGroups();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text("Couldn't delete the group: ${e.toString().replaceFirst('Exception: ', '')}")));
+    }
+  }
+
+  /// One sheet for both creating a group and managing an existing one
+  /// (rename, add/remove students, delete).
+  Future<void> _openGroupEditor({TeacherGroup? existing}) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final picked = Set<String>.of(existing?.childIds ?? const <String>{});
+    String? error;
+    var saving = false;
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ThemedColors.bg(Colors.white),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        Future<void> save() async {
+          final name = nameCtrl.text.trim();
+          if (name.isEmpty) {
+            setSheet(() => error = 'Give the group a name.');
+            return;
+          }
+          setSheet(() {
+            saving = true;
+            error = null;
+          });
+          try {
+            if (existing == null) {
+              await TeacherGroupService.create(name, picked,
+                  existingCount: _teacherGroups.length);
+            } else {
+              await TeacherGroupService.save(existing, name, picked);
+            }
+            if (ctx.mounted) Navigator.pop(ctx, true);
+          } catch (e) {
+            setSheet(() {
+              saving = false;
+              error = e.toString().replaceFirst('Exception: ', '');
+            });
+          }
+        }
+
+        final students = _classSkills;
+        final allPicked = students.isNotEmpty && picked.length == students.length;
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      existing == null ? '👥 Create New Group' : '✏️ Edit Group',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: nameCtrl,
+                      maxLength: 60,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: 'Group name',
+                        hintText: 'e.g., Grade 3 - Group B',
+                        counterText: '',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Students (${picked.length} selected)',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF374151))),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: students.isEmpty
+                              ? null
+                              : () => setSheet(() {
+                                    if (allPicked) {
+                                      picked.clear();
+                                    } else {
+                                      picked
+                                        ..clear()
+                                        ..addAll(students.map((s) => s.id));
+                                    }
+                                  }),
+                          child: Text(allPicked ? 'Clear' : 'Select all'),
+                        ),
+                      ],
+                    ),
+                    Flexible(
+                      child: students.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: Text('No students found.',
+                                    style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                              ),
+                            )
+                          : ListView(
+                              shrinkWrap: true,
+                              children: [
+                                for (final s in students)
+                                  CheckboxListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    controlAffinity: ListTileControlAffinity.leading,
+                                    value: picked.contains(s.id),
+                                    title: Text(s.name),
+                                    subtitle: s.grade == null ? null : Text('Grade ${s.grade}'),
+                                    onChanged: (on) => setSheet(() {
+                                      if (on == true) {
+                                        picked.add(s.id);
+                                      } else {
+                                        picked.remove(s.id);
+                                      }
+                                    }),
+                                  ),
+                              ],
+                            ),
+                    ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(error!, style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFFB91C1C)))),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (existing != null)
+                          TextButton(
+                            onPressed: saving
+                                ? null
+                                : () {
+                                    Navigator.pop(ctx, false);
+                                    _confirmDeleteGroup(existing);
+                                  },
+                            child: const Text('Delete group', style: TextStyle(color: Color(0xFFEF4444))),
+                          ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: saving ? null : () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: saving ? null : save,
+                          child: Text(saving ? 'Saving…' : existing == null ? 'Create Group' : 'Save'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+
+    // Dispose after the sheet's close animation has finished.
+    Future.delayed(const Duration(milliseconds: 500), nameCtrl.dispose);
+    if (saved == true) _loadGroups();
   }
 
   Future<void> _loadClassSkills() async {
@@ -278,8 +572,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   /// the Assignments tab shows the new card.
   Future<void> _openCreateAssignment([List<String> childIds = const []]) async {
     final created = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => CreateAssignmentScreen(initialChildIds: childIds)),
+      context,// AFTER
+      MaterialPageRoute(
+        builder: (_) => CreateAssignmentScreen(
+          initialChildIds: childIds,
+          initialGroupId: childIds.isEmpty ? _selectedClass : null,
+          scopeGroupId: _selectedClass,
+        ),
+      ),
     );
     if (!mounted) return;
     if (created == true) {
@@ -429,6 +729,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           child: _activeView == 'messages'
               ? TeacherMessagesTab(
             onBack: () => _handleViewChange(_previousView),
+            childIds: _selectedGroupIds,
+            groupName: _currentClass?.name,
           )
               : SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
@@ -507,8 +809,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         ? RichText(
                       text: TextSpan(
                         children: [
-                          TextSpan(text: _currentClass!.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: ThemedColors.fg(const Color(0xFF333333)))),
-                          TextSpan(text: ' • ${_filteredStudents.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                          TextSpan(text: _currentClass!.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: ThemedColors.fg(const Color(0xFF333333)))),// AFTER
+                          TextSpan(text: ' • ${_visibleSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                         ],
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -649,12 +951,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       children: [
         // Stats Row
         Row(
-          children: [
-            _buildStatCard('Total Students', '${_classSkills.length}', 'Registered', '👥', ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFFC7D2FE))),
+          children: [// AFTER
+            _buildStatCard('Total Students', '${_visibleSkills.length}', _currentClass?.name ?? 'Registered', '👥', ThemedColors.bg(const Color(0xFFE0E7FF)), ThemedColors.bg(const Color(0xFFC7D2FE))),
             const SizedBox(width: 8),
-            _buildStatCard('Class Average', '76%', '+5% improvement', '📈', ThemedColors.bg(const Color(0xFFFCE7F3)), ThemedColors.bg(const Color(0xFFFBCFE8))),
+            _buildStatCard('Class Average', _visibleAverage == null ? '–' : '$_visibleAverage%', '${_visibleSkills.where((s) => s.overall != null).length} students scored', '📈', ThemedColors.bg(const Color(0xFFFCE7F3)), ThemedColors.bg(const Color(0xFFFBCFE8))),
             const SizedBox(width: 8),
-            _buildStatCard('Active Today', '4', 'Students online', '🔥', ThemedColors.bg(const Color(0xFFDBEAFE)), ThemedColors.bg(const Color(0xFFBFDBFE))),
+            _buildStatCard('Active Today', '$_visibleActiveToday', 'Played today', '🔥', ThemedColors.bg(const Color(0xFFDBEAFE)), ThemedColors.bg(const Color(0xFFBFDBFE))),
           ],
         ),
         const SizedBox(height: 16),
@@ -711,8 +1013,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     const subjects = StudentSkills.subjects;
     final scores = [
       for (final subject in subjects)
-        [
-          for (final s in _classSkills)
+        [// AFTER
+          for (final s in _visibleSkills)
             if (s.skills[subject] != null) (name: s.name, score: s.skills[subject]!),
         ],
     ];
@@ -992,7 +1294,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         children: [
           Text('⚡ Quick Actions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF4338CA)))),
           const SizedBox(height: 12),
-          _buildActionButton('👥', 'New Group', ThemedColors.bg(Colors.white), ThemedColors.bg(const Color(0xFF4338CA)), ThemedColors.bg(const Color(0xFFC7D2FE)), () => setState(() => _showCreateGroup = true)),
+          _buildActionButton('👥', 'New Group', ThemedColors.bg(Colors.white), ThemedColors.bg(const Color(0xFF4338CA)), ThemedColors.bg(const Color(0xFFC7D2FE)), () => _openGroupEditor()),
           const SizedBox(height: 8),
           _buildActionButton('📝', 'New Assignment', ThemedColors.bg(const Color(0xFFC7D2FE)), ThemedColors.bg(const Color(0xFF312E81)), ThemedColors.bg(const Color(0xFFA5B4FC)), _openCreateAssignment),
         ],
@@ -1073,21 +1375,27 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('👥 Students', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
-        const SizedBox(height: 4),
-        Text('${_classSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+        const SizedBox(height: 4),// AFTER
+        Text('${_visibleSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
         const SizedBox(height: 16),
         if (_classSkillsLoading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (_classSkills.isEmpty)
+        else if (_visibleSkills.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: Text('No students found.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))))),
+            child: Center(child: Text(
+              _selectedClass == null
+                  ? 'No students found.'
+                  : 'No students in this group yet. Tap ⋯ next to the group in the menu to add some.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
+            )),
           )
         else
-          ..._classSkills.map((s) => _buildStudentListItem(s)),
+          ..._visibleSkills.map((s) => _buildStudentListItem(s)),
       ],
     );
   }
@@ -1157,8 +1465,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   /// True when this assignment went to every student in the teacher's class.
   /// (A class with fewer than 2 students has no "whole class" assignments.)
   bool _isWholeClass(_AssignmentBatch b) {
-    final classIds = _classSkills.map((s) => s.id).toSet();
-    if (classIds.length < 2) return false;
+    // With a group open, "whole" means every student in that group.
+    final inGroup = _selectedClass != null;
+    final classIds = _visibleSkills.map((s) => s.id).toSet();
+    if (classIds.length < (inGroup ? 1 : 2)) return false;
     final ids = b.items.map((a) => a.childId).toSet();
     return ids.containsAll(classIds);
   }
@@ -1185,7 +1495,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   List<_AssignmentBatch> get _visibleAssignments {
     final out = <_AssignmentBatch>[];
+   // AFTER
+    final groupIds = _selectedGroupIds;
     for (final b in _assignments) {
+      // With a group open, only show assignments that went to its students.
+      if (groupIds != null && !b.items.any((a) => groupIds.contains(a.childId))) continue;
       final whole = _isWholeClass(b);
       if (_assignScope == 'class' && !whole) continue;
       if (_assignScope == 'individual' && _assignStudentId == null && whole) continue;
@@ -1276,7 +1590,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 ]),
                 label('Show assignments for'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  pill('Whole class', _assignScope == 'class', () {
+                  pill(_currentClass?.name ?? 'Whole class', _assignScope == 'class', () {
                     setState(() {
                       _assignScope = _assignScope == 'class' ? 'all' : 'class';
                       _assignStudentId = null;
@@ -1301,7 +1615,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String?>(
                         isExpanded: true,
-                        value: _classSkills.any((s) => s.id == _assignStudentId) ? _assignStudentId : null,
+                        // AFTER
+                        value: _visibleSkills.any((s) => s.id == _assignStudentId) ? _assignStudentId : null,
                         dropdownColor: ThemedColors.bg(Colors.white),
                         icon: Icon(Icons.keyboard_arrow_down, color: ThemedColors.fg(const Color(0xFF6B7280))),
                         items: [
@@ -1310,7 +1625,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                             child: Text('All students',
                                 style: TextStyle(color: ThemedColors.fg(const Color(0xFF333333)))),
                           ),
-                          for (final s in _classSkills)
+                      // AFTER
+                          for (final s in _visibleSkills)
                             DropdownMenuItem<String?>(
                               value: s.id,
                               child: Text(s.name,
@@ -1559,7 +1875,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   Icon(Icons.people_outline, size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   const SizedBox(width: 4),
-                  Text(_isWholeClass(batch) ? 'Whole class' : batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                  Text(_isWholeClass(batch) ? (_currentClass?.name ?? 'Whole class') : batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                 ],
               ),
               Row(
@@ -2087,7 +2403,28 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   // ─── ANALYTICS ───────────────────────────────────────────────────────────────
 
   Widget _buildAnalytics() {
-    final a = _analytics;
+    // AFTER
+    final base = _analytics;
+    final weekAgo = DateTime.now().subtract(const Duration(days: 7));
+   // AFTER
+    // Student counts, average and active students are worked out from the
+    // linked students shown here. Completion, time and weekly trends still
+    // come from the server.
+    final a = base == null
+        ? null
+        : ClassAnalytics(
+            totalStudents: _visibleSkills.length,
+            classAverage: _visibleAverage,
+            scoredStudents: _visibleSkills.where((s) => s.overall != null).length,
+            gamesStarted: base.gamesStarted,
+            gamesFinished: base.gamesFinished,
+            completionRate: base.completionRate,
+            activeThisWeek: _visibleSkills
+                .where((s) => s.lastActive != null && s.lastActive!.isAfter(weekAgo))
+                .length,
+            minutesThisWeek: base.minutesThisWeek,
+            weekly: base.weekly,
+          );
     String pct(int? v) => v == null ? '–' : '$v%';
     final mins = a?.minutesThisWeek ?? 0;
     final stats = [
@@ -2113,7 +2450,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('📊 Class Analytics', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
-        Text('Performance insights and trends', style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+     // AFTER
+       // AFTER
+        Text(
+          _selectedClass == null
+              ? 'Numbers for all your linked students.'
+              : 'Numbers for this group only.',
+          style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),
+        ),
         const SizedBox(height: 16),
         if (_analyticsLoading)
           const Padding(
@@ -2238,9 +2582,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('👥 Quick-Access Roster', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
-              Text('${_classSkills.length} students', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+             // AFTER
+              Text('${_visibleSkills.length} students', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               const SizedBox(height: 12),
-              ..._classSkills.map((s) => GestureDetector(
+              ..._visibleSkills.map((s) => GestureDetector(
                 onTap: () => _openStudentProfile(s),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
@@ -2503,7 +2848,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   Widget _buildRoster() {
     // Students who need attention first, then highest score; no games last.
-    final sorted = [..._classSkills]..sort((a, b) {
+   // AFTER
+    final sorted = [..._visibleSkills]..sort((a, b) {
       final x = a.overall, y = b.overall;
       if (x == null || y == null) return x == null ? (y == null ? a.name.compareTo(b.name) : 1) : -1;
       if (x < 60 && y >= 60) return -1;
@@ -2527,7 +2873,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Student Details', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
-                Text('${_classSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+             // AFTER
+                Text('${_visibleSkills.length} students', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
               ],
             ),
           ],
@@ -3194,9 +3541,19 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         studentCount: g.studentCount,
         color: g.color,
       )).toList(),
+     // AFTER
       selectedClass: _selectedClass,
-      onClassSelect: (classId) => setState(() => _selectedClass = classId),
-      totalStudents: _students.length,
+      onClassSelect: _selectGroup,
+      totalStudents: _classSkills.length,
+      onCreateGroup: () => _openGroupEditor(),
+      onManageGroup: (id) {
+        for (final g in _teacherGroups) {
+          if (g.id == id) {
+            _openGroupEditor(existing: g);
+            return;
+          }
+        }
+      },
     );
   }
 
@@ -3249,7 +3606,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     );
   }
 
-  Widget _buildClassItem(int? id, String name, String subtitle, {Color color = const Color(0xFFE0E7FF)}) {
+// AFTER
+  Widget _buildClassItem(String? id, String name, String subtitle, {Color color = const Color(0xFFE0E7FF)}) {
     final isSelected = _selectedClass == id;
     return GestureDetector(
       onTap: () => setState(() { _selectedClass = id; _showSidebar = false; }),
@@ -3315,7 +3673,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   const SizedBox(height: 16),
                   // Real overview from every child's saved results, then a
                   // conversation. Replaces three cards of fixed sample text.
-                  Flexible(child: ClassAiChat(color: ThemedColors.bg(const Color(0xFF4338CA)))),
+                  Flexible(child: ClassAiChat(color: ThemedColors.bg(const Color(0xFF4338CA)), childIds: _selectedGroupIds)),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,

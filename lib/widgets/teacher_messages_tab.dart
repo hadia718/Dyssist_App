@@ -22,10 +22,16 @@ class TeacherMessagesTab extends StatefulWidget {
   final VoidCallback? onBack;
   final String? initialLinkId;
 
+  /// When set, only conversations with these children are shown (a group).
+  final Set<String>? childIds;
+  final String? groupName;
+
   const TeacherMessagesTab({
     super.key,
     this.onBack,
     this.initialLinkId,
+    this.childIds,
+    this.groupName,
   });
 
   @override
@@ -223,7 +229,7 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
                             fontWeight: FontWeight.w700,
                             color: ThemedColors.fg(Color(0xFF333333)))),
                     SizedBox(height: 2),
-                    Text('Parents of your students',
+                    Text(widget.groupName == null ? 'Parents of your students' : '${widget.groupName} • parents of this group',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -267,8 +273,39 @@ class _TeacherMessagesTabState extends State<TeacherMessagesTab> {
   }
 
   Widget _buildList() {
-    final requests = _links.where((l) => l.isPending).toList();
-    final accepted = _links.where((l) => l.isAccepted).toList();
+    final scope = widget.childIds;
+    // Pending requests aren't linked yet, so they only show under All Classes.
+    final requests = scope != null ? <ChatLink>[] : _links.where((l) => l.isPending).toList();
+    final accepted = _links
+        .where((l) => l.isAccepted && (scope == null || scope.contains(l.childId)))
+        .toList();
+
+    if (scope != null && accepted.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => _load(silent: true),
+        child: ListView(
+          padding: const EdgeInsets.all(32),
+          children: [
+            const SizedBox(height: 40),
+            const Center(child: Text('💬', style: TextStyle(fontSize: 56))),
+            const SizedBox(height: 16),
+            Text('No conversations in this group',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: ThemedColors.fg(Color(0xFF333333)))),
+            const SizedBox(height: 8),
+            Text(
+              'None of the students in this group have a connected parent yet. Pick "All Classes" to see every conversation and request.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 15, height: 1.5, color: ThemedColors.fg(Color(0xFF6B7280))),
+            ),
+          ],
+        ),
+      );
+    }
 
     if (requests.isEmpty && accepted.isEmpty) {
       return RefreshIndicator(

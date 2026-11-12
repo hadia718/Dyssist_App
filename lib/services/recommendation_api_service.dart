@@ -434,13 +434,22 @@ class ClassExplainService {
   static Future<String> ask({
     String? question,
     List<Map<String, String>> history = const [],
+    Set<String>? childIds,
   }) async {
     try {
       final response = await http
           .post(
             Uri.parse('${AppConfig.apiBaseUrl}/class-explain'),
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({'question': question, 'history': history}),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization':
+                  'Bearer ${supabase.auth.currentSession?.accessToken ?? ''}',
+            },
+            body: jsonEncode({
+              'question': question,
+              'history': history,
+              if (childIds != null) 'child_ids': childIds.toList(),
+            }),
           )
           .timeout(const Duration(seconds: 45));
       if (response.statusCode == 200) {

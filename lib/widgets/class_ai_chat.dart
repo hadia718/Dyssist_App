@@ -11,8 +11,9 @@ import '../services/recommendation_api_service.dart';
 import '../theme/themed_colors.dart';
 class ClassAiChat extends StatefulWidget {
   final Color color;
+  final Set<String>? childIds;
 
-  const ClassAiChat({super.key, this.color = const Color(0xFF6366F1)});
+  const ClassAiChat({super.key, this.color = const Color(0xFF6366F1), this.childIds});
 
   @override
   State<ClassAiChat> createState() => _ClassAiChatState();
@@ -61,7 +62,8 @@ class _ClassAiChatState extends State<ClassAiChat> {
     _scrollToEnd();
     try {
       final answer =
-          await ClassExplainService.ask(question: question, history: history);
+          await ClassExplainService.ask(
+              question: question, history: history, childIds: widget.childIds);
       if (!mounted) return;
       setState(() {
         turn.answer = answer;

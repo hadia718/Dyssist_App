@@ -21,6 +21,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
+// AFTER
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../config/app_config.dart';
 import 'recommendation_api_service.dart' show activityDisplayName;
@@ -274,7 +276,16 @@ class TeacherAssignmentService {
     }
   }
 
-  /// Every child, for the teacher's picker (agreed: all children).
+ // AFTER
+  /// Children linked to the signed-in teacher (accepted links only), from the
+  /// get_my_students() database function. Throws on failure, so a teacher
+  /// never briefly sees children they are not linked to.
+  static Future<Set<String>> linkedChildIds() async {
+    final rows = await supabase.rpc('get_my_students');
+    return {for (final r in (rows as List)) (r as Map)['child_id'].toString()};
+  }
+
+  /// The teacher's linked children, for the picker.
   /// Throws with a readable message on failure, so the picker can say why
   /// it is empty.
   static Future<List<Map<String, dynamic>>> allChildren() async {
@@ -284,8 +295,11 @@ class TeacherAssignmentService {
     if (r.statusCode != 200) {
       debugPrint('[TeacherAssignments] children: ${_detail(r)}');
       throw Exception(_detail(r));
-    }
-    return List<Map<String, dynamic>>.from(jsonDecode(r.body) as List);
+    }// AFTER
+    final linked = await linkedChildIds();
+    return List<Map<String, dynamic>>.from(jsonDecode(r.body) as List)
+        .where((c) => linked.contains(c['id'].toString()))
+        .toList();
   }
 
   /// Uploads a teacher's attachment; returns (url, name). Throws with a
@@ -446,11 +460,13 @@ class TeacherAssignmentService {
       final r = await http
           .get(_uri('/teacher/class-skills'), headers: _authHeaders)
           .timeout(_timeout);
+    // AFTER
       if (r.statusCode == 200) {
+        final linked = await linkedChildIds();
         return [
           for (final j in jsonDecode(r.body) as List)
             StudentSkills.fromJson(j as Map<String, dynamic>),
-        ];
+        ].where((s) => linked.contains(s.id)).toList();
       }
       debugPrint('[TeacherAssignments] class skills: ${_detail(r)}');
     } catch (e) {
@@ -479,10 +495,14 @@ class TeacherAssignmentService {
   }
 
   /// Class-wide numbers for the Analytics tab; null on any failure.
-  static Future<ClassAnalytics?> classAnalytics() async {
+  static Future<ClassAnalytics?> classAnalytics({Set<String>? childIds}) async {
     try {
+      var uri = _uri('/teacher/class-analytics');
+      if (childIds != null && childIds.isNotEmpty) {
+        uri = uri.replace(queryParameters: {'child_ids': childIds.join(',')});
+      }
       final r = await http
-          .get(_uri('/teacher/class-analytics'), headers: _authHeaders)
+          .get(uri, headers: _authHeaders)
           .timeout(_timeout);
       if (r.statusCode == 200) {
         return ClassAnalytics.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
@@ -493,7 +513,7 @@ class TeacherAssignmentService {
     }
     return null;
   }
-
+// AFTER// AFTER
   static Future<void> delete(String id) async {
     final r = await http
         .delete(_uri('/assignments/$id'), headers: _authHeaders)
@@ -501,3 +521,145 @@ class TeacherAssignmentService {
     if (r.statusCode != 200) throw Exception(_detail(r));
   }
 }
+
+// ─── Teacher groups ──────────────────────────────────────────────────────────
+
+/// A teacher's own group of students. A child can be in several groups.
+class TeacherGroup {
+  final String id;
+  final String name;
+
+  /// Hex without '#', e.g. 'A5B4FC'.
+  final String colorHex;
+  final Set<String> childIds;
+
+  const TeacherGroup({
+    required this.id,
+    required this.name,
+    required this.colorHex,
+    required this.childIds,
+  });
+
+  factory TeacherGroup.fromJson(Map<String, dynamic> j) => TeacherGroup(
+        id: j['id'].toString(),
+        name: j['name']?.toString() ?? 'Group',
+        colorHex: j['color']?.toString() ?? 'A5B4FC',
+        childIds: {
+          for (final m in (j['teacher_group_members'] as List? ?? const []))
+            (m as Map)['child_id'].toString(),
+        },
+      );
+}
+
+/// Reads and writes teacher_groups / teacher_group_members directly through
+/// Supabase. Row-level security limits a teacher to their own groups.
+class TeacherGroupService {
+  TeacherGroupService._();
+
+  static const List<String> _palette = [
+    'A5B4FC', 'A7F3D0', 'FDE68A', 'FBCFE8', 'BFDBFE', 'FDBA74',
+  ];
+
+  static String _friendly(Object e) {
+    if (e is PostgrestException) {
+      if (e.code == '23505') return 'You already have a group with that name.';
+      if (e.code == '42P01') {
+        return 'Groups are not set up yet. Run the groups SQL in Supabase first.';
+      }
+      return e.message;
+    }
+    return e.toString().replaceFirst('Exception: ', '');
+  }
+
+  /// The signed-in teacher's groups, oldest first. Empty on any failure.
+  static Future<List<TeacherGroup>> mine() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return const [];
+    try {
+      final rows = await supabase
+          .from('teacher_groups')
+          .select('id, name, color, teacher_group_members(child_id)')
+          .eq('teacher_id', uid)
+          .order('created_at');
+      return [for (final j in rows) TeacherGroup.fromJson(j)];
+    } catch (e) {
+      debugPrint('[TeacherGroups] load failed: $e');
+      return const [];
+    }
+  }
+
+  /// Makes a group and adds [childIds] to it. Throws a readable message.
+  static Future<TeacherGroup> create(
+    String name,
+    Set<String> childIds, {
+    required int existingCount,
+  }) async {
+    try {
+      final row = await supabase
+          .from('teacher_groups')
+          .insert({
+            'name': name.trim(),
+            'color': _palette[existingCount % _palette.length],
+          })
+          .select('id, name, color')
+          .single();
+      final id = row['id'].toString();
+      if (childIds.isNotEmpty) {
+        await supabase.from('teacher_group_members').insert([
+          for (final c in childIds) {'group_id': id, 'child_id': c},
+        ]);
+      }
+      return TeacherGroup(
+        id: id,
+        name: row['name'].toString(),
+        colorHex: row['color'].toString(),
+        childIds: Set.of(childIds),
+      );
+    } catch (e) {
+      throw Exception(_friendly(e));
+    }
+  }
+
+  /// Renames [old] if needed and adds/removes only the students that changed.
+  static Future<void> save(
+    TeacherGroup old,
+    String name,
+    Set<String> childIds,
+  ) async {
+    try {
+      if (name.trim() != old.name) {
+        await supabase
+            .from('teacher_groups')
+            .update({'name': name.trim()})
+            .eq('id', old.id);
+      }
+      final add = childIds.difference(old.childIds);
+      final remove = old.childIds.difference(childIds);
+      if (add.isNotEmpty) {
+        await supabase.from('teacher_group_members').insert([
+          for (final c in add) {'group_id': old.id, 'child_id': c},
+        ]);
+      }
+      if (remove.isNotEmpty) {
+        await supabase
+            .from('teacher_group_members')
+            .delete()
+            .eq('group_id', old.id)
+            .inFilter('child_id', remove.toList());
+      }
+    } catch (e) {
+      throw Exception(_friendly(e));
+    }
+  }
+
+  /// Deletes the group (its memberships go with it; students are untouched).
+  static Future<void> delete(String groupId) async {
+    try {
+      await supabase.from('teacher_groups').delete().eq('id', groupId);
+    } catch (e) {
+      throw Exception(_friendly(e));
+    }
+  }
+}
+
+

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import traceback
 from collections import Counter
 from datetime import datetime, timezone
 from statistics import median
@@ -865,10 +867,23 @@ def _plain_text(text: str) -> str:
     return text.strip()
 
 
-def class_summary(sb: Supabase) -> list[dict[str, Any]]:
-    """One entry per child: their stored recommendation, in plain figures."""
-    children = sb.select("children", {"select": "id,name", "order": "name.asc"})
-    rows = sb.select("child_recommendations", {"select": "*"})
+def class_summary(sb: Supabase, child_ids: list[str] | None = None) -> list[dict[str, Any]]:
+    """One entry per child: their stored recommendation, in plain figures.
+
+    child_ids=None means every child; a list limits it to those children
+    (an empty list means nobody). The caller must already have checked that
+    the teacher is linked to them.
+    """
+    if child_ids is not None and not child_ids:
+        return []
+    child_params = {"select": "id,name", "order": "name.asc"}
+    rec_params = {"select": "*"}
+    if child_ids is not None:
+        in_ids = f"in.({','.join(child_ids)})"
+        child_params["id"] = in_ids
+        rec_params["child_id"] = in_ids
+    children = sb.select("children", child_params)
+    rows = sb.select("child_recommendations", rec_params)
     by_child = {str(r["child_id"]): r for r in rows}
 
     out: list[dict[str, Any]] = []
@@ -908,10 +923,16 @@ def class_explain(
     question: str | None,
     history: list[dict[str, str]] | None,
     groq_client,
+    child_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Back the teacher's AI Explanation popup, with conversation memory."""
     sb = get_supabase()
-    summary = class_summary(sb)
+    summary = class_summary(sb, child_ids)
+    if not summary:
+        return {
+            "explanation": "There are no students here yet, so there is nothing to explain.",
+            "children": [],
+        }
 
     figures = {
         "children": summary,

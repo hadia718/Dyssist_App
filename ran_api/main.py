@@ -23,7 +23,7 @@ import httpx
 import cv2
 import numpy as np
 
-from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException
+from fastapi import FastAPI, File, Form, Header, Query, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from groq import Groq
@@ -1204,17 +1204,27 @@ def explain_recommendation(req: ExplainRequest):
 class ClassExplainRequest(BaseModel):
     question: str | None = None
     history: list[dict[str, str]] | None = None
+    child_ids: list[str] | None = None
 
 
 @app.post("/class-explain")
-def class_explain(req: ClassExplainRequest):
-    """Back the teacher's AI Explanation popup."""
+def class_explain(
+    req: ClassExplainRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Back the teacher's AI Explanation popup (signed-in teachers only,
+    their linked students, optionally narrowed to a group)."""
     try:
+        teacher = assignments.teacher_from_token(_bearer(authorization))
+        ids = assignments.scope_child_ids(teacher, req.child_ids)
         return recommendation.class_explain(
             question=req.question,
             history=req.history,
             groq_client=get_groq(),
+            child_ids=ids,
         )
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(
@@ -1385,11 +1395,15 @@ def teacher_session_report(session_id: str, authorization: str | None = Header(d
 
 
 @app.get("/teacher/class-analytics")
-def teacher_class_analytics(authorization: str | None = Header(default=None)):
+def teacher_class_analytics(
+    child_ids: str | None = Query(default=None),
+    authorization: str | None = Header(default=None),
+):
     """Headline numbers and 4-week subject trend for the Analytics tab."""
     try:
         teacher = assignments.teacher_from_token(_bearer(authorization))
-        return assignments.class_analytics(teacher)
+        wanted = None if child_ids is None else [c.strip() for c in child_ids.split(",") if c.strip()]
+        return assignments.class_analytics(teacher, wanted)
     except assignments.AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     except Exception as e:

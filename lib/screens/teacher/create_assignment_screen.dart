@@ -12,10 +12,22 @@ import '../../theme/themed_colors.dart';
 /// This used to be a mock form (hard-coded students, nothing saved). It now
 /// reads real children and writes teacher_assignments.
 class CreateAssignmentScreen extends StatefulWidget {
-  /// Children to pre-select, e.g. from a student's "Assign Task" button.
+  /// Children to pre-select, e.g. from a student's "Assign Task" button.// AFTER
   final List<String> initialChildIds;
 
-  const CreateAssignmentScreen({super.key, this.initialChildIds = const []});
+  /// Group to pre-select (the group currently open on the dashboard).
+  final String? initialGroupId;
+
+  /// The group open on the dashboard (null = All Classes). The screen only
+  /// offers this group and its students, or everyone when null.
+  final String? scopeGroupId;
+
+  const CreateAssignmentScreen({
+    super.key,
+    this.initialChildIds = const [],
+    this.initialGroupId,
+    this.scopeGroupId,
+  });
 
   @override
   State<CreateAssignmentScreen> createState() => _CreateAssignmentScreenState();
@@ -23,7 +35,7 @@ class CreateAssignmentScreen extends StatefulWidget {
 
 /// Who the assignment goes to: the whole class, one grade, or a hand-picked
 /// set of children.
-enum _Audience { wholeClass, grade, individual }
+enum _Audience { wholeClass, grade, group, individual }
 
 class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   static const _accent = Color(0xFF6366F1);
@@ -44,13 +56,34 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   ({String url, String name})? _file;
   bool _uploading = false;
   bool _requireSubmission = false;
+  // AFTER
   _Audience _audience = _Audience.wholeClass;
   String? _grade;
+  List<TeacherGroup> _groups = [];
+  String? _groupId;
   final Set<String> _pickedChildIds = {};
   DateTime? _dueDate;
 
   String _idOf(Map<String, dynamic> c) => c['id'].toString();
   String? _gradeOf(Map<String, dynamic> c) => c['grade']?.toString();
+
+  /// The open group, or null for All Classes (or if it no longer exists).
+  TeacherGroup? get _scopeGroup {
+    final id = widget.scopeGroupId;
+    if (id == null) return null;
+    for (final g in _groups) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+
+  /// The students this screen may assign to: the open group's members, or
+  /// every linked student under All Classes.
+  List<Map<String, dynamic>> get _scopeChildren {
+    final g = _scopeGroup;
+    if (g == null) return _children;
+    return _children.where((c) => g.childIds.contains(_idOf(c))).toList();
+  }
 
   /// Distinct grades, lowest first, for the "Assign To" options.
   List<String> get _grades {
@@ -62,9 +95,18 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   Set<String> get _selectedChildIds {
     switch (_audience) {
       case _Audience.wholeClass:
-        return _children.map(_idOf).toSet();
+        return _scopeChildren.map(_idOf).toSet();
       case _Audience.grade:
         return _children.where((c) => _gradeOf(c) == _grade).map(_idOf).toSet();
+     // AFTER
+      case _Audience.group:
+        {
+          final inGroup = _groups
+              .where((g) => g.id == _groupId)
+              .expand((g) => g.childIds)
+              .toSet();
+          return inGroup.intersection(_children.map(_idOf).toSet());
+        }
       case _Audience.individual:
         return _pickedChildIds;
     }
@@ -89,9 +131,13 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   @override
   void initState() {
     super.initState();
+   // AFTER
     if (widget.initialChildIds.isNotEmpty) {
       _audience = _Audience.individual;
       _pickedChildIds.addAll(widget.initialChildIds);
+    } else if (widget.initialGroupId != null || widget.scopeGroupId != null) {
+      _audience = _Audience.group;
+      _groupId = widget.initialGroupId ?? widget.scopeGroupId;
     }
     _load();
   }
@@ -106,10 +152,17 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
 
   Future<void> _load() async {
     try {
+      // AFTER
       final children = await TeacherAssignmentService.allChildren();
+      final groups = await TeacherGroupService.mine();
       if (!mounted) return;
       setState(() {
         _children = children;
+        _groups = groups;
+        if (_audience == _Audience.group && !groups.any((g) => g.id == _groupId)) {
+          _audience = _Audience.wholeClass;
+          _groupId = null;
+        }
         _loadError = children.isEmpty ? 'The server returned no students.' : null;
         _loading = false;
       });
@@ -535,7 +588,10 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   }
 
   Widget _assignToCard() {
-    final total = _children.length;
+    final scope = _scopeGroup;
+    final people = _scopeChildren;
+    final total = people.length;
+    final countText = '$total ${total == 1 ? 'student' : 'students'}';
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -568,25 +624,23 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                 ],
               ),
             ),
-          _audienceOption(
-            emoji: '👥',
-            title: 'Whole Class',
-            subtitle: '$total ${total == 1 ? 'student' : 'students'}',
-            selected: _audience == _Audience.wholeClass,
-            onTap: () => setState(() => _audience = _Audience.wholeClass),
-          ),
-          for (final g in _grades)
+          if (scope == null)
             _audienceOption(
-              emoji: '📘',
-              title: 'Grade $g',
-              subtitle: () {
-                final n = _children.where((c) => _gradeOf(c) == g).length;
-                return '$n ${n == 1 ? 'student' : 'students'}';
-              }(),
-              selected: _audience == _Audience.grade && _grade == g,
+              emoji: '👥',
+              title: 'Whole Class',
+              subtitle: countText,
+              selected: _audience == _Audience.wholeClass,
+              onTap: () => setState(() => _audience = _Audience.wholeClass),
+            )
+          else
+            _audienceOption(
+              emoji: '📗',
+              title: scope.name,
+              subtitle: 'Group · $countText',
+              selected: _audience == _Audience.group,
               onTap: () => setState(() {
-                _audience = _Audience.grade;
-                _grade = g;
+                _audience = _Audience.group;
+                _groupId = scope.id;
               }),
             ),
           _audienceOption(
@@ -600,14 +654,14 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
           ),
           if (_audience == _Audience.individual) ...[
             const SizedBox(height: 6),
-            if (_children.isEmpty)
+            if (people.isEmpty)
               Text('No students found.', style: TextStyle(color: ThemedColors.fg(const Color(0xFF6B7280))))
             else
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final c in _children)
+                  for (final c in people)
                     FilterChip(
                       label: Text(c['name']?.toString() ?? 'Student'),
                       selected: _pickedChildIds.contains(_idOf(c)),
