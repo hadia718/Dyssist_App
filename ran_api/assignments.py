@@ -83,6 +83,16 @@ def linked_child_ids(teacher_id: str) -> list[str]:
     return [r["child_id"] for r in rows]
 
 
+def scope_child_ids(teacher: dict[str, Any], requested: list[str] | None) -> list[str]:
+    """The teacher's linked children, narrowed to `requested` when given.
+    Ids the teacher is not linked to are silently dropped, never trusted."""
+    linked = linked_child_ids(teacher["id"])
+    if requested is None:
+        return linked
+    wanted = set(requested)
+    return [c for c in linked if c in wanted]
+
+
 def assert_teacher_linked(teacher_id: str, child_id: str) -> None:
     if child_id not in linked_child_ids(teacher_id):
         raise ForbiddenError("This student is not linked to you.")
@@ -597,7 +607,7 @@ def child_session_report(access_token: str | None, session_id: str) -> dict[str,
 
 # ─── Class analytics (teacher Analytics tab) ─────────────────────────────────
 
-def class_analytics(teacher: dict[str, Any]) -> dict[str, Any]:
+def class_analytics(teacher: dict[str, Any], child_ids: list[str] | None = None) -> dict[str, Any]:
     """Headline numbers and a 4-week trend for the whole class.
 
     - class_average: mean of each child's overall score (as in class_skills)
@@ -611,6 +621,10 @@ def class_analytics(teacher: dict[str, Any]) -> dict[str, Any]:
 
     sb = get_supabase()
     students = class_skills(teacher)
+    if child_ids is not None:
+        # A group: keep only those students (class_skills already limits to linked).
+        wanted = set(child_ids)
+        students = [s for s in students if s["id"] in wanted]
     ids = [s["id"] for s in students]
     sessions = sb.select(
         "activity_sessions",

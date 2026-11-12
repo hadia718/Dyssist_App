@@ -5,8 +5,9 @@ import '../services/messaging_service.dart' show initialsOf;
 import '../services/supabase_client.dart';
 
 import '../theme/themed_colors.dart';
+// AFTER
 class Group {
-  final int id;
+  final String id;
   final String name;
   final int studentCount;
   final Color color;
@@ -24,10 +25,13 @@ class TeacherSideNav extends StatelessWidget {
   final VoidCallback onClose;
   final void Function(String destination) onNavigate;
   final int unreadNotifications;
+  // AFTER
   final List<Group> groups;
-  final int? selectedClass;
-  final void Function(int? classId) onClassSelect;
+  final String? selectedClass;
+  final void Function(String? classId) onClassSelect;
   final int totalStudents;
+  final VoidCallback? onCreateGroup;
+  final void Function(String groupId)? onManageGroup;
 
   const TeacherSideNav({
     super.key,
@@ -37,8 +41,11 @@ class TeacherSideNav extends StatelessWidget {
     this.unreadNotifications = 0,
     required this.groups,
     required this.selectedClass,
+   // AFTER
     required this.onClassSelect,
     required this.totalStudents,
+    this.onCreateGroup,
+    this.onManageGroup,
   });
 
   void _handleItemClick(String itemId) {
@@ -46,7 +53,8 @@ class TeacherSideNav extends StatelessWidget {
     onClose();
   }
 
-  void _handleClassSelect(int? classId) {
+ // AFTER
+  void _handleClassSelect(String? classId) {
     onClassSelect(classId);
     onClose();
   }
@@ -224,17 +232,35 @@ class TeacherSideNav extends StatelessWidget {
 
                     const SizedBox(height: 24),
 
-                    // Classes Section
+                    // Classes Section// AFTER
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'MY CLASSES',
-                        style: TextStyle(
-                          color: ThemedColors.fg(const Color(0xFF9CA3AF)),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.2,
-                        ),
+                      padding: const EdgeInsets.only(left: 12, right: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'MY CLASSES',
+                              style: TextStyle(
+                                color: ThemedColors.fg(const Color(0xFF9CA3AF)),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ),
+                          if (onCreateGroup != null)
+                            IconButton(
+                              tooltip: 'New group',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.add_circle_outline,
+                                  size: 22,
+                                  color: ThemedColors.bg(const Color(0xFF6366F1))),
+                              onPressed: () {
+                                onClose();
+                                onCreateGroup!();
+                              },
+                            ),
+                        ],
                       ),
                     ),
 
@@ -250,7 +276,7 @@ class TeacherSideNav extends StatelessWidget {
                       onTap: () => _handleClassSelect(null),
                     ),
 
-                    // Class List
+                    // Class List// AFTER
                     ...groups.map((group) => _ClassItem(
                       icon: Icons.school_outlined,
                       label: group.name,
@@ -258,7 +284,24 @@ class TeacherSideNav extends StatelessWidget {
                       iconColor: group.color,
                       isSelected: selectedClass == group.id,
                       onTap: () => _handleClassSelect(group.id),
+                      onMore: onManageGroup == null
+                          ? null
+                          : () {
+                              onClose();
+                              onManageGroup!(group.id);
+                            },
                     )),
+                    if (groups.isEmpty && onCreateGroup != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Text(
+                          'No groups yet. Tap + to create one.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: ThemedColors.fg(const Color(0xFF9CA3AF)),
+                          ),
+                        ),
+                      ),
 
                     const SizedBox(height: 24),
 
@@ -358,17 +401,19 @@ class _ClassItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final int count;
-  final Color iconColor;
+  final Color iconColor;// AFTER
   final bool isSelected;
   final VoidCallback onTap;
+  final VoidCallback? onMore;
 
   const _ClassItem({
     required this.icon,
     required this.label,
     required this.count,
-    required this.iconColor,
+    required this.iconColor,// AFTER
     required this.isSelected,
     required this.onTap,
+    this.onMore,
   });
 
   @override
@@ -403,11 +448,21 @@ class _ClassItem extends StatelessWidget {
                   color: ThemedColors.fg(const Color(0xFF9CA3AF)),
                   fontWeight: FontWeight.w500,
                 ),
-              ),
+              ),// AFTER
               if (isSelected) ...[
                 const SizedBox(width: 8),
                 Icon(Icons.check_circle, size: 16, color: iconColor),
               ],
+              if (onMore != null)
+                InkResponse(
+                  onTap: onMore,
+                  radius: 20,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Icon(Icons.more_horiz,
+                        size: 22, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
+                  ),
+                ),
             ],
           ),
         ),
