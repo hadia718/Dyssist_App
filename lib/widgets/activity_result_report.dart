@@ -149,6 +149,7 @@ class _ActivityResultReportState extends State<ActivityResultReport> {
       startedAt: startedAt,
       completedAt: completedAt,
       attempts: attempts,
+      sessionId: id != null && _uuid.hasMatch(id) ? id : null,
     );
     if (!mounted) return;
     setState(() => _data = data);

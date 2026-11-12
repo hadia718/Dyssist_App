@@ -562,6 +562,39 @@ def session_report(teacher: dict[str, Any], session_id: str) -> dict[str, Any]:
     }
 
 
+def child_session_report(access_token: str | None, session_id: str) -> dict[str, Any]:
+    """session_report for the child's own parent (or a linked teacher), so
+    the parent's report shows every answer just like the teacher's."""
+    sb = get_supabase()
+    sessions = sb.select(
+        "activity_sessions",
+        {
+            "select": "id,child_id,level_number,started_at,completed_at,"
+                      "accuracy_percent,correct_count,total_rounds,activities(code,name)",
+            "id": f"eq.{session_id}",
+            "limit": "1",
+        },
+    )
+    if not sessions:
+        raise LookupError("Session not found.")
+    session = sessions[0]
+    assert_child_access(access_token, session["child_id"])
+    attempts = sb.select(
+        "activity_attempts",
+        {
+            "select": "skill_tag,target_text,selected_answer,was_correct,"
+                      "response_time_ms,used_hint,attempted_at",
+            "session_id": f"eq.{session_id}",
+            "order": "attempted_at.asc",
+        },
+    )
+    children = sb.select("children", {"select": "name", "id": f"eq.{session['child_id']}", "limit": "1"})
+    return {
+        "session": session,
+        "attempts": attempts,
+        "child_name": (children[0].get("name") if children else None),
+    }
+
 # ─── Class analytics (teacher Analytics tab) ─────────────────────────────────
 
 def class_analytics(teacher: dict[str, Any]) -> dict[str, Any]:

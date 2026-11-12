@@ -260,6 +260,9 @@ class MonitoredClient extends http.BaseClient {
     }
   }
 
+  // The inner client is shared app-wide (Supabase + every http.get/post), so
+  // it must never be closed here. Top-level http.get/post call close() after
+  // each request; closing the shared client would kill all later requests.
   @override
-  void close() => _inner.close();
+  void close() {}
 }

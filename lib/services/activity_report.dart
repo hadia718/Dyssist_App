@@ -128,6 +128,10 @@ class ActivityReportData {
   /// An assessment's risk result (e.g. "Low Risk"), when there is one.
   final String? riskLevel;
 
+  /// The `activity_sessions` id this report is for, when it is a real
+  /// session. Lets the activity lists find the full saved report.
+  final String? sessionId;
+
   const ActivityReportData({
     required this.activityName,
     required this.childName,
@@ -141,6 +145,7 @@ class ActivityReportData {
     this.attempts = const [],
     this.assignment,
     this.riskLevel,
+    this.sessionId,
   });
 
   ActivityReportData withAssignment(ReportAssignment a) => ActivityReportData(
@@ -156,6 +161,7 @@ class ActivityReportData {
         attempts: attempts,
         assignment: a,
         riskLevel: riskLevel,
+        sessionId: sessionId,
       );
 
   // ── JSON (stored in notification metadata) ─────────────────────────
@@ -174,6 +180,7 @@ class ActivityReportData {
         'attempts': attempts.map((a) => a.toJson()).toList(),
         if (assignment != null) 'assignment': assignment!.toJson(),
         if (riskLevel != null) 'risk': riskLevel,
+        if (sessionId != null) 'session': sessionId,
       };
 
   static ActivityReportData? tryFromJson(Object? raw) {
@@ -199,6 +206,7 @@ class ActivityReportData {
             ? ReportAssignment.fromJson(Map<String, dynamic>.from(j['assignment'] as Map))
             : null,
         riskLevel: j['risk']?.toString(),
+        sessionId: j['session']?.toString(),
       );
     } catch (e) {
       debugPrint('[ActivityReport] unreadable report: $e');

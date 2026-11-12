@@ -1384,6 +1384,20 @@ def teacher_session_report(session_id: str, authorization: str | None = Header(d
         raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
 
 
+@app.get("/session/{session_id}/report")
+def child_session_report(session_id: str, authorization: str | None = Header(default=None)):
+    """One finished game with every answer, for the child's parent (or a
+    linked teacher) — the same data the teacher's report uses."""
+    try:
+        return assignments.child_session_report(_bearer(authorization), session_id)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
 @app.get("/teacher/class-analytics")
 def teacher_class_analytics(authorization: str | None = Header(default=None)):
     """Headline numbers and 4-week subject trend for the Analytics tab."""

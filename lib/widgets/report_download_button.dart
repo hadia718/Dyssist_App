@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../screens/shared/activity_report_screen.dart';
+import '../screens/shared/report_pdf_preview_screen.dart';
 import '../services/activity_report.dart';
 
 /// "Download report": builds the full activity report PDF.
@@ -46,8 +47,16 @@ class _ReportDownloadButtonState extends State<ReportDownloadButton> {
         _toast('This report isn\'t available.');
         return;
       }
-      final saved = await report.download();
-      if (saved != null) _toast(saved);
+      final bytes = await report.buildPdf();
+      if (!mounted) return;
+      // Show the PDF in the app first (readable on every device), with
+      // save, share and print from there.
+      await ReportPdfPreviewScreen.open(
+        context,
+        bytes: bytes,
+        fileName: report.fileName,
+        title: '${report.childName} · ${report.activityName}',
+      );
     } catch (e) {
       debugPrint('[ReportDownloadButton] $e');
       _toast('Could not create the report. Please try again.');

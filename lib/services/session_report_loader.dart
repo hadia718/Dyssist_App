@@ -43,23 +43,138 @@ class SessionReportLoader {
               .maybeSingle();
           name = child?['name']?.toString();
         }
-        return fromRows(
-          Map<String, dynamic>.from(session),
-          List<Map<String, dynamic>>.from(attempts as List),
-          name,
-        );
+        final row = Map<String, dynamic>.from(session);
+        var answers = List<Map<String, dynamic>>.from(attempts as List);
+        // The parent's account may not be allowed to read the answers
+        // (row-level security), which left its report without the
+        // question-by-question list the teacher sees. The server reads them
+        // for the child's own parent the same way it does for the teacher.
+        if (answers.isEmpty) {
+          final api = await TeacherAssignmentService.childSessionReport(sessionId);
+          final fromApi = api?['attempts'];
+          if (fromApi is List && fromApi.isNotEmpty) {
+            answers = fromApi.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          }
+        }
+        return _withSaved(fromRows(row, answers, name), row);
       }
     } catch (e) {
       debugPrint('[SessionReport] direct read failed: $e');
     }
 
-    final api = await TeacherAssignmentService.sessionReport(sessionId);
+    final api = await TeacherAssignmentService.sessionReport(sessionId) ??
+        await TeacherAssignmentService.childSessionReport(sessionId);
     if (api == null) return null;
-    return fromRows(
-      Map<String, dynamic>.from(api['session'] as Map),
-      List<Map<String, dynamic>>.from(
-          (api['attempts'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map))),
-      childName ?? api['child_name']?.toString(),
+    final row = Map<String, dynamic>.from(api['session'] as Map);
+    row['id'] ??= sessionId;
+    return _withSaved(
+      fromRows(
+        row,
+        List<Map<String, dynamic>>.from(
+            (api['attempts'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map))),
+        childName ?? api['child_name']?.toString(),
+      ),
+      row,
+    );
+  }
+
+  // ── The full saved report ──────────────────────────────────────────
+  //
+  // When a session completed a teacher's assignment, the complete report —
+  // every answer exactly as the game recorded it, plus the assignment
+  // details — was saved in the 'assignment_complete' notification sent to
+  // both the parent and the teacher. The teacher's notifications show that
+  // report; the activity lists use it too, so both see the same thing.
+
+  static const _matchWindow = Duration(minutes: 15);
+
+  static Future<ActivityReportData> _withSaved(
+      ActivityReportData fromDb, Map<String, dynamic> session) async {
+    try {
+      final saved = await _savedReport(fromDb, session);
+      return saved == null ? fromDb : merge(fromDb, saved);
+    } catch (e) {
+      debugPrint('[SessionReport] saved report unavailable: $e');
+      return fromDb;
+    }
+  }
+
+  static Future<ActivityReportData?> _savedReport(
+      ActivityReportData fromDb, Map<String, dynamic> session) async {
+    final me = supabase.auth.currentUser?.id;
+    final sessionId = session['id']?.toString();
+    if (me == null) return null;
+
+    // Reports that name their session.
+    if (sessionId != null && sessionId.isNotEmpty) {
+      final rows = await supabase
+          .from('notifications')
+          .select('metadata')
+          .eq('type', 'assignment_complete')
+          .eq('recipient_id', me)
+          .eq('metadata->>session_id', sessionId)
+          .limit(1);
+      for (final r in rows as List) {
+        final report = _reportOf(r);
+        if (report != null) return report;
+      }
+    }
+
+    // Older reports: same child and game, finished at about the same time.
+    final childId = session['child_id']?.toString();
+    final activity = session['activities'];
+    final code = activity is Map ? activity['code']?.toString() : null;
+    if (childId == null || code == null || code.isEmpty) return null;
+    final rows = await supabase
+        .from('notifications')
+        .select('metadata')
+        .eq('type', 'assignment_complete')
+        .eq('recipient_id', me)
+        .eq('metadata->>child_id', childId)
+        .eq('metadata->>activity_code', code);
+    ActivityReportData? best;
+    Duration? bestGap;
+    for (final r in rows as List) {
+      final report = _reportOf(r);
+      if (report == null) continue;
+      if (report.sessionId != null && report.sessionId != sessionId) continue;
+      final gap = report.completedAt.difference(fromDb.completedAt).abs();
+      if (gap > _matchWindow) continue;
+      if (bestGap == null || gap < bestGap) {
+        best = report;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }
+
+  static ActivityReportData? _reportOf(Object? row) {
+    if (row is! Map || row['metadata'] is! Map) return null;
+    return ActivityReportData.tryFromJson((row['metadata'] as Map)['report']);
+  }
+
+  /// The database report filled in from the saved one: the saved answers
+  /// when they are the fuller record, and the assignment details.
+  @visibleForTesting
+  static ActivityReportData merge(ActivityReportData fromDb, ActivityReportData saved) {
+    final useSaved = saved.attempts.length >= fromDb.attempts.length;
+    final named = fromDb.childName != 'Your child' ? fromDb.childName : saved.childName;
+    return ActivityReportData(
+      activityName: saved.activityName.isNotEmpty ? saved.activityName : fromDb.activityName,
+      childName: named,
+      levelNumber: fromDb.levelNumber ?? saved.levelNumber,
+      scored: saved.scored,
+      accuracyOverride: useSaved
+          ? (saved.accuracyOverride ?? fromDb.accuracyOverride)
+          : (fromDb.accuracyOverride ?? saved.accuracyOverride),
+      fallbackCorrect: saved.fallbackCorrect ?? fromDb.fallbackCorrect,
+      fallbackTotal: saved.fallbackTotal ?? fromDb.fallbackTotal,
+      startedAt: saved.startedAt ?? fromDb.startedAt,
+      completedAt: saved.completedAt,
+      attempts: useSaved ? saved.attempts : fromDb.attempts,
+      assignment: saved.assignment ?? fromDb.assignment,
+      riskLevel: saved.riskLevel ?? fromDb.riskLevel,
+      sessionId: fromDb.sessionId ?? saved.sessionId,
     );
   }
 
@@ -88,6 +203,7 @@ class SessionReportLoader {
       startedAt: DateTime.tryParse('${session['started_at']}')?.toLocal(),
       completedAt:
           DateTime.tryParse('${session['completed_at']}')?.toLocal() ?? DateTime.now(),
+      sessionId: session['id']?.toString(),
       attempts: [
         for (final r in attempts)
           ReportAttempt(

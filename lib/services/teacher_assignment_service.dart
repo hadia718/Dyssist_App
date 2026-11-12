@@ -506,6 +506,23 @@ class TeacherAssignmentService {
     }
     return null;
   }
+  /// The same as [sessionReport], for the child's own parent as well as a
+  /// linked teacher: `{session, attempts, child_name}`. Null on any failure.
+  static Future<Map<String, dynamic>?> childSessionReport(String sessionId) async {
+    try {
+      final r = await http
+          .get(_uri('/session/$sessionId/report'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return Map<String, dynamic>.from(jsonDecode(r.body) as Map);
+      }
+      debugPrint('[TeacherAssignments] child session report: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] child session report failed: $e');
+    }
+    return null;
+  }
+
 
   /// Class-wide numbers for the Analytics tab; null on any failure.
   static Future<ClassAnalytics?> classAnalytics() async {

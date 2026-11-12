@@ -2,7 +2,7 @@
 //
 // Saves a generated PDF as a real file instead of opening it in a viewer:
 //
-//  * Android / iOS   the system "Save to…" screen, so the parent or teacher
+//  * Android / iOS   the share sheet with a real PDF, so the parent or teacher
 //                    picks where it goes (e.g. Downloads, Files, Drive)
 //  * Windows / macOS / Linux   straight into the Downloads folder
 //  * Web             a normal browser download
