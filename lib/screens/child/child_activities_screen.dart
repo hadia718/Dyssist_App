@@ -145,12 +145,18 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            '🎮 Activities Library',
-            style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: ThemedColors.fg(const Color(0xFF333333))),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '🎮 Activities Library',
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: ThemedColors.fg(const Color(0xFF333333))),
+              ),
+            ),
           ),
         ],
       ),
@@ -319,7 +325,8 @@ class _ChildActivitiesScreenState extends State<ChildActivitiesScreen> {
                               fontSize: 13,
                               color: ThemedColors.fg(const Color(0xFF6B7280)))),
                       const SizedBox(height: 6),
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Icon(Icons.access_time,
                               size: 14, color: ThemedColors.fg(const Color(0xFF6B7280))),

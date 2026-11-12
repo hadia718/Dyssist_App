@@ -455,9 +455,11 @@ class _ProgressSection extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Level $level Progress',
-                  style: TextStyle(
-                      fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              Expanded(
+                child: Text('Level $level Progress',
+                    style: TextStyle(
+                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+              ),
               Text('${(progress * 100).round()}%',
                   style: TextStyle(
                       fontSize: 13,
@@ -558,13 +560,15 @@ class _RecentBadgesCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '🏆 Recent Badges',
-    style: TextStyle(
-    fontSize: 16,
-    fontWeight: FontWeight.w600,
-    color: ThemedColors.fg(const Color(0xFF333333)),
-    ),
+              Expanded(
+                child: Text(
+                  '🏆 Recent Badges',
+      style: TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w600,
+      color: ThemedColors.fg(const Color(0xFF333333)),
+      ),
+                ),
               ),
               TextButton(
                 onPressed: onViewAll,

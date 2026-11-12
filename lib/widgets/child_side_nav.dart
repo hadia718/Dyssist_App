@@ -159,16 +159,18 @@ class _ChildSideNavState extends State<ChildSideNav>
 
           // Icons
           Expanded(
-            child: Column(
-              children: [
-                const SizedBox(height: 8),
-                _iconOnly(Icons.assignment, 'assessment', 'Assessment'),
-                const Divider(indent: 16, endIndent: 16),
-                _iconOnly(Icons.text_fields, 'display', 'Display & Text'),
-                _iconOnly(Icons.volume_up, 'audio', 'Audio & Voice'),
-                _iconOnly(Icons.settings, 'tools', 'My Toolbox'),
-                _iconOnly(Icons.chat_bubble_outline, 'help', 'Need Help?'),
-              ],
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
+                  _iconOnly(Icons.assignment, 'assessment', 'Assessment'),
+                  const Divider(indent: 16, endIndent: 16),
+                  _iconOnly(Icons.text_fields, 'display', 'Display & Text'),
+                  _iconOnly(Icons.volume_up, 'audio', 'Audio & Voice'),
+                  _iconOnly(Icons.settings, 'tools', 'My Toolbox'),
+                  _iconOnly(Icons.chat_bubble_outline, 'help', 'Need Help?'),
+                ],
+              ),
             ),
           ),
 

@@ -209,7 +209,8 @@ class ChatLink {
   String get lastPreview {
     switch (lastKind) {
       case 'text':
-        return lastBody ?? '';
+        // A text with no body is one that was deleted for everyone.
+        return lastBody ?? '🚫 Message deleted';
       case 'image':
         return '📷 Photo';
       case 'file':
@@ -225,6 +226,37 @@ class ChatLink {
 enum SendState { sent, sending, failed }
 
 /// One chat message. `state`/`error` are local-only (optimistic sends).
+/// The message a reply quotes: a small copy, so the quote still shows if
+/// the original is deleted or not loaded.
+class MessageRef {
+  final String id;
+  final String senderId;
+  final String kind;
+  final String preview;
+
+  const MessageRef({
+    required this.id,
+    required this.senderId,
+    required this.kind,
+    required this.preview,
+  });
+
+  static MessageRef? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id']?.toString();
+    if (id == null || id.isEmpty) return null;
+    return MessageRef(
+      id: id,
+      senderId: raw['sender_id']?.toString() ?? '',
+      kind: raw['kind']?.toString() ?? 'text',
+      preview: raw['preview']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'sender_id': senderId, 'kind': kind, 'preview': preview};
+}
+
 class LinkMessage {
   final String id;
   final String linkId;
@@ -244,6 +276,15 @@ class LinkMessage {
   /// File contents for a message that is still being sent (this device only).
   final Uint8List? localBytes;
 
+  /// The message this one replies to, if any.
+  final MessageRef? replyTo;
+
+  /// Set when the sender deleted it for everyone; its content is gone.
+  final DateTime? deletedAt;
+
+  /// Users who deleted it just for themselves.
+  final List<String> hiddenFor;
+
   const LinkMessage({
     required this.id,
     required this.linkId,
@@ -260,7 +301,31 @@ class LinkMessage {
     this.state = SendState.sent,
     this.error,
     this.localBytes,
+    this.replyTo,
+    this.deletedAt,
+    this.hiddenFor = const [],
   });
+
+  bool get isDeleted => deletedAt != null;
+
+  /// Short text for quotes and previews.
+  String get preview {
+    if (isDeleted) return 'Deleted message';
+    switch (kind) {
+      case 'image':
+        return '📷 Photo';
+      case 'file':
+        return '📎 ${mediaName ?? 'File'}';
+      case 'audio':
+        return '🎤 Voice note';
+      default:
+        final t = (body ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+        return t.length > 120 ? '${t.substring(0, 120)}…' : t;
+    }
+  }
+
+  MessageRef toRef() =>
+      MessageRef(id: id, senderId: senderId, kind: kind, preview: preview);
 
   factory LinkMessage.fromJson(Map<String, dynamic> j) => LinkMessage(
     id: j['id'].toString(),
@@ -277,6 +342,9 @@ class LinkMessage {
     DateTime.tryParse(j['created_at']?.toString() ?? '')?.toLocal() ??
         DateTime.now(),
     readAt: DateTime.tryParse(j['read_at']?.toString() ?? '')?.toLocal(),
+    replyTo: MessageRef.tryParse(j['reply_to']),
+    deletedAt: DateTime.tryParse(j['deleted_at']?.toString() ?? '')?.toLocal(),
+    hiddenFor: _stringList(j['hidden_for']),
   );
 
   LinkMessage copyWith({SendState? state, String? error, String? mediaPath}) =>
@@ -296,6 +364,9 @@ class LinkMessage {
         state: state ?? this.state,
         error: error,
         localBytes: localBytes,
+        replyTo: replyTo,
+        deletedAt: deletedAt,
+        hiddenFor: hiddenFor,
       );
 
   /// Not saved on the server yet (optimistic copy).
@@ -498,21 +569,73 @@ class MessagingService {
     }
   }
 
-  static Future<LinkMessage> sendText(String linkId, String body) async {
+  static Future<LinkMessage> sendText(String linkId, String body,
+      {MessageRef? replyTo}) async {
     try {
-      final row = await supabase
-          .from('messages')
-          .insert({
+      return await _insert({
         'link_id': linkId,
         'sender_id': _uid,
         'kind': 'text',
         'body': body.trim(),
-      })
-          .select()
-          .single();
-      return LinkMessage.fromJson(Map<String, dynamic>.from(row));
+      }, replyTo);
     } catch (e) {
       throw _fail(e);
+    }
+  }
+
+  /// Inserts a message row, with its reply if there is one. If the database
+  /// hasn't had chat_reply_delete_migration.sql run yet, the message is
+  /// still sent, just without the quote.
+  static Future<LinkMessage> _insert(Map<String, dynamic> row, MessageRef? replyTo) async {
+    Future<LinkMessage> go(Map<String, dynamic> r) async => LinkMessage.fromJson(
+        Map<String, dynamic>.from(
+            await supabase.from('messages').insert(r).select().single()));
+    if (replyTo == null) return go(row);
+    try {
+      return await go({...row, 'reply_to': replyTo.toJson()});
+    } on PostgrestException catch (e) {
+      if (!_missingColumn(e)) rethrow;
+      return go(row);
+    }
+  }
+
+  static bool _missingColumn(PostgrestException e) =>
+      e.code == 'PGRST204' || e.code == '42703' || e.message.contains('reply_to');
+
+  // ── Deleting ───────────────────────────────────────────────
+
+  static String _deleteError(Object e) {
+    final m = e is PostgrestException ? e.message : e.toString();
+    if (m.contains('Could not find the function') || m.contains('does not exist')) {
+      return "Deleting messages isn't set up on the server yet. "
+          '(Run chat_reply_delete_migration.sql in Supabase.)';
+    }
+    return _friendly(m);
+  }
+
+  /// "Delete for everyone" — only for your own messages. Both people see
+  /// "This message was deleted" in its place.
+  static Future<void> deleteForEveryone(LinkMessage m) async {
+    try {
+      await supabase.rpc('delete_message', params: {'p_message_id': m.id});
+    } catch (e) {
+      throw Exception(_deleteError(e));
+    }
+    final path = m.mediaPath;
+    if (path != null) {
+      // Remove the file too. Best effort: storage rules may not allow it.
+      try {
+        await supabase.storage.from('chat-media').remove([path]);
+      } catch (_) {}
+    }
+  }
+
+  /// "Delete for me" — hides the message for you only.
+  static Future<void> deleteForMe(LinkMessage m) async {
+    try {
+      await supabase.rpc('hide_message', params: {'p_message_id': m.id});
+    } catch (e) {
+      throw Exception(_deleteError(e));
     }
   }
 
@@ -676,11 +799,10 @@ class MessagingService {
     String? mime,
     int? size,
     int? durationMs,
+    MessageRef? replyTo,
   }) async {
     try {
-      final row = await supabase
-          .from('messages')
-          .insert({
+      return await _insert({
         'link_id': linkId,
         'sender_id': _uid,
         'kind': kind,
@@ -689,10 +811,7 @@ class MessagingService {
         'media_mime': mime,
         'media_size': size,
         'duration_ms': durationMs,
-      })
-          .select()
-          .single();
-      return LinkMessage.fromJson(Map<String, dynamic>.from(row));
+      }, replyTo);
     } catch (e) {
       throw _fail(e);
     }

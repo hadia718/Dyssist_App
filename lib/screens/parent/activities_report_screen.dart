@@ -6,6 +6,8 @@ import '../../services/parent_dashboard_service.dart';
 import '../../app_router.dart';
 
 import '../../theme/themed_colors.dart';
+import '../../services/session_report_loader.dart';
+import '../../widgets/report_download_button.dart';
 // ─────────────────────────────────────────
 // Screen
 // ─────────────────────────────────────────
@@ -438,6 +440,11 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
                   ],
                 ),
               ),
+              // Report for the latest finished session, on the right.
+              if (a.lastSessionId != null)
+                ReportActions.load(
+                  loader: () => SessionReportLoader.load(a.lastSessionId!),
+                ),
             ],
           ),
           const SizedBox(height: 14),

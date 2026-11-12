@@ -283,29 +283,37 @@ class _ReadingShelfScreenState extends State<ReadingShelfScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('📚', style: TextStyle(fontSize: 56)),
-            const SizedBox(height: 12),
-            Text(
-              'No stories on this shelf yet.',
-              textAlign: TextAlign.left,
-              style: AppTextStyles.body.copyWith(color: _ink),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Try another level or another kind of story.',
-              textAlign: TextAlign.left,
-              style: AppTextStyles.caption.copyWith(
-                color: _ink.withOpacity(0.65),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('📚', style: TextStyle(fontSize: 56)),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No stories on this shelf yet.',
+                    textAlign: TextAlign.left,
+                    style: AppTextStyles.body.copyWith(color: _ink),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Try another level or another kind of story.',
+                    textAlign: TextAlign.left,
+                    style: AppTextStyles.caption.copyWith(
+                      color: _ink.withOpacity(0.65),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

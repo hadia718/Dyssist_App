@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'activity_progress_service.dart';
 import 'skill_tags.dart';
 import 'supabase_client.dart';
+import 'activity_run_log.dart';
 
 class PatternGameStorageService {
   static const String activityCode = 'pattern_detective';
@@ -32,7 +33,9 @@ class PatternGameStorageService {
           .select('id')
           .single();
 
-      return response['id'] as String?;
+      final startedId = response['id'] as String?;
+      ActivityRunLog.start(startedId);
+      return startedId;
     } catch (e) {
       debugPrint('Error starting session: $e');
       return null;
@@ -50,6 +53,14 @@ class PatternGameStorageService {
   }) async {
     if (sessionId == null) return;
 
+    ActivityRunLog.attempt(
+      sessionId,
+      skillTag: skillTag,
+      target: targetText,
+      answer: selectedAnswer ?? '',
+      correct: wasCorrect,
+      responseTimeMs: responseTimeMs ?? 0,
+    );
     try {
       await supabase.from('activity_attempts').insert({
         'session_id': sessionId,

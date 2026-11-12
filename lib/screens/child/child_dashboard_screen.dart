@@ -330,7 +330,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           children: [
             const Text('📊', style: TextStyle(fontSize: 26)),
             const SizedBox(width: 10),
-            Text('Level $_level Progress'),
+            Expanded(child: Text('Level $_level Progress')),
           ],
         ),
         content: SizedBox(
@@ -352,8 +352,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 ),
               ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
                 children: [
                   Text('$progressPercent% complete',
                       style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280))),
@@ -385,7 +386,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           children: [
             Text('⭐', style: TextStyle(fontSize: 26)),
             SizedBox(width: 10),
-            Text('Star-Shards'),
+            Expanded(child: Text('Star-Shards')),
           ],
         ),
         content: SizedBox(
@@ -421,7 +422,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           children: [
             const Text('🔥', style: TextStyle(fontSize: 26)),
             const SizedBox(width: 10),
-            Text('$_streak Day Streak'),
+            Expanded(child: Text('$_streak Day Streak')),
           ],
         ),
         content: SizedBox(
@@ -439,7 +440,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(7, (index) {
                   final active = index < _activeWeekDays.length && _activeWeekDays[index];
-                  return Column(
+                  // Shrinks the day dots when seven don't fit across.
+                  return Expanded(
+                    child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
                     children: [
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
@@ -462,6 +467,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600,
                               color: active ? const Color(0xFFF97316) : const Color(0xFF9CA3AF))),
                     ],
+                    ),
+                    ),
                   );
                 }),
               ),
@@ -1941,9 +1948,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Your Learning Path',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
+            Expanded(
+              child: Text(
+                'Your Learning Path',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
+              ),
             ),
             GestureDetector(
               onTap: () => _handleTabChange('map'),
@@ -2005,9 +2014,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '🎮 Explore All Activities',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
+              Expanded(
+                child: Text(
+                  '🎮 Explore All Activities',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))),
+                ),
               ),
               GestureDetector(
                 onTap: () => _handleTabChange('learn'),
@@ -2300,8 +2311,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
           final hasBadge = tab['badge'] == true;
           final activeColor = tab['view'] == 'home' ? ThemedColors.bg(const Color(0xFF8B5CF6)) : ThemedColors.bg(const Color(0xFF6366F1));
 
-          return GestureDetector(
+          // Shrinks below 72px on narrow phones so all five tabs fit.
+          return Expanded(
+            child: GestureDetector(
             onTap: () => _handleTabChange(tab['view'] as String),
+            child: Center(
             child: SizedBox(
               width: 72,
               height: 72,
@@ -2326,12 +2340,16 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                         color: isActive ? activeColor : ThemedColors.fg(const Color(0xFF9CA3AF)),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        tab['label'] as String,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                          color: isActive ? activeColor : ThemedColors.fg(const Color(0xFF9CA3AF)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          tab['label'] as String,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                            color: isActive ? activeColor : ThemedColors.fg(const Color(0xFF9CA3AF)),
+                          ),
                         ),
                       ),
                     ],
@@ -2351,6 +2369,8 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
                     ),
                 ],
               ),
+            ),
+            ),
             ),
           );
         }).toList(),

@@ -25,6 +25,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../config/app_config.dart';
+import 'assignment_report_notifier.dart';
 import 'recommendation_api_service.dart' show activityDisplayName;
 import 'supabase_client.dart';
 
@@ -135,10 +136,15 @@ class RecentActivity {
   final int? accuracy;
   final DateTime completedAt;
 
+  /// `activity_sessions.id`, for downloading this game's report. Null from
+  /// an older API that didn't send it.
+  final String? sessionId;
+
   const RecentActivity({
     required this.activityName,
     this.accuracy,
     required this.completedAt,
+    this.sessionId,
   });
 
   factory RecentActivity.fromJson(Map<String, dynamic> j) => RecentActivity(
@@ -146,6 +152,7 @@ class RecentActivity {
         accuracy: (j['accuracy'] as num?)?.round(),
         completedAt:
             DateTime.tryParse(j['completed_at']?.toString() ?? '') ?? DateTime.now(),
+        sessionId: j['session_id']?.toString(),
       );
 }
 
@@ -421,6 +428,9 @@ class TeacherAssignmentService {
         )
         .timeout(_timeout);
     if (r.statusCode != 200) throw Exception(_detail(r));
+    // Tell the parent and teacher, with the report attached.
+    await AssignmentReportNotifier.materialFinished(
+        assignmentId: assignmentId, childId: childId);
   }
 
   /// The child hands in a file; the assignment then counts as done.
@@ -432,6 +442,8 @@ class TeacherAssignmentService {
     final r = await http.Response.fromStream(
         await req.send().timeout(const Duration(seconds: 90)));
     if (r.statusCode != 200) throw Exception(_detail(r));
+    await AssignmentReportNotifier.materialFinished(
+        assignmentId: assignmentId, childId: childId, submissionName: filename);
   }
 
   /// The teacher's own assignments, newest first, with done/not done.
@@ -492,6 +504,23 @@ class TeacherAssignmentService {
       debugPrint('[TeacherAssignments] recent activity failed: $e');
     }
     return const [];
+  }
+
+  /// One finished game session with its answers, for the teacher's report
+  /// download: `{session, attempts, child_name}`. Null on any failure.
+  static Future<Map<String, dynamic>?> sessionReport(String sessionId) async {
+    try {
+      final r = await http
+          .get(_uri('/teacher/session/$sessionId/report'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return Map<String, dynamic>.from(jsonDecode(r.body) as Map);
+      }
+      debugPrint('[TeacherAssignments] session report: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] session report failed: $e');
+    }
+    return null;
   }
 
   /// Class-wide numbers for the Analytics tab; null on any failure.

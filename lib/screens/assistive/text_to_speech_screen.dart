@@ -13,12 +13,13 @@
 // event cancels the estimate, so the two never fight over the highlight.
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../providers/accessibility_provider.dart';
+import '../../services/document_text_service.dart';
 import '../../services/tts_service.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
@@ -97,8 +98,8 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   /// How much faster/slower than normal the chosen speed is, used to pace the
   /// estimated highlight when the engine reports no progress of its own.
   double get _paceFactor => switch (_selectedSpeed) {
-    'slow' => 0.6,
-    'fast' => 1.5,
+    'slow' => 0.4,
+    'fast' => 1.8,
     _ => 1.0,
   };
 
@@ -310,34 +311,40 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   // ─────────────────────────────────────────
   // UPLOAD
   // ─────────────────────────────────────────
+  /// Accepts text files, documents (PDF, Word, PowerPoint, OpenDocument,
+  /// EPUB…) and photos of text — see DocumentTextService.
   Future<void> _handleUpload() async {
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['txt', 'text', 'md', 'csv', 'log'],
+        type: DocumentTextService.pickerType,
+        allowedExtensions: DocumentTextService.pickerExtensions,
         withData: true,
       );
       if (result == null || result.files.isEmpty) return;
 
-      final bytes = result.files.first.bytes;
+      final file = result.files.first;
+      final bytes = file.bytes;
       if (bytes == null || bytes.isEmpty) {
         _toast("That file looks empty — try another one. 📄");
         return;
       }
 
-      final content =
-      utf8.decode(bytes, allowMalformed: true).replaceAll('\r\n', '\n');
-      if (content.trim().isEmpty) {
-        _toast("That file looks empty — try another one. 📄");
-        return;
-      }
+      _toast('Reading ${file.name}… 📖');
+      final content = await DocumentTextService.extract(
+        name: file.name,
+        bytes: bytes,
+        path: kIsWeb ? null : file.path,
+      );
+      if (!mounted) return;
 
       await _handleStop();
       setState(() {
         _controller.text = content;
         _buildWords(content);
       });
-      _toast('Loaded ${result.files.first.name} 📄');
+      _toast('Loaded ${file.name} 📄');
+    } on DocumentReadException catch (e) {
+      _toast(e.message);
     } catch (e) {
       debugPrint('[TextToSpeech] upload failed: $e');
       _toast("Couldn't open that file. 😕");
@@ -357,7 +364,8 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   void _toast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ─────────────────────────────────────────
@@ -448,11 +456,17 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           const SizedBox(width: 4),
-          Text('Text to Speech 🔊',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: ThemedColors.fg(const Color(0xFF333333)))),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Text to Speech 🔊',
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: ThemedColors.fg(const Color(0xFF333333)))),
+            ),
+          ),
         ],
       ),
     );
@@ -590,7 +604,7 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
         Expanded(
           child: _smallButton(
             icon: Icons.upload_file_outlined,
-            label: 'Upload text file',
+            label: 'Upload a file',
             color: ThemedColors.bg(const Color(0xFF6366F1)),
             onTap: enabled ? _handleUpload : null,
           ),
@@ -840,16 +854,18 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
               size: 32,
             ),
             const SizedBox(width: 10),
-            Text(
-              isPlaying
-                  ? '⏸️ PAUSE AUDIO'
-                  : _mode == _Mode.paused
-                  ? '▶️ RESUME AUDIO'
-                  : '▶️ PLAY AUDIO',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: ThemedColors.fg(Colors.white)),
+            Flexible(
+              child: Text(
+                isPlaying
+                    ? '⏸️ PAUSE AUDIO'
+                    : _mode == _Mode.paused
+                    ? '▶️ RESUME AUDIO'
+                    : '▶️ PLAY AUDIO',
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: ThemedColors.fg(Colors.white)),
+              ),
             ),
           ],
         ),
@@ -874,11 +890,13 @@ class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
             Icon(Icons.stop_circle_outlined,
                 color: ThemedColors.fg(const Color(0xFF6B7280)), size: 22),
             const SizedBox(width: 8),
-            Text('STOP & EDIT TEXT',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: ThemedColors.fg(const Color(0xFF6B7280)))),
+            Flexible(
+              child: Text('STOP & EDIT TEXT',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: ThemedColors.fg(const Color(0xFF6B7280)))),
+            ),
           ],
         ),
       ),

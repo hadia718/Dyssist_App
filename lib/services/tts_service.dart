@@ -24,11 +24,13 @@ import '../providers/accessibility_provider.dart';
 enum TtsGender { female, male }
 
 /// Speech rates in flutter_tts units (Android doubles this internally, so
-/// 0.5 is the normal speaking rate on every platform).
+/// 0.5 is the normal speaking rate on every platform). Slow and fast are
+/// spread wide (about 0.4x and 1.8x normal) so the three choices are
+/// clearly different to hear.
 class TtsRate {
-  static const double slow = 0.3;
+  static const double slow = 0.2;
   static const double normal = 0.5;
-  static const double fast = 0.75;
+  static const double fast = 0.9;
 }
 
 class TtsService {
@@ -47,6 +49,11 @@ class TtsService {
   }
 
   bool _initialised = false;
+
+  /// Rate chosen through configure() (the Text to Speech speed buttons).
+  /// When set, speak() uses it instead of [preferredRate], so the chosen
+  /// speed isn't reset right before speaking.
+  double? _configuredRate;
 
   /// Which language the engine is currently set to speak in. Starts as
   /// English because init() sets that as the default.
@@ -172,6 +179,7 @@ class TtsService {
       debugPrint('[Tts] could not apply voice: $e');
     }
 
+    _configuredRate = rate;
     try {
       await _tts.setVolume(preferredVolume);
       await _tts.setSpeechRate(rate);
@@ -379,7 +387,7 @@ class TtsService {
     await _applyCompanionVoice();
     try {
       await _tts.setVolume(preferredVolume);
-      await _tts.setSpeechRate(preferredRate);
+      await _tts.setSpeechRate(_configuredRate ?? preferredRate);
       await _tts.speak(text);
     } catch (e) {
       debugPrint('[Tts] speak failed: $e');

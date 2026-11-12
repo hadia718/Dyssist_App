@@ -47,6 +47,7 @@ import 'monster_names_data.dart' show GraphemeChunker;
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../widgets/activity_result_report.dart';
 
 const String _girlAsset = 'assets/images/beat_your_score_girl.png';
 const String _homeAsset = 'assets/images/beat_your_score_home.png';
@@ -349,6 +350,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   /// game runs silently on its text scaffolds exactly as before.
   BankPassage? _bankPassage;
   String? _sessionId;
+  DateTime? _levelStartedAt;
 
   int _readNumber = 1;
   int _currentWordIndex = 0;
@@ -494,6 +496,7 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
   // ── Level / passage flow ─────────────────────────────────────
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     if (level > _unlockedLevel || _childId == null || _activityId == null) {
       return;
     }
@@ -1101,7 +1104,13 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(title, style: gameFont(size: 22, weight: FontWeight.w700)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: gameFont(size: 22, weight: FontWeight.w700)),
+            ),
+          ),
         ],
       ),
     );
@@ -1736,6 +1745,15 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
                           }),
                           child: Text('Back to Levels',
                               style: gameFont(size: 15, color: const Color(0xFF6B7280))),
+                        ),
+                        const SizedBox(height: 24),
+                        ActivityResultReport(
+                          key: ValueKey(_sessionId),
+                          sessionId: _sessionId,
+                          activityName: 'Beat Your Score',
+                          levelNumber: _selectedLevel,
+                          accuracyPercent: _readNumber >= 2 ? _read2Accuracy : _read1Accuracy,
+                          startedAt: _levelStartedAt,
                         ),
                         const SizedBox(height: 24),
                       ],

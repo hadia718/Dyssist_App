@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
+import '../../services/activity_run_log.dart';
+import '../../widgets/activity_result_report.dart';
 
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
@@ -63,6 +65,11 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
   int _score = 0;
   String? _feedback; // 'correct' | 'incorrect' | null
 
+  /// Local id for this quiz's answers, used by the end-of-quiz report (the
+  /// quiz itself isn't saved to the database).
+  String? _runId;
+  DateTime _questionShownAt = DateTime.now();
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +124,13 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
     final isCorrect = answer == q.correct;
 
     setState(() => _feedback = isCorrect ? 'correct' : 'incorrect');
+    ActivityRunLog.attempt(
+      _runId,
+      target: q.question,
+      answer: answer,
+      correct: isCorrect,
+      responseTimeMs: DateTime.now().difference(_questionShownAt).inMilliseconds,
+    );
 
     if (isCorrect) {
       setState(() => _score++);
@@ -130,6 +144,7 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
           _feedback = null;
           _currentQuestion++;
         });
+        _questionShownAt = DateTime.now();
       } else {
         final finalScore = _score + (isCorrect ? 0 : 0); // already incremented
         setState(() {
@@ -139,21 +154,38 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
           _score = 0;
         });
         _updateCompanionContext();
-        _showResultDialog(finalScore);
+        _showResultDialog(finalScore, _runId);
       }
     });
   }
 
-  void _showResultDialog(int finalScore) {
+  void _showResultDialog(int finalScore, String? runId) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: const Color(0xFFF8F9FC),
         title: const Text('🎉 Great Job!',
             style: TextStyle(fontWeight: FontWeight.w700)),
-        content: Text(
-          'You scored $finalScore / ${_questions.length}!',
-          style: const TextStyle(fontSize: 18),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'You scored $finalScore / ${_questions.length}!',
+                  style: const TextStyle(fontSize: 18),
+                ),
+                ActivityResultReport(
+                  sessionId: runId,
+                  activityName: 'Phonics Training',
+                  correctCount: finalScore,
+                  totalCount: _questions.length,
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
           TextButton(
@@ -213,6 +245,9 @@ class _LearningModuleScreenState extends State<LearningModuleScreen> {
       activities: _activities,
       onBack: widget.onBack,
       onSelect: (id) {
+        _runId = 'learning-${DateTime.now().microsecondsSinceEpoch}';
+        ActivityRunLog.start(_runId);
+        _questionShownAt = DateTime.now();
         setState(() => _selectedActivity = id);
         _updateCompanionContext();
       },

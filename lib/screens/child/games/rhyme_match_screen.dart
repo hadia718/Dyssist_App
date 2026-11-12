@@ -12,6 +12,8 @@ import '../../../services/supabase_client.dart';
 import '../../../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
+import '../../../services/activity_run_log.dart';
+import '../../../widgets/activity_result_report.dart';
 
 // ============================================================================
 // DATA MODELS
@@ -118,6 +120,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
   OverlayEntry? _flyingCloneOverlay;
 
   String? _sessionId;
+  DateTime? _levelStartedAt;
   String? _activityUUID;
   final Stopwatch _roundStopwatch = Stopwatch();
 
@@ -348,6 +351,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
   }
 
   Future<void> _startSession(int level) async {
+    _levelStartedAt = DateTime.now();
     setState(() => _isLoading = true);
     _currentLevel = level;
     _currentRoundIndex = 0;
@@ -384,6 +388,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
         }).select('id').maybeSingle();
 
         _sessionId = res?['id'] as String?;
+        ActivityRunLog.start(_sessionId);
       }
     } catch (e) {
       debugPrint('Error starting session: $e');
@@ -793,9 +798,11 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'Round ${_currentRoundIndex + 1}/$_roundsPerSession',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF334155)),
+          Flexible(
+            child: Text(
+              'Round ${_currentRoundIndex + 1}/$_roundsPerSession',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF334155)),
+            ),
           ),
           Row(
             children: [
@@ -1117,7 +1124,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
     final accuracy = (_firstTryCorrectCount / _roundsPerSession) * 100.0;
     final passed = accuracy >= 70.0;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(32.0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1156,6 +1163,17 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
               });
             },
             child: const Text('Back to Levels', style: TextStyle(fontSize: 18, color: Colors.white)),
+          ),
+          const SizedBox(height: 24),
+          ActivityResultReport(
+            key: ValueKey(_sessionId),
+            sessionId: _sessionId,
+            activityName: 'Rhyme Match',
+            levelNumber: _currentLevel,
+            accuracyPercent: accuracy.round(),
+            correctCount: _firstTryCorrectCount,
+            totalCount: _roundsPerSession,
+            startedAt: _levelStartedAt,
           ),
         ],
       ),

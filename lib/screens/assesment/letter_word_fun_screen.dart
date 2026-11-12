@@ -2278,11 +2278,13 @@ Widget _buildBreakdownItem({
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF4B5563))),
+          Expanded(
+            child: Text(label,
+                style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4B5563))),
+          ),
           Text('$correct/$total',
               style: const TextStyle(
                   fontSize: 14,
@@ -2343,7 +2345,10 @@ Future<void> _downloadPDFReport() async {
       history:      historyData,
     );
 
-    await reportService.downloadReport(pdfBytes, _childName ?? 'student');
+    final saved = await reportService.downloadReport(pdfBytes, _childName ?? 'student');
+    if (saved != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved)));
+    }
   } catch (e) {
     debugPrint('Error generating report: $e');
     if (mounted) {

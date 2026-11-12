@@ -44,6 +44,7 @@ import 'monster_names_data.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../widgets/activity_result_report.dart';
 
 /// Judges whether a transcribed utterance is a correct reading of a
 /// nonsense word. Compares full canonicalized words (vowels included) with
@@ -279,6 +280,7 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
   List<MonsterWord> _words = [];
   int _currentIndex = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   DateTime? _wordShownAt;
 
   // Mastery tallies for the tiered advance rule.
@@ -412,6 +414,7 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
   // ── Level flow ────────────────────────────────────────────────
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     if (level > _unlockedLevel || _childId == null || _activityId == null) {
       return;
     }
@@ -931,7 +934,13 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(title, style: gameFont(size: 22, weight: FontWeight.w700)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: gameFont(size: 22, weight: FontWeight.w700)),
+            ),
+          ),
         ],
       ),
     );
@@ -1278,7 +1287,32 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
                           child: Text('Back to Levels',
                               style: gameFont(size: 15, color: const Color(0xFF6B7280))),
                         ),
+                      ] else ...[
+                        const SizedBox(height: 28),
+                        ElevatedButton(
+                          onPressed: () => setState(() {
+                            _selectedLevel = null;
+                            _phase = _Phase.levelSelect;
+                            context.read<CompanionController>().updateScreenContext({
+                              'screen': 'monster_names_level_select', // change per game
+                              'description': 'Child is choosing a level, no round started yet.',
+                            });
+                          }),
+                          child: Text('Back to Levels',
+                              style: gameFont(size: 16, weight: FontWeight.w700, color: Colors.white)),
+                        ),
                       ],
+                      const SizedBox(height: 24),
+                      ActivityResultReport(
+                        key: ValueKey(_sessionId),
+                        sessionId: _sessionId,
+                        activityName: 'Monster Names',
+                        levelNumber: _selectedLevel,
+                        accuracyPercent: _accuracyPercent,
+                        correctCount: _independentCount,
+                        totalCount: _words.length,
+                        startedAt: _levelStartedAt,
+                      ),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -1295,11 +1329,8 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
           'You scored $_accuracyPercent% independent accuracy on Level $_selectedLevel.',
           pointsEarned: _independentCount * 10,
           onClose: () {
-            setState(() {
-              _showSuccessModal = false;
-              _selectedLevel = null;
-              _phase = _Phase.levelSelect;
-            });
+            // Stay on the results so the report can be read.
+            setState(() => _showSuccessModal = false);
           },
         ),
       ],

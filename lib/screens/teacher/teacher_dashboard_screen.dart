@@ -16,6 +16,10 @@ import '../../services/messaging_service.dart';
 import '../../services/parent_profile_service.dart';
 import '../shared/chat_room_screen.dart';
 import '../../theme/themed_colors.dart';
+import '../../services/activity_report.dart';
+import '../../services/assignment_report_notifier.dart';
+import '../../widgets/report_download_button.dart';
+import '../../services/session_report_loader.dart';
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
 class _Student {
@@ -113,6 +117,9 @@ class _Notification {
   final String time;
   final bool read;
 
+  /// The full activity report of an "assignment completed" notification.
+  final ActivityReportData? report;
+
   const _Notification({
     required this.id,
     required this.type,
@@ -120,6 +127,7 @@ class _Notification {
     required this.message,
     required this.time,
     required this.read,
+    this.report,
   });
 }
 
@@ -610,6 +618,19 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           final childName = n.metadata['child_name'] as String? ?? 'A student';
           final assessType = n.metadata['assessment_type'] as String? ?? 'an assessment';
           final score = n.metadata['score'];
+          if (n.type == AssignmentReportNotifier.type) {
+            final report = ActivityReportData.tryFromJson(n.metadata['report']);
+            final title = report?.assignment?.title ?? report?.activityName ?? 'an assignment';
+            return _Notification(
+              id: e.key + 1,
+              type: n.type,
+              student: childName,
+              message: 'completed "$title" · ${n.body}',
+              time: n.relativeTime,
+              read: n.isRead,
+              report: report,
+            );
+          }
           return _Notification(
             id: e.key + 1,
             type: n.type == 'assessment_complete' ? 'achievement' : n.type,
@@ -1147,11 +1168,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           // Legend
           Divider(color: ThemedColors.line(const Color(0xFFF3F4F6))),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 24,
+            runSpacing: 8,
             children: [
               _buildDotLegend(ThemedColors.bg(const Color(0xFF8B5CF6)), 'On Track (60%+)'),
-              const SizedBox(width: 24),
               _buildDotLegend(ThemedColors.bg(const Color(0xFFFB923C)), 'Needs Attention (<60%)'),
             ],
           ),
@@ -1178,6 +1200,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
 
   Widget _buildDotLegend(Color color, String label) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
@@ -1244,7 +1267,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   }
 
   Widget _buildNotificationItem(_Notification n) {
-    final emoji = n.type == 'achievement' ? '🏆' : n.type == 'alert' ? '⚠️' : '💬';
+    final emoji = n.type == 'achievement'
+        ? '🏆'
+        : n.type == 'alert'
+            ? '⚠️'
+            : n.type == AssignmentReportNotifier.type
+                ? '📋'
+                : '💬';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -1262,8 +1291,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                RichText(
-                  text: TextSpan(
+                // Text.rich (not RichText) so the chosen font and text size apply.
+                Text.rich(
+                  TextSpan(
                     style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF333333)), fontWeight: FontWeight.w600),
                     children: [
                       TextSpan(text: n.student, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1273,6 +1303,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(n.time, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                if (n.report != null) ...[
+                  const SizedBox(height: 8),
+                  ReportActions(report: n.report!),
+                ],
               ],
             ),
           ),
@@ -1313,7 +1347,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           children: [
             Text(emoji, style: const TextStyle(fontSize: 18)),
             const SizedBox(width: 10),
-            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textColor)),
+            Expanded(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textColor))),
           ],
         ),
       ),
@@ -1339,7 +1373,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 child: const Center(child: Text('🤖', style: TextStyle(fontSize: 20))),
               ),
               const SizedBox(width: 10),
-              Text('AI Smart Tip of the Day', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF78350F)))),
+              Expanded(child: Text('AI Smart Tip of the Day', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF78350F))))),
             ],
           ),
           const SizedBox(height: 10),
@@ -1875,7 +1909,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   Icon(Icons.people_outline, size: 14, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                   const SizedBox(width: 4),
-                  Text(_isWholeClass(batch) ? (_currentClass?.name ?? 'Whole class') : batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                  Flexible(child: Text(_isWholeClass(batch) ? (_currentClass?.name ?? 'Whole class') : batch.students, style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280))))),
                 ],
               ),
               Row(
@@ -2689,7 +2723,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
   }
 
   Widget _buildFullNotificationItem(_Notification n) {
-    final emoji = n.type == 'achievement' ? '🏆' : n.type == 'alert' ? '⚠️' : '💬';
+    final emoji = n.type == 'achievement'
+        ? '🏆'
+        : n.type == 'alert'
+            ? '⚠️'
+            : n.type == AssignmentReportNotifier.type
+                ? '📋'
+                : '💬';
     final isReplying = _replyingToNotification == n.id;
 
     return Container(
@@ -2712,8 +2752,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RichText(
-                      text: TextSpan(
+                    // Text.rich (not RichText) so the chosen font and text size apply.
+                    Text.rich(
+                      TextSpan(
                         style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF333333)), fontWeight: FontWeight.w600),
                         children: [
                           TextSpan(text: n.student, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -2738,7 +2779,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           // Action buttons
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
+              if (n.report != null) ReportActions(report: n.report!),
               if (n.type == 'message')
                 GestureDetector(
                   onTap: () => setState(() => _replyingToNotification = n.id),
@@ -3140,7 +3183,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(Icons.chat_bubble_outline, color: ThemedColors.fg(Colors.white), size: 16),
                           const SizedBox(width: 6),
-                          Text('Message Parent', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
+                          Flexible(child: Text('Message Parent', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white)))),
                         ]),
                       ),
                     ),
@@ -3155,7 +3198,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(Icons.add, color: ThemedColors.fg(Colors.white), size: 16),
                           const SizedBox(width: 6),
-                          Text('Assign Task', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white))),
+                          Flexible(child: Text('Assign Task', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(Colors.white)))),
                         ]),
                       ),
                     ),
@@ -3267,7 +3310,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 children: [
                   Icon(Icons.auto_awesome, color: ThemedColors.fg(const Color(0xFFF59E0B)), size: 18),
                   const SizedBox(width: 8),
-                  Text('Dyssist AI Analysis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF92400E)))),
+                  Expanded(child: Text('Dyssist AI Analysis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF92400E))))),
                 ],
               ),
               const SizedBox(height: 12),
@@ -3309,7 +3352,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 for (final (i, r) in _recent.indexed) ...[
                   if (i > 0) const SizedBox(height: 8),
                   _buildActivityItem(i.isEven ? '🎯' : '✨', r.activityName,
-                      r.accuracy == null ? '–' : '${r.accuracy}%', _ago(r.completedAt)),
+                      r.accuracy == null ? '–' : '${r.accuracy}%', _ago(r.completedAt),
+                      sessionId: r.sessionId, childName: _profileStudent?.name),
                 ],
             ],
           ),
@@ -3326,7 +3370,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Active Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Expanded(child: Text('Active Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3C7)), borderRadius: BorderRadius.circular(20)),
@@ -3368,7 +3412,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(subject, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF374151)))),
+              Expanded(child: Text(subject, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ThemedColors.fg(const Color(0xFF374151))))),
               RichText(
                 text: TextSpan(
                   children: [
@@ -3410,7 +3454,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     );
   }
 
-  Widget _buildActivityItem(String emoji, String title, String score, String time) {
+  Widget _buildActivityItem(String emoji, String title, String score, String time,
+      {String? sessionId, String? childName}) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF9FAFB)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
@@ -3436,6 +3481,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFA5B4FC)), borderRadius: BorderRadius.circular(20)),
             child: Text(score, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
           ),
+          // Full report for this game, on the right of each activity.
+          if (sessionId != null)
+            ReportActions.load(
+              loader: () => SessionReportLoader.load(sessionId, childName: childName),
+            ),
         ],
       ),
     );
@@ -3488,7 +3538,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     child: Icon(Icons.arrow_back, color: ThemedColors.fg(const Color(0xFF6B7280)), size: 26),
                   ),
                   const SizedBox(width: 12),
-                  Text('Messages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                  Expanded(child: Text('Messages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))))),
                 ],
               ),
             ),
@@ -3586,7 +3636,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('My Classes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                        const Expanded(child: Text('My Classes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
                         GestureDetector(
                           onTap: () => setState(() => _showSidebar = false),
                           child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280))),
@@ -3802,18 +3852,19 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 10,
+                    runSpacing: 10,
                     children: [
                       GestureDetector(
                         onTap: () => setState(() => _showMessageModal = false),
                         child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)), child: Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6B7280))))),
                       ),
-                      const SizedBox(width: 10),
                       GestureDetector(
                         onTap: () => setState(() => _showMessageModal = false),
                         child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFDBEAFE)), borderRadius: BorderRadius.circular(14), border: Border.all(color: ThemedColors.line(const Color(0xFFBFDBFE)), width: 2)),
-                          child: Row(children: [
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
                             Icon(Icons.send, size: 14, color: ThemedColors.fg(const Color(0xFF1E40AF))),
                             const SizedBox(width: 6),
                             Text('Send Message', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF1E40AF)))),
@@ -3852,7 +3903,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Assign Badge ⭐', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                      Expanded(child: Text('Assign Badge ⭐', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333))))),
                       GestureDetector(onTap: () => setState(() => _showBadgeModal = null), child: Icon(Icons.close, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ],
                   ),

@@ -176,45 +176,54 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
   // ─── DESKTOP ──────────────────────────────────────────────────────────────
 
   Widget _buildDesktop() {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          _buildHeader(),
-          const SizedBox(height: 48),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(_roles.length, (i) {
-              return TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: Duration(milliseconds: 400 + i * 100),
-                curve: Curves.easeOut,
-                builder: (context, value, child) => Opacity(
-                  opacity: value,
-                  child: Transform.translate(
-                    offset: Offset(0, 20 * (1 - value)),
-                    child: child,
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 48),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  runSpacing: 24,
+                  children: List.generate(_roles.length, (i) {
+                    return TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Duration(milliseconds: 400 + i * 100),
+                      curve: Curves.easeOut,
+                      builder: (context, value, child) => Opacity(
+                        opacity: value,
+                        child: Transform.translate(
+                          offset: Offset(0, 20 * (1 - value)),
+                          child: child,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: SizedBox(
+                          width: 200,
+                          child: _DesktopRoleCard(
+                            role: _roles[i],
+                            onTap: () => widget.onRoleSelect(_roles[i].id),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: SizedBox(
-                    width: 200,
-                    child: _DesktopRoleCard(
-                      role: _roles[i],
-                      onTap: () => widget.onRoleSelect(_roles[i].id),
-                    ),
-                  ),
+                const SizedBox(height: 32),
+                const Text(
+                  'New here? Click on any role to get started!',
+                  style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 16),
                 ),
-              );
-            }),
+              ],
+            ),
           ),
-          const SizedBox(height: 32),
-          const Text(
-            'New here? Click on any role to get started!',
-            style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 16),
-          ),
-        ],
+        ),
       ),
     );
   }

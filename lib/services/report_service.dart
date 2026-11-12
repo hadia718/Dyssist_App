@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'assessment_models.dart'; // ← replace assessment_service import
 import 'package:flutter/foundation.dart';
 import 'writing_api_service.dart';
+import 'report_saver.dart';
 
 class ReportService {
   Future<Uint8List> generateReport({
@@ -865,15 +865,12 @@ class ReportService {
     ]);
   }
 
-  Future<void> downloadReport(Uint8List pdfBytes, String childName) async {
+  /// Saves the PDF as a file (see ReportSaver); returns a message to show,
+  /// or null if the user cancelled.
+  Future<String?> downloadReport(Uint8List pdfBytes, String childName) async {
     final filename =
         'dyssist_report_${childName.toLowerCase().replaceAll(' ', '_')}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-
-    if (kIsWeb) {
-      await Printing.layoutPdf(onLayout: (_) async => pdfBytes);
-    } else {
-      await Printing.sharePdf(bytes: pdfBytes, filename: filename);
-    }
+    return ReportSaver.save(pdfBytes, filename);
   }
 
   Future<Uint8List> generateFunReport({

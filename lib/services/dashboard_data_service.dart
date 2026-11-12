@@ -161,6 +161,9 @@ class DashboardDataService {
         final s = Map<String, dynamic>.from(raw);
         all.add({
           'kind': 'assessment',
+          // id + source let the history download this assessment's report.
+          'id': s['id'],
+          'source': 'assessment_sessions',
           'task_category': 'Sound Games Assessment',
           'total_score': s['total_score'],
           'session_duration_ms': s['session_duration_ms'],
@@ -182,6 +185,8 @@ class DashboardDataService {
         final w = Map<String, dynamic>.from(raw);
         all.add({
           'kind': 'assessment',
+          'id': w['id'],
+          'source': 'writing_assessments',
           'task_category': 'Writing Quest',
           'total_score': null,
           'risk_level': w['risk_level'],
@@ -208,6 +213,8 @@ class DashboardDataService {
         final p = Map<String, dynamic>.from(raw);
         all.add({
           'kind': 'assessment',
+          'id': p['id'],
+          'source': 'phonics_assessment_results',
           'task_category': 'Reading Fun',
           'total_score': p['accuracy_percent'],
           'session_duration_ms': p['session_duration_ms'],
@@ -226,6 +233,8 @@ class DashboardDataService {
           final r = Map<String, dynamic>.from(raw);
           all.add({
             'kind': 'assessment',
+            'id': r['id'],
+            'source': table,
             'task_category': 'Quick Naming',
             'total_score': r['ran_score'],
             'session_duration_ms': ((r['naming_time_s'] as num?)?.toDouble() ?? 0) * 1000,

@@ -131,64 +131,72 @@ class _FtueScreenState extends State<FtueScreen> {
   // Single carousel slide
   Widget _buildSlide(int index) {
     final slide = _slides[index];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 64, 24, 24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Emoji circle (mirrors the colored circle with big emoji)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            width: 192,
-            height: 192,
-            decoration: BoxDecoration(
-              color: slide['color'] as Color,
-              shape: BoxShape.circle,
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 64, 24, 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Emoji circle (mirrors the colored circle with big emoji)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  width: 192,
+                  height: 192,
+                  decoration: BoxDecoration(
+                    color: slide['color'] as Color,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      slide['emoji'] as String,
+                      style: const TextStyle(fontSize: 80),
+                    ),
+                  ),
+                )
+                    .animate(key: ValueKey('emoji-$index'))
+                    .fadeIn(duration: 400.ms)
+                    .slideY(begin: 0.2, duration: 400.ms, curve: Curves.easeOut),
+      
+                const SizedBox(height: 32),
+      
+                // Title
+                Text(
+                  slide['title'] as String,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Nunito',
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF333333),
+                    height: 1.2,
+                  ),
+                )
+                    .animate(key: ValueKey('title-$index'))
+                    .fadeIn(duration: 400.ms, delay: 100.ms),
+      
+                const SizedBox(height: 16),
+      
+                // Description
+                Text(
+                  slide['description'] as String,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Nunito',
+                    fontSize: 16,
+                    color: Color(0xFF6B7280),
+                    height: 1.6,
+                  ),
+                )
+                    .animate(key: ValueKey('desc-$index'))
+                    .fadeIn(duration: 400.ms, delay: 150.ms),
+              ],
             ),
-            child: Center(
-              child: Text(
-                slide['emoji'] as String,
-                style: const TextStyle(fontSize: 80),
-              ),
-            ),
-          )
-              .animate(key: ValueKey('emoji-$index'))
-              .fadeIn(duration: 400.ms)
-              .slideY(begin: 0.2, duration: 400.ms, curve: Curves.easeOut),
-
-          const SizedBox(height: 32),
-
-          // Title
-          Text(
-            slide['title'] as String,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Nunito',
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF333333),
-              height: 1.2,
-            ),
-          )
-              .animate(key: ValueKey('title-$index'))
-              .fadeIn(duration: 400.ms, delay: 100.ms),
-
-          const SizedBox(height: 16),
-
-          // Description
-          Text(
-            slide['description'] as String,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Nunito',
-              fontSize: 16,
-              color: Color(0xFF6B7280),
-              height: 1.6,
-            ),
-          )
-              .animate(key: ValueKey('desc-$index'))
-              .fadeIn(duration: 400.ms, delay: 150.ms),
-        ],
+          ),
+        ),
       ),
     );
   }

@@ -162,8 +162,9 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
 
   Widget _buildTopBar(BuildContext context) {
     return Container(
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // Grows with the text instead of clipping it.
+      constraints: const BoxConstraints(minHeight: 72),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: ThemedColors.bg(Colors.white),
         border: Border(bottom: BorderSide(color: ThemedColors.line(const Color(0xFFE5E7EB)))),
@@ -252,8 +253,9 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                   color: ThemedColors.fg(const Color(0xFF333333))),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
               children: [
                 Text('60% Complete',
                     style: TextStyle(
@@ -393,9 +395,11 @@ class _AssignmentDetailsScreenState extends State<AssignmentDetailsScreen> {
                 Icon(Icons.access_time,
                     size: 16, color: ThemedColors.fg(const Color(0xFF9CA3AF))),
                 const SizedBox(width: 4),
-                Text(a.estimatedTime,
-                    style: TextStyle(
-                        fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
+                Expanded(
+                  child: Text(a.estimatedTime,
+                      style: TextStyle(
+                          fontSize: 13, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
+                ),
               ],
             ),
 

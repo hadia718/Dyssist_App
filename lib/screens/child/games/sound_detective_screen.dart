@@ -32,6 +32,7 @@ import '../../../theme/app_theme.dart';
 import '../../../widgets/sound_detective_evidence_board.dart';
 import '../../../widgets/sound_detective_tools_widget.dart';
 import '../../../widgets/sound_detective_background.dart';
+import '../../../widgets/activity_result_report.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // SCORING CONFIG — straight from design doc Section 4
@@ -161,6 +162,7 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
   int _itemIndex = 0;
   int _correctCount = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   final Map<String, _Tally> _tallies = {};
 
   bool _isPlaying = false;
@@ -227,6 +229,7 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
   }
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     setState(() {
       _activeLevel = level;
       _loadingItems = true;
@@ -1143,6 +1146,16 @@ String _mapSdSkillTag(String tag) {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 24),
+              ActivityResultReport(
+                key: ValueKey(_sessionId),
+                sessionId: _sessionId,
+                activityName: 'Sound Detective',
+                levelNumber: _activeLevel,
+                correctCount: _correctCount,
+                totalCount: _items.length,
+                startedAt: _levelStartedAt,
               ),
             ],
           ),

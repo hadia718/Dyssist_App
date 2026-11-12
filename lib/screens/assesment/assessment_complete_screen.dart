@@ -82,7 +82,10 @@ class _AssessmentCompleteScreenState
         results: widget.results!,
         questions: widget.questions!,
       );
-      await reportService.downloadReport(bytes, widget.childName);
+      final saved = await reportService.downloadReport(bytes, widget.childName);
+      if (saved != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved)));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -238,11 +241,13 @@ class _AssessmentCompleteScreenState
                                 mainAxisAlignment:
                                 MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    _catLabel(e.key),
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Color(0xFF6B7280)),
+                                  Expanded(
+                                    child: Text(
+                                      _catLabel(e.key),
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Color(0xFF6B7280)),
+                                    ),
                                   ),
                                   Text(
                                     '${data['correct']}/${data['total']}',

@@ -35,6 +35,8 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'windows_dictation.dart';
+
 /// Why listening stopped, so the screen can say something useful.
 enum SttStopReason {
   /// The child tapped the mic to stop.
@@ -64,6 +66,14 @@ enum SttIssue {
 
 class SttService {
   final SpeechToText _speech = SpeechToText();
+
+  static bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  /// On Windows speech_to_text's plugin never delivers results, so speech is
+  /// recorded and transcribed by the Dyssist API instead — see
+  /// windows_dictation.dart.
+  final WindowsDictation? _windows = _isWindows ? WindowsDictation() : null;
 
   /// The in-flight or completed init. Kept so that a tap arriving while the
   /// warm-up is still running waits for that same call instead of reading a
@@ -146,6 +156,10 @@ class SttService {
   /// Sets up the platform recogniser. Safe to call repeatedly and from more
   /// than one place at once; the real work happens once.
   Future<bool> init() {
+    if (_windows != null) {
+      _available = true;
+      return Future.value(true);
+    }
     return _initFuture ??= _doInit();
   }
 
@@ -197,6 +211,7 @@ class SttService {
 
   /// True if the microphone has already been granted, without prompting.
   Future<bool> get hasPermission async {
+    if (_windows != null) return true;
     try {
       return await _speech.hasPermission;
     } catch (_) {
@@ -227,7 +242,43 @@ class SttService {
     _pendingInterim = '';
     _gotFinalThisSession = false;
 
+    final windows = _windows;
+    if (windows != null) {
+      await _startWindows(windows, localeId ?? _localeId);
+      return;
+    }
+
     await _openSession();
+  }
+
+  /// Windows records one continuous session until stop. Interim segments are
+  /// only a "…" placeholder while a phrase is transcribed, so nothing is kept
+  /// as pending text; finished phrases can still arrive after stop.
+  Future<void> _startWindows(WindowsDictation windows, String? localeId) async {
+    windows
+      ..onReady = () {
+        if (!_wantListening || _notifiedStart) return;
+        _notifiedStart = true;
+        onListeningStarted?.call();
+      }
+      ..onSegment = (text, isFinal) {
+        final trimmed = text.trim();
+        if (trimmed.isEmpty || (!isFinal && !_wantListening)) return;
+        onSegment?.call(trimmed, isFinal);
+      }
+      ..onLevel = (level) {
+        onLevel?.call(level);
+      }
+      ..onFailed = (message) {
+        if (!_wantListening) return;
+        final issue =
+            message == 'audio' ? SttIssue.noMicrophone : SttIssue.network;
+        _pendingInterim = '';
+        _finish(SttStopReason.error);
+        unawaited(windows.stop());
+        onError?.call(_messageFor(issue), issue);
+      };
+    await windows.start(localeId: localeId);
   }
 
   /// Opens one platform listen session. Returns false if it couldn't start.
@@ -282,6 +333,12 @@ class SttService {
     _flushInterim();
     _finish(SttStopReason.user);
 
+    final windows = _windows;
+    if (windows != null) {
+      await windows.stop();
+      return;
+    }
+
     try {
       await _speech.stop();
     } catch (e) {
@@ -295,6 +352,12 @@ class SttService {
     // cancel(), unlike stop(), is meant to throw the in-flight result away.
     _pendingInterim = '';
     _finish(SttStopReason.user);
+
+    final windows = _windows;
+    if (windows != null) {
+      await windows.stop();
+      return;
+    }
 
     try {
       await _speech.cancel();
@@ -466,6 +529,11 @@ class SttService {
     onListeningStopped = null;
     onNothingHeard = null;
     onError = null;
+    final windows = _windows;
+    if (windows != null) {
+      windows.stop();
+      return;
+    }
     try {
       _speech.cancel();
     } catch (_) {
@@ -473,3 +541,4 @@ class SttService {
     }
   }
 }
+

@@ -8,6 +8,7 @@ import '../services/teacher_assignment_service.dart';
 import 'recommendation_card.dart';
 
 import '../theme/themed_colors.dart';
+import 'shrink_to_fit.dart';
 
 // ─── Filter ───────────────────────────────────────────────────────────────────
 
@@ -439,14 +440,16 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(fontSize: 11, color: labelColor)),
-          Text(value,
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: textColor)),
-        ],
+      child: ShrinkToFit(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: TextStyle(fontSize: 11, color: labelColor)),
+            Text(value,
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: textColor)),
+          ],
+        ),
       ),
     );
   }

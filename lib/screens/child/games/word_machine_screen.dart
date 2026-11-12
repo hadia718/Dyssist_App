@@ -31,6 +31,7 @@ import 'word_machine_data.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
 import '../../../theme/app_theme.dart' show AppNav;
+import '../../../widgets/activity_result_report.dart';
 
 /// The wizard's tower at the end of the road — reached once all three levels
 /// of word-magic are mastered. The traveller is the same Girl Knight from
@@ -87,6 +88,7 @@ class _WordMachineScreenState extends State<WordMachineScreen>
   List<MachineWord> _round = [];
   int _index = 0;
   String? _sessionId;
+  DateTime? _levelStartedAt;
   DateTime? _wordShownAt;
 
   // Per-word working state
@@ -206,6 +208,7 @@ class _WordMachineScreenState extends State<WordMachineScreen>
   MachineWord get _word => _round[_index];
 
   Future<void> _startLevel(int level) async {
+    _levelStartedAt = DateTime.now();
     if (level > _unlockedLevel || _childId == null || _activityId == null) {
       return;
     }
@@ -1383,6 +1386,17 @@ class _WordMachineScreenState extends State<WordMachineScreen>
                           ],
                         ),
                         const SizedBox(height: 24),
+                        ActivityResultReport(
+                          key: ValueKey(_sessionId),
+                          sessionId: _sessionId,
+                          activityName: 'Word Machine',
+                          levelNumber: _selectedLevel,
+                          accuracyPercent: _accuracyPercent,
+                          correctCount: _independentCount,
+                          totalCount: _round.length,
+                          startedAt: _levelStartedAt,
+                        ),
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),
@@ -1399,15 +1413,9 @@ class _WordMachineScreenState extends State<WordMachineScreen>
           'You joined $_accuracyPercent% of the words all by yourself on Level $_selectedLevel.',
           pointsEarned: _independentCount * 10,
           onClose: () {
-            setState(() {
-              _showSuccessModal = false;
-              _selectedLevel = null;
-              _phase = _Phase.levelSelect;
-              context.read<CompanionController>().updateScreenContext({
-                'screen': 'word_machine_level_select', // change per game
-                'description': 'Child is choosing a level, no round started yet.',
-              });
-            });
+            // Stay on the results so the report can be read; the
+            // buttons above lead back to the levels.
+            setState(() => _showSuccessModal = false);
           },
         ),
       ],

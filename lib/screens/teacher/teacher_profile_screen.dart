@@ -196,20 +196,28 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   }
 
   Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline, size: 40, color: ThemedColors.fg(Color(0xFFEF4444))),
-            const SizedBox(height: 12),
-            Text(_loadError ?? 'Something went wrong',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
-            const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Try again')),
-          ],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.error_outline, size: 40, color: ThemedColors.fg(Color(0xFFEF4444))),
+                  const SizedBox(height: 12),
+                  Text(_loadError ?? 'Something went wrong',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: ThemedColors.fg(Color(0xFF6B7280)))),
+                  const SizedBox(height: 16),
+                  ElevatedButton(onPressed: _load, child: const Text('Try again')),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
