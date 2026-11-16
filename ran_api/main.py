@@ -1403,7 +1403,22 @@ def child_recent_activity(child_id: str, limit: int = 5,
     teacher) — the same list as the teacher's Student Details page."""
     try:
         return assignments.child_recent_activity(
-            _bearer(authorization), child_id, max(1, min(limit, 50)))
+            _bearer(authorization), child_id, max(1, min(limit, 1000)))
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/child/{child_id}/assessments")
+def child_assessments(child_id: str, limit: int = 1000,
+                      authorization: str | None = Header(default=None)):
+    """Every finished assessment of a child, for the child's parent or a
+    linked teacher (the tables' own rules only let the parent read them)."""
+    try:
+        return assignments.child_assessments(
+            _bearer(authorization), child_id, max(1, min(limit, 1000)))
     except assignments.AuthError as e:
         raise HTTPException(status_code=403, detail=str(e))
     except Exception as e:

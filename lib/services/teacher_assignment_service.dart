@@ -527,6 +527,27 @@ class TeacherAssignmentService {
     return null;
   }
 
+  /// Every finished assessment of a child, newest first, read by the server
+  /// (the tables only let the parent read them directly). Same row shape as
+  /// DashboardDataService.getChildActivityHistory's assessment rows. Null
+  /// when the server could not be reached.
+  static Future<List<Map<String, dynamic>>?> childAssessments(String childId, {int limit = 1000}) async {
+    try {
+      final r = await http
+          .get(_uri('/child/$childId/assessments?limit=$limit'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return [
+          for (final j in jsonDecode(r.body) as List) Map<String, dynamic>.from(j as Map),
+        ];
+      }
+      debugPrint('[TeacherAssignments] child assessments: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] child assessments failed: $e');
+    }
+    return null;
+  }
+
   /// One finished game session with its answers, for the teacher's report
   /// download: `{session, attempts, child_name}`. Null on any failure.
   static Future<Map<String, dynamic>?> sessionReport(String sessionId) async {

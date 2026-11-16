@@ -249,7 +249,27 @@ class SessionReportLoader {
     final score = (row['total_score'] as num?)?.round();
 
     var attempts = <ReportAttempt>[];
-    if (row['source'] == 'assessment_sessions' && row['id'] != null) {
+    // Answers the server already sent (a teacher can't read them directly).
+    final sent = row['answers'];
+    if (sent is List && sent.isNotEmpty) {
+      attempts = [
+        for (final r in sent.whereType<Map>())
+          ReportAttempt(
+            skill: _soundCategories[r['task_category']] ?? '${r['task_category'] ?? 'General'}',
+            target: () {
+              if (r['instruction_text'] == null) return 'Question ${r['question_id'] ?? ''}'.trim();
+              final answer = r['correct_answer']?.toString();
+              return '${r['instruction_text']}'
+                  '${answer == null || answer.isEmpty ? '' : ' (answer: $answer)'}';
+            }(),
+            answer: '${r['child_answer'] ?? ''}',
+            correct: r['is_correct'] == true,
+            responseMs: (r['response_time_ms'] as num?)?.toInt() ?? 0,
+            usedHint: false,
+          ),
+      ];
+    }
+    if (attempts.isEmpty && row['source'] == 'assessment_sessions' && row['id'] != null) {
       try {
         final results = List<Map<String, dynamic>>.from(await supabase
             .from('assessment_results')
