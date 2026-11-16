@@ -203,8 +203,12 @@ class SessionReportLoader {
       fallbackCorrect: (session['correct_count'] as num?)?.toInt(),
       fallbackTotal: (session['total_rounds'] as num?)?.toInt(),
       startedAt: DateTime.tryParse('${session['started_at']}')?.toLocal(),
-      completedAt:
-          DateTime.tryParse('${session['completed_at']}')?.toLocal() ?? DateTime.now(),
+      completedAt: DateTime.tryParse('${session['completed_at']}')?.toLocal() ??
+          DateTime.tryParse('${session['started_at']}')?.toLocal() ??
+          DateTime.now(),
+      notes: session['completed_at'] == null
+          ? const ['This game was not finished — the result covers the answers given before leaving.']
+          : const [],
       sessionId: session['id']?.toString(),
       attempts: [
         for (final r in attempts)

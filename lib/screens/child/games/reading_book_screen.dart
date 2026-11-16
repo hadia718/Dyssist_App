@@ -25,6 +25,7 @@
 //  • Finishing shows one closing page: "The End", the book settling onto
 //    the shelf, and two plain choices. No score, no stars, no praise for
 //    performance.
+import '../../../services/word_audio_service.dart';
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -148,7 +149,9 @@ class _ReadingBookScreenState extends State<ReadingBookScreen> {
     () async {
       try {
         await _wordPlayer.stop();
+        await WordAudioService.applySpeed(_wordPlayer);
         await _wordPlayer.play(UrlSource(url));
+        await WordAudioService.applySpeed(_wordPlayer);
       } catch (e) {
         debugPrint('Reading Time word audio error: $e');
       }

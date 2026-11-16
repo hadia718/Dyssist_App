@@ -172,8 +172,11 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     if (childId.isNotEmpty) {
       final prefs = await ChildPreferencesService.load(childId);
       await WordAudioService.setVolume(prefs.effectsVolume);
+      // Speed comes from Audio Settings (the same three speeds as the
+      // Text to Speech tool).
+      await AccessibilityProvider.instance.enterChildMode(childId);
       TtsService.applyChildPreferences(
-        rate: prefs.ttsRate,
+        rate: AccessibilityProvider.instance.childPrefs.ttsRate,
         volume: prefs.effectsVolume,
       );
     }

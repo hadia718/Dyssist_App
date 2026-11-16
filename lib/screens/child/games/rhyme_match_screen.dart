@@ -1,5 +1,6 @@
 // lib/screens/child/games/rhyme_match_screen.dart
 
+import '../../../services/word_audio_service.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -434,7 +435,9 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
 
     setState(() => _isPlayingAudio = true);
     try {
+      await WordAudioService.applySpeed(_audioPlayer);
       await _audioPlayer.play(UrlSource(currentTarget.audioUrl!));
+      await WordAudioService.applySpeed(_audioPlayer);
       _audioPlayer.onPlayerComplete.first.then((_) {
         if (mounted) setState(() => _isPlayingAudio = false);
       });

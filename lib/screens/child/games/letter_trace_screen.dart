@@ -74,6 +74,7 @@
 // Level 1 is testable; anything else without real data is simply left out
 // of that level's pool (see LetterTraceStorageService).
 
+import '../../../services/word_audio_service.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -838,7 +839,9 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     if (cell.audioUrl == null) return;
     try {
       await _voicePlayer.stop();
+      await WordAudioService.applySpeed(_voicePlayer);
       await _voicePlayer.play(UrlSource(cell.audioUrl!));
+      await WordAudioService.applySpeed(_voicePlayer);
     } catch (_) {
       // Audio may not be generated yet for freshly-added content (see the
       // word-bank developer instructions) — fail silently, never block play.

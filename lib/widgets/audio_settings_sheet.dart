@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
 import '../providers/accessibility_provider.dart';
-import '../services/word_audio_service.dart';
 import '../services/tts_service.dart';
 
 import '../theme/themed_colors.dart';
+
+/// The child's read-aloud settings: the same voice and speed choices as the
+/// Text to Speech tool, saved with the child's settings.
 class AudioSettingsSheet extends StatefulWidget {
   final VoidCallback onBack;
 
@@ -15,129 +16,222 @@ class AudioSettingsSheet extends StatefulWidget {
 }
 
 class _AudioSettingsSheetState extends State<AudioSettingsSheet> {
-  late double backgroundMusic;
-  late double soundEffects;
-  late double readingSpeed;
+  late TtsGender _gender;
+  late String _speed;
   bool _saving = false;
+
+  // (value, icon, label, caption)
+  static const _voices = [
+    (TtsGender.female, Icons.woman_rounded, 'Female', 'Soft voice'),
+    (TtsGender.male, Icons.man_rounded, 'Male', 'Deep voice'),
+  ];
+
+  static const _speeds = [
+    ('slow', Icons.hourglass_bottom_rounded, 'Slow', 'Easy to follow'),
+    ('normal', Icons.directions_walk_rounded, 'Normal', 'Everyday pace'),
+    ('fast', Icons.directions_run_rounded, 'Fast', 'Quick reading'),
+  ];
+
+  static const _speedValue = {'slow': 0.0, 'normal': 0.5, 'fast': 1.0};
+
+  static const _purple = Color(0xFF8B5CF6);
+  static const _pink = Color(0xFFEC4899);
+  static const _indigo = Color(0xFF6366F1);
+
+  final _preview = TtsService();
 
   @override
   void initState() {
     super.initState();
     final prefs = AccessibilityProvider.instance.childPrefs;
-backgroundMusic = prefs.musicVolume * 100;
-soundEffects = prefs.sfxVolume * 100;
-readingSpeed = prefs.readingSpeed * 100;
+    _gender = prefs.voiceGender == 'male' ? TtsGender.male : TtsGender.female;
+    _speed = prefs.speedStep;
   }
 
-  String get readingSpeedLabel {
-    if (readingSpeed < 33) return 'Slow';
-    if (readingSpeed < 66) return 'Normal';
-    return 'Fast';
+  @override
+  void dispose() {
+    _preview.stop();
+    super.dispose();
+  }
+
+  double get _rate => switch (_speed) {
+        'slow' => TtsRate.slow,
+        'fast' => TtsRate.fast,
+        _ => TtsRate.normal,
+      };
+
+  /// Lets the child hear the choice straight away.
+  Future<void> _sample() async {
+    try {
+      await _preview.stop();
+      await _preview.configure(gender: _gender, rate: _rate);
+      await _preview.speak('Hello! This is how I will read to you.');
+    } catch (e) {
+      debugPrint('[AudioSettings] preview failed: $e');
+    }
   }
 
   Future<void> handleSave() async {
     if (_saving) return;
     setState(() => _saving = true);
+    final current = AccessibilityProvider.instance.childPrefs;
     final saved = await AccessibilityProvider.instance.saveChildAudio(
-    AccessibilityPrefs(
-    musicVolume: backgroundMusic / 100,
-    sfxVolume: soundEffects / 100,
-    readingSpeed: readingSpeed / 100,
-    ),
+      current.copyWith(
+        readingSpeed: _speedValue[_speed],
+        voiceGender: _gender == TtsGender.male ? 'male' : 'female',
+      ),
     );
 
-    // Apply to the live audio engines so the change is heard immediately.
-    final effectsVolume = soundEffects / 100;
-    final ttsRate = readingSpeed < 33 ? 0.30 : (readingSpeed < 66 ? 0.50 : 0.75);
-    await WordAudioService.setVolume(effectsVolume);
-    TtsService.applyChildPreferences(rate: ttsRate, volume: effectsVolume);
+    // Apply straight away so the next read-aloud uses it.
+    TtsService.applyChildPreferences(rate: _rate, volume: current.sfxVolume);
 
     if (!mounted) return;
-setState(() => _saving = false);
-ScaffoldMessenger.of(context).showSnackBar(
-SnackBar(
-content: Text(saved
-? '🎵 Audio settings saved!'
-    : 'Applied for now, but could not save. Check your connection.'),
-duration: const Duration(seconds: 2),
-backgroundColor: ThemedColors.bg(const Color(0xFF8B5CF6)),
-),
-);
-Navigator.pop(context);
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(saved
+            ? 'Audio settings saved'
+            : 'Applied for now, but could not save. Check your connection.'),
+        duration: const Duration(seconds: 2),
+        backgroundColor: ThemedColors.bg(_purple),
+      ),
+    );
+    Navigator.pop(context);
   }
 
-  Widget _buildSlider({
-    required String title,
-    required String subtitle,
-    required String emoji,
-    required Color color,
-    required IconData icon,
-    required double value,
-    required ValueChanged<double> onChanged,
-    Widget? belowRow,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+  // ── Pieces ──────────────────────────────────────────────────────────
+
+  Widget _card({required Widget child}) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: ThemedColors.bg(Colors.white),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: ThemedColors.bg(_purple).withOpacity(0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: child,
+      );
+
+  Widget _sectionHeader(IconData icon, Color color, String title, String subtitle) {
+    final c = ThemedColors.bg(color);
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c, c.withOpacity(0.7)],
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: ThemedColors.fg(Colors.white), size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [color, color.withOpacity(0.75)],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: ThemedColors.fg(Colors.white), size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: ThemedColors.fg(const Color(0xFF1F2937)))),
+              const SizedBox(height: 2),
+              Text(subtitle,
+                  style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// A row of equal-width choice tiles.
+  Widget _choices<T>({
+    required List<(T, IconData, String, String)> options,
+    required T selected,
+    required Color color,
+    required ValueChanged<T> onTap,
+  }) {
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: _tile<T>(options[i], options[i].$1 == selected, color, onTap)),
+        ],
+      ],
+    );
+  }
+
+  Widget _tile<T>(
+      (T, IconData, String, String) o, bool isSelected, Color color, ValueChanged<T> onTap) {
+    final c = ThemedColors.bg(color);
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '${o.$3}, ${o.$4}',
+      child: GestureDetector(
+        onTap: () => onTap(o.$1),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? c.withOpacity(0.10) : ThemedColors.bg(const Color(0xFFF9FAFB)),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? c : ThemedColors.line(const Color(0xFFE5E7EB)),
+              width: isSelected ? 2.5 : 1.5,
+            ),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              SizedBox(
+                width: double.infinity,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      '$title $emoji',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: ThemedColors.fg(const Color(0xFF333333)),
-                      ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(o.$3,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected ? c : ThemedColors.fg(const Color(0xFF1F2937)))),
                     ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(o.$4,
+                          style: TextStyle(
+                              fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
                     ),
                   ],
                 ),
               ),
+              if (isSelected)
+                Positioned(
+                  top: -8,
+                  right: -2,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                    child: Icon(Icons.check_rounded, size: 15, color: ThemedColors.fg(Colors.white)),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 12),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 10,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 13),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-              activeTrackColor: color,
-              inactiveTrackColor: ThemedColors.bg(const Color(0xFFE5E7EB)),
-              thumbColor: ThemedColors.bg(Colors.white),
-              overlayColor: color.withOpacity(0.15),
-            ),
-            child: Slider(
-              min: 0,
-              max: 100,
-              value: value,
-              onChanged: onChanged,
-            ),
-          ),
-          if (belowRow != null) belowRow,
-        ],
+        ),
       ),
     );
   }
@@ -166,28 +260,23 @@ Navigator.pop(context);
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
                   color: ThemedColors.bg(Colors.white).withOpacity(0.95),
-                  border: Border(
-                    bottom: BorderSide(color: ThemedColors.line(Colors.grey.shade200)),
-                  ),
+                  border: Border(bottom: BorderSide(color: ThemedColors.line(Colors.grey.shade200))),
                 ),
                 child: Row(
                   children: [
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.arrow_back_ios_new_rounded,
-                          color: ThemedColors.fg(const Color(0xFF8B5CF6))),
+                      icon: Icon(Icons.arrow_back_ios_new_rounded, color: ThemedColors.fg(_purple)),
                       iconSize: 22,
+                      tooltip: 'Back',
                     ),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: Text(
-                        '🔊 Audio Settings',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: ThemedColors.fg(const Color(0xFF333333)),
-                        ),
-                      ),
+                      child: Text('Audio Settings',
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: ThemedColors.fg(const Color(0xFF333333)))),
                     ),
                   ],
                 ),
@@ -196,128 +285,143 @@ Navigator.pop(context);
               // Body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Adjust sounds and reading speed to your liking! 🎧',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: ThemedColors.fg(const Color(0xFF6B7280)),
-                          height: 1.6,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-
-                      // Sliders Card
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: ThemedColors.bg(Colors.white),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: ThemedColors.bg(const Color(0xFF8B5CF6)).withOpacity(0.15),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            _buildSlider(
-                              title: 'Background Music',
-                              subtitle: '${backgroundMusic.round()}%',
-                              emoji: '🎵',
-                              color: ThemedColors.bg(const Color(0xFF8B5CF6)),
-                              icon: Icons.music_note_rounded,
-                              value: backgroundMusic,
-                              onChanged: (v) => setState(() => backgroundMusic = v),
-                            ),
-                            _buildSlider(
-                              title: 'Sound Effects',
-                              subtitle: '${soundEffects.round()}%',
-                              emoji: '🔔',
-                              color: ThemedColors.bg(const Color(0xFF10B981)),
-                              icon: Icons.notifications_rounded,
-                              value: soundEffects,
-                              onChanged: (v) => setState(() => soundEffects = v),
-                            ),
-                            _buildSlider(
-                              title: 'Reading Speed',
-                              subtitle: readingSpeedLabel,
-                              emoji: '🐢➔🐇',
-                              color: ThemedColors.bg(const Color(0xFFEC4899)),
-                              icon: Icons.volume_up_rounded,
-                              value: readingSpeed,
-                              onChanged: (v) => setState(() => readingSpeed = v),
-                              belowRow: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text('🐢 Slow',
-                                        style: TextStyle(
-                                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
-                                    Text('🐇 Fast',
-                                        style: TextStyle(
-                                            fontSize: 12, color: ThemedColors.fg(const Color(0xFF6B7280)))),
-                                  ],
+                  padding: const EdgeInsets.fromLTRB(16, 28, 16, 32),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Column(
+                        children: [
+                          // Intro
+                          Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [ThemedColors.bg(_purple), ThemedColors.bg(_pink)],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: ThemedColors.bg(_purple).withOpacity(0.3),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 6),
                                 ),
+                              ],
+                            ),
+                            child: Icon(Icons.headphones_rounded,
+                                size: 36, color: ThemedColors.fg(Colors.white)),
+                          ),
+                          const SizedBox(height: 14),
+                          Text('How should I read to you?',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: ThemedColors.fg(const Color(0xFF1F2937)))),
+                          const SizedBox(height: 6),
+                          Text('Tap a choice to hear it.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 14, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                          const SizedBox(height: 24),
+
+                          // Voice
+                          _card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _sectionHeader(Icons.record_voice_over_rounded, _pink, 'Voice',
+                                    'Who reads to you'),
+                                const SizedBox(height: 18),
+                                _choices<TtsGender>(
+                                  options: _voices,
+                                  selected: _gender,
+                                  color: _pink,
+                                  onTap: (g) {
+                                    setState(() => _gender = g);
+                                    _sample();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Speed
+                          _card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _sectionHeader(Icons.speed_rounded, _indigo, 'Speed',
+                                    'How fast the words are read'),
+                                const SizedBox(height: 18),
+                                _choices<String>(
+                                  options: _speeds,
+                                  selected: _speed,
+                                  color: _indigo,
+                                  onTap: (sp) {
+                                    setState(() => _speed = sp);
+                                    _sample();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+
+                          // Listen again
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _sample,
+                              icon: Icon(Icons.play_circle_fill_rounded,
+                                  color: ThemedColors.fg(_purple)),
+                              label: Text('Listen',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: ThemedColors.fg(_purple))),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                side: BorderSide(color: ThemedColors.line(_purple), width: 2),
+                                backgroundColor: ThemedColors.bg(Colors.white),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16)),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                          const SizedBox(height: 12),
 
-                      const SizedBox(height: 24),
-
-                      // Save Button
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _saving ? null : handleSave,
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 18),
-                            backgroundColor: ThemedColors.bg(const Color(0xFF4F46E5)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                          // Save
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _saving ? null : handleSave,
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 18),
+                                backgroundColor: ThemedColors.bg(const Color(0xFF4F46E5)),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16)),
+                                elevation: 6,
+                                shadowColor: ThemedColors.bg(_indigo).withOpacity(0.4),
+                              ),
+                              child: _saving
+                                  ? SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2.5, color: ThemedColors.fg(Colors.white)),
+                                    )
+                                  : Text('Save',
+                                      style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700,
+                                          color: ThemedColors.fg(Colors.white))),
                             ),
-                            elevation: 6,
-                            shadowColor: ThemedColors.bg(const Color(0xFF6366F1)).withOpacity(0.4),
                           ),
-                          child: Text(
-                            '💾 SAVE SETTINGS',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: ThemedColors.fg(Colors.white),
-                            ),
-                          ),
-                        ),
+                        ],
                       ),
-
-                      const SizedBox(height: 20),
-
-                      // Tip box
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: ThemedColors.bg(const Color(0xFFEFF6FF)),
-                          border: Border.all(color: ThemedColors.line(const Color(0xFFBFDBFE))),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '💡 Tip: You can change these settings anytime from the menu!',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: ThemedColors.fg(const Color(0xFF6B7280)),
-                            height: 1.6,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

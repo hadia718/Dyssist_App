@@ -154,6 +154,49 @@ class DashboardDataService {
       debugPrint('[DashboardDataService] game history: $e');
     }
 
+    // Games with no saved percentage (left before the end): work it out from
+    // the answers given so far, so every game shows a result.
+    try {
+      for (final r in all) {
+        if (r['activity_code'] == 'reading_time') {
+          // Reading Time is not marked.
+          if (r['completed_at'] == null) r['total_score'] = null;
+          if (r['total_score'] == null) {
+            r['result_label'] = r['completed_at'] != null ? 'Completed' : null;
+          }
+        }
+      }
+      final missing = [
+        for (final r in all)
+          // An unfinished game's saved 0% is only a placeholder.
+          if ((r['total_score'] == null || r['completed_at'] == null) &&
+              r['activity_code'] != 'reading_time' &&
+              r['id'] != null)
+            r['id'],
+      ];
+      if (missing.isNotEmpty) {
+        final attempts = await supabase
+            .from('activity_attempts')
+            .select('session_id, was_correct')
+            .inFilter('session_id', missing);
+        final right = <String, int>{};
+        final total = <String, int>{};
+        for (final a in attempts as List) {
+          final id = '${a['session_id']}';
+          total[id] = (total[id] ?? 0) + 1;
+          if (a['was_correct'] == true) right[id] = (right[id] ?? 0) + 1;
+        }
+        for (final r in all) {
+          final t = total['${r['id']}'] ?? 0;
+          if ((r['total_score'] == null || r['completed_at'] == null) && t > 0) {
+            r['total_score'] = ((right['${r['id']}'] ?? 0) * 100 / t).round();
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[DashboardDataService] partial scores: $e');
+    }
+
     // Phonological assessment sessions.
     try {
       final rows = await supabase

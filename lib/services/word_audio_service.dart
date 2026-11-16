@@ -14,6 +14,7 @@
 // unconditionally: a word with no recording yet is simply silent rather than
 // throwing or showing an error to a child.
 
+import '../providers/accessibility_provider.dart';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -39,6 +40,17 @@ class WordAudioService {
 
   /// Child-selected effects/word-audio volume (0.0..1.0).
   static double volume = 0.75;
+
+  /// Sets [player] to the child's chosen speed (Audio Settings), times
+  /// [factor] for games that already slow a clip down on purpose.
+  static Future<void> applySpeed(AudioPlayer player, [double factor = 1.0]) async {
+    try {
+      await player.setPlaybackRate(
+          (AccessibilityProvider.instance.active.playbackRate * factor).clamp(0.5, 2.0).toDouble());
+    } catch (_) {
+      // Not every platform supports changing the rate.
+    }
+  }
 
   static Future<void> setVolume(double value) async {
     volume = value.clamp(0.0, 1.0).toDouble();
@@ -156,6 +168,7 @@ class WordAudioService {
     try {
       await _player.stop();
       await _player.setVolume(volume);
+      await applySpeed(_player);
       if (kIsWeb) {
         // No filesystem on web; the browser handles both formats fine.
         await _player.play(UrlSource(url));
@@ -164,6 +177,8 @@ class WordAudioService {
         if (path == null) return false;
         await _player.play(DeviceFileSource(path));
       }
+      // Some platforms reset the rate when a new clip loads.
+      await applySpeed(_player);
       return true;
     } catch (e) {
       debugPrint('[WordAudio] PLAYBACK FAILED for $url -> $e');

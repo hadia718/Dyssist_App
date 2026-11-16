@@ -62,6 +62,8 @@ async def alert_admins_on_failure(request: Request, call_next):
         raise
     if response.status_code >= 500:
         system_alerts.report(request.method, request.url.path, response.status_code, None)
+    else:
+        system_alerts.report_success(request.method, request.url.path, response.status_code)
     return response
 
 app.include_router(generation_router)

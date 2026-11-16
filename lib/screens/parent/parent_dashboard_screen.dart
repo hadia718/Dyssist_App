@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:intl/intl.dart';
 import '../../theme/app_theme.dart';
 import '../../app_router.dart';
-import '../shared/ai_assistant_popup.dart';
 import '../shared/notification_screen.dart';
 import '../shared/profile_screen.dart';
 import '../shared/settings_screen.dart';
@@ -386,7 +385,6 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
   Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: ThemedColors.bg(const Color(0xFFF8FAFC)),
-      floatingActionButton: _buildFAB(),
       body: SafeArea(
         child: FadeTransition(
           opacity: _fadeAnim,
@@ -853,14 +851,6 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
     return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFFEF3C7)), borderRadius: BorderRadius.circular(14)), child: Row(children: [Text(a.icon, style: const TextStyle(fontSize: 28)), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))), Text(a.date, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF6B7280))))])), Icon(Icons.emoji_events, color: ThemedColors.fg(const Color(0xFFF97316)), size: 22)]));
   }
 
-  Widget _buildFAB() {
-    return FloatingActionButton(
-      onPressed: () => AIAssistantPopup.show(context),
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      child: Container(width: 60, height: 60, decoration: BoxDecoration(gradient: LinearGradient(colors: [ThemedColors.bg(const Color(0xFFA855F7)), ThemedColors.bg(const Color(0xFFEC4899))], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFFA855F7)).withOpacity(0.4), blurRadius: 12, offset: const Offset(0, 4))]), child: Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 26)),
-    );
-  }
 }
 
 class _LineChartPainter extends CustomPainter {

@@ -28,6 +28,8 @@ from recommendation import get_supabase
 TYPE = "system_alert"
 _REPEAT_AFTER_S = 10 * 60
 _last_sent: dict[str, float] = {}
+# Routes that failed in this process and haven't worked since.
+_failing: set[str] = set()
 _lock = threading.Lock()
 
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -43,6 +45,8 @@ def report(method: str, path: str, status: int | None, error: str | None) -> Non
     """Queue an alert for this failure. Never raises."""
     endpoint = endpoint_for(path)
     key = f"{method} Dyssist API {endpoint} {status or 'error'}"
+    with _lock:
+        _failing.add(f"{method} Dyssist API {endpoint}")
     now = time.monotonic()
     with _lock:
         last = _last_sent.get(key)
@@ -52,6 +56,56 @@ def report(method: str, path: str, status: int | None, error: str | None) -> Non
     threading.Thread(
         target=_send, args=(key, method, endpoint, status, error), daemon=True
     ).start()
+
+
+def report_success(method: str, path: str, status: int) -> None:
+    """The first success of a route that had failed resolves its alert.
+    Never raises."""
+    if status >= 400 or not _failing:
+        return
+    endpoint = endpoint_for(path)
+    target = f"{method} Dyssist API {endpoint}"
+    with _lock:
+        if target not in _failing:
+            return
+        _failing.discard(target)
+    threading.Thread(target=_send_recovered, args=(target, method, endpoint), daemon=True).start()
+
+
+def _send_recovered(target: str, method: str, endpoint: str) -> None:
+    try:
+        sb = get_supabase()
+        admins = sb.select("profiles", {"select": "id", "role": "eq.admin"})
+        if not admins:
+            return
+        rows = [
+            {
+                "recipient_id": a["id"],
+                "type": TYPE,
+                "title": "Dyssist API working again",
+                "body": f"{method} {endpoint} is answering normally again.",
+                "is_read": False,
+                "metadata": {
+                    "kind": "recovered",
+                    "target": target,
+                    "source": "server",
+                    "service": "Dyssist API",
+                    "method": method,
+                    "endpoint": endpoint,
+                    "platform": "server",
+                    "occurred_at": datetime.now(timezone.utc).isoformat(),
+                },
+            }
+            for a in admins
+        ]
+        httpx.post(
+            f"{sb.rest}/notifications",
+            json=rows,
+            headers={**sb.headers, "Prefer": "return=minimal"},
+            timeout=sb.timeout,
+        )
+    except Exception as e:  # never let alerting break anything
+        print(f"[system_alerts] could not save recovery: {e}")
 
 
 def _send(key: str, method: str, endpoint: str, status: int | None, error: str | None) -> None:
@@ -77,6 +131,7 @@ def _send(key: str, method: str, endpoint: str, status: int | None, error: str |
                     "service": "Dyssist API",
                     "method": method,
                     "endpoint": endpoint,
+                    "target": f"{method} Dyssist API {endpoint}",
                     **({"status": status} if status else {}),
                     **({"error": detail} if detail else {}),
                     "platform": "server",

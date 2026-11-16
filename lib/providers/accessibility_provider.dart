@@ -38,8 +38,12 @@ class AccessibilityPrefs {
   final double musicVolume;
   final double sfxVolume;
 
-  /// 0..1 where 0.5 is normal speaking speed.
+  /// 0..1 where 0.5 is normal speaking speed. Audio Settings saves one of
+  /// three steps: 0 (slow), 0.5 (normal), 1 (fast).
   final double readingSpeed;
+
+  /// Read-aloud voice: 'female' or 'male'.
+  final String voiceGender;
 
   const AccessibilityPrefs({
     this.textScale = 1.0,
@@ -48,6 +52,7 @@ class AccessibilityPrefs {
     this.musicVolume = 0.5,
     this.sfxVolume = 0.75,
     this.readingSpeed = 0.5,
+    this.voiceGender = 'female',
   });
 
   static const double minTextScale = 0.9;
@@ -64,6 +69,7 @@ class AccessibilityPrefs {
     double? musicVolume,
     double? sfxVolume,
     double? readingSpeed,
+    String? voiceGender,
   }) =>
       AccessibilityPrefs(
         textScale: textScale ?? this.textScale,
@@ -72,6 +78,7 @@ class AccessibilityPrefs {
         musicVolume: musicVolume ?? this.musicVolume,
         sfxVolume: sfxVolume ?? this.sfxVolume,
         readingSpeed: readingSpeed ?? this.readingSpeed,
+        voiceGender: voiceGender ?? this.voiceGender,
       );
 
   /// Reads the keys out of a `settings` jsonb value, falling back to
@@ -99,6 +106,7 @@ class AccessibilityPrefs {
       musicVolume: num01('music_volume', defaults.musicVolume),
       sfxVolume: num01('sfx_volume', defaults.sfxVolume),
       readingSpeed: num01('reading_speed', defaults.readingSpeed),
+      voiceGender: json['voice_gender'] == 'male' ? 'male' : defaults.voiceGender,
     );
   }
 
@@ -112,12 +120,28 @@ class AccessibilityPrefs {
         'music_volume': musicVolume,
         'sfx_volume': sfxVolume,
         'reading_speed': readingSpeed,
+        'voice_gender': voiceGender,
       };
 
-  /// flutter_tts speech rate for [readingSpeed] (0.5 is normal everywhere).
-  double get ttsRate => readingSpeed <= 0.5
-      ? 0.3 + (readingSpeed / 0.5) * 0.2
-      : 0.5 + ((readingSpeed - 0.5) / 0.5) * 0.25;
+  /// The three speeds, as in the Text to Speech tool.
+  String get speedStep =>
+      readingSpeed < 0.33 ? 'slow' : (readingSpeed > 0.66 ? 'fast' : 'normal');
+
+  /// flutter_tts speech rate — the same three rates as the Text to Speech
+  /// tool (TtsRate: 0.2 / 0.5 / 0.9).
+  double get ttsRate => switch (speedStep) {
+        'slow' => 0.2,
+        'fast' => 0.9,
+        _ => 0.5,
+      };
+
+  /// Playback speed for recorded audio (words, sounds, questions), which
+  /// can't change voice but can follow the chosen speed.
+  double get playbackRate => switch (speedStep) {
+        'slow' => 0.75,
+        'fast' => 1.25,
+        _ => 1.0,
+      };
 }
 
 class AccessibilityProvider extends ChangeNotifier {
@@ -242,6 +266,7 @@ class AccessibilityProvider extends ChangeNotifier {
       musicVolume: prefs.musicVolume,
       sfxVolume: prefs.sfxVolume,
       readingSpeed: prefs.readingSpeed,
+      voiceGender: prefs.voiceGender,
     );
     notifyListeners();
     return _merge('children', _childId, _child.audioJson());

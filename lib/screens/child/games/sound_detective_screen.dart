@@ -17,6 +17,7 @@
 // Self-contained, same shape as SoundSmashScreen: only needs childId;
 // handles its own level select, gameplay, and results internally.
 
+import '../../../services/word_audio_service.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -470,8 +471,9 @@ class _SoundDetectiveScreenState extends State<SoundDetectiveScreen> {
     } else {
       try {
         await _player.stop();
-        await _player.setPlaybackRate(rate);
+        await WordAudioService.applySpeed(_player, rate);
         await _player.play(UrlSource(url));
+        await WordAudioService.applySpeed(_player, rate);
         await _player.onPlayerComplete.first.timeout(
           const Duration(seconds: 5),
           onTimeout: () {},
