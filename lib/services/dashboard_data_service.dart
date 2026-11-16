@@ -111,142 +111,210 @@ class DashboardDataService {
   Future<List<Map<String, dynamic>>> getChildActivityHistory(
     String childId, {
     int limit = 100,
+    bool games = true,
+    bool assessments = true,
   }) async {
     final all = <Map<String, dynamic>>[];
 
-    // Normal learning/game sessions.
-    try {
-      final rows = await supabase
-          .from('activity_sessions')
-          .select('id, activity_id, level_number, started_at, completed_at, duration_ms, total_rounds, correct_count, score, accuracy_percent, passed, points_earned, activities(code, name)')
-          .eq('child_id', childId)
-          .order('started_at', ascending: false)
-          .limit(limit);
-      for (final raw in rows) {
-        final row = Map<String, dynamic>.from(raw);
-        final activity = row['activities'];
-        final activityMap = activity is Map ? Map<String, dynamic>.from(activity) : <String, dynamic>{};
-        final completed = row['completed_at'] != null;
-        all.add({
-          'kind': 'activity',
-          'id': row['id'],
-          'activity_id': row['activity_id'],
-          'activity_code': activityMap['code'],
-          'task_category': activityMap['name'] ?? activityMap['code'] ?? 'Learning Activity',
-          'level_number': row['level_number'],
-          'total_score': row['accuracy_percent'] ?? row['score'],
-          'accuracy_percent': row['accuracy_percent'],
-          'correct_count': row['correct_count'],
-          'total_rounds': row['total_rounds'],
-          'points_earned': row['points_earned'] ?? 0,
-          'session_duration_ms': row['duration_ms'],
-          'created_at': row['started_at'],
-          'completed_at': row['completed_at'],
-          'passed': row['passed'],
-          'status': completed ? 'complete' : 'in-progress',
-        });
+    Future<void> loadGames() async {
+      // Normal learning/game sessions.
+      try {
+        final rows = await supabase
+            .from('activity_sessions')
+            .select('id, activity_id, level_number, started_at, completed_at, duration_ms, total_rounds, correct_count, score, accuracy_percent, passed, points_earned, activities(code, name)')
+            .eq('child_id', childId)
+            .order('started_at', ascending: false)
+            .limit(limit);
+        for (final raw in rows) {
+          final row = Map<String, dynamic>.from(raw);
+          final activity = row['activities'];
+          final activityMap = activity is Map ? Map<String, dynamic>.from(activity) : <String, dynamic>{};
+          final completed = row['completed_at'] != null;
+          all.add({
+            'kind': 'activity',
+            'id': row['id'],
+            'activity_id': row['activity_id'],
+            'activity_code': activityMap['code'],
+            'task_category': activityMap['name'] ?? activityMap['code'] ?? 'Learning Activity',
+            'level_number': row['level_number'],
+            'total_score': row['accuracy_percent'] ??
+                // Older sessions saved only the counts — work the % out.
+                (((row['total_rounds'] as num?) ?? 0) > 0 && row['correct_count'] != null
+                    ? ((row['correct_count'] as num) * 100 / (row['total_rounds'] as num)).round()
+                    : null),
+            'accuracy_percent': row['accuracy_percent'],
+            'correct_count': row['correct_count'],
+            'total_rounds': row['total_rounds'],
+            'points_earned': row['points_earned'] ?? 0,
+            'session_duration_ms': row['duration_ms'],
+            'created_at': row['started_at'],
+            'completed_at': row['completed_at'],
+            'passed': row['passed'],
+            'status': completed ? 'complete' : 'in-progress',
+          });
+        }
+      } catch (e) {
+        debugPrint('[DashboardDataService] game history: $e');
       }
-    } catch (e) {
-      debugPrint('[DashboardDataService] game history: $e');
+
+      // Games with no saved percentage (left before the end): work it out from
+      // the answers given so far, so every game shows a result.
+      try {
+        for (final r in all) {
+          if (r['activity_code'] == 'reading_time') {
+            // Reading Time is not marked.
+            if (r['completed_at'] == null) r['total_score'] = null;
+            if (r['total_score'] == null) {
+              r['result_label'] = r['completed_at'] != null ? 'Completed' : null;
+            }
+          }
+        }
+        final missing = [
+          for (final r in all)
+            // An unfinished game's saved 0% is only a placeholder.
+            if ((r['total_score'] == null || r['completed_at'] == null) &&
+                r['activity_code'] != 'reading_time' &&
+                r['id'] != null)
+              r['id'],
+        ];
+        if (missing.isNotEmpty) {
+          final attempts = await supabase
+              .from('activity_attempts')
+              .select('session_id, was_correct')
+              .inFilter('session_id', missing);
+          final right = <String, int>{};
+          final total = <String, int>{};
+          for (final a in attempts as List) {
+            final id = '${a['session_id']}';
+            total[id] = (total[id] ?? 0) + 1;
+            if (a['was_correct'] == true) right[id] = (right[id] ?? 0) + 1;
+          }
+          for (final r in all) {
+            final t = total['${r['id']}'] ?? 0;
+            if ((r['total_score'] == null || r['completed_at'] == null) && t > 0) {
+              r['total_score'] = ((right['${r['id']}'] ?? 0) * 100 / t).round();
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[DashboardDataService] partial scores: $e');
+      }
     }
 
-    // Phonological assessment sessions.
-    try {
-      final rows = await supabase
-          .from('assessment_sessions')
-          .select()
-          .eq('child_id', childId)
-          .not('completed_at', 'is', null);
-      for (final raw in rows) {
-        final s = Map<String, dynamic>.from(raw);
-        all.add({
-          'kind': 'assessment',
-          // id + source let the history download this assessment's report.
-          'id': s['id'],
-          'source': 'assessment_sessions',
-          'task_category': 'Sound Games Assessment',
-          'total_score': s['total_score'],
-          'session_duration_ms': s['session_duration_ms'],
-          'created_at': s['created_at'],
-          'completed_at': s['completed_at'],
-          'risk_level': s['risk_level'],
-          'status': 'complete',
-        });
-      }
-    } catch (_) {}
-
-    // Writing assessment: keep its real classifier output. Do not invent 90/50.
-    try {
-      final rows = await supabase
-          .from('writing_assessments')
-          .select()
-          .eq('child_id', childId);
-      for (final raw in rows) {
-        final w = Map<String, dynamic>.from(raw);
-        all.add({
-          'kind': 'assessment',
-          'id': w['id'],
-          'source': 'writing_assessments',
-          'task_category': 'Writing Quest',
-          'total_score': null,
-          'risk_level': w['risk_level'],
-          'dyslexia_probability': w['dyslexia_probability'],
-          'session_duration_ms': ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0) * 1000,
-          'created_at': w['created_at'],
-          'completed_at': w['created_at'],
-          'status': 'complete',
-        });
-      }
-    } catch (_) {}
-
-    // Phonics assessment.
-    try {
-      final user = authService.currentUser;
-      var query = supabase.from('phonics_assessment_results').select();
-      if (user != null) {
-        query = query.or('child_id.eq.$childId,user_id.eq.${user.id}');
-      } else {
-        query = query.eq('child_id', childId);
-      }
-      final rows = await query;
-      for (final raw in rows) {
-        final p = Map<String, dynamic>.from(raw);
-        all.add({
-          'kind': 'assessment',
-          'id': p['id'],
-          'source': 'phonics_assessment_results',
-          'task_category': 'Reading Fun',
-          'total_score': p['accuracy_percent'],
-          'session_duration_ms': p['session_duration_ms'],
-          'created_at': p['created_at'],
-          'completed_at': p['completed_at'] ?? p['created_at'],
-          'status': 'complete',
-        });
-      }
-    } catch (_) {}
-
-    // RAN, supporting both names.
-    for (final table in const ['ran_results', 'ran_assessment_results']) {
+    Future<void> loadSoundGames() async {
+      // Phonological assessment sessions.
       try {
-        final rows = await supabase.from(table).select().eq('child_id', childId);
+        final rows = await supabase
+            .from('assessment_sessions')
+            .select()
+            .eq('child_id', childId)
+            .not('completed_at', 'is', null);
         for (final raw in rows) {
-          final r = Map<String, dynamic>.from(raw);
+          final s = Map<String, dynamic>.from(raw);
           all.add({
             'kind': 'assessment',
-            'id': r['id'],
-            'source': table,
-            'task_category': 'Quick Naming',
-            'total_score': r['ran_score'],
-            'session_duration_ms': ((r['naming_time_s'] as num?)?.toDouble() ?? 0) * 1000,
-            'created_at': r['created_at'],
-            'completed_at': r['created_at'],
-            'risk_level': r['risk_level'],
+            // id + source let the history download this assessment's report.
+            'id': s['id'],
+            'source': 'assessment_sessions',
+            'task_category': 'Sound Games Assessment',
+            'total_score': s['total_score'],
+            'session_duration_ms': s['session_duration_ms'],
+            'created_at': s['created_at'],
+            'completed_at': s['completed_at'],
+            'risk_level': s['risk_level'],
             'status': 'complete',
           });
         }
-        if (rows.isNotEmpty) break;
       } catch (_) {}
     }
+
+    Future<void> loadWriting() async {
+      // Writing assessment: keep its real classifier output. Do not invent 90/50.
+      try {
+        final rows = await supabase
+            .from('writing_assessments')
+            .select()
+            .eq('child_id', childId);
+        for (final raw in rows) {
+          final w = Map<String, dynamic>.from(raw);
+          all.add({
+            'kind': 'assessment',
+            'id': w['id'],
+            'source': 'writing_assessments',
+            'task_category': 'Writing Quest',
+            'total_score': null,
+            'risk_level': w['risk_level'],
+            'dyslexia_probability': w['dyslexia_probability'],
+            'summary': w['summary'],
+            'feature_flags': w['feature_flags'],
+            'session_duration_ms': ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0) * 1000,
+            'created_at': w['created_at'],
+            'completed_at': w['created_at'],
+            'status': 'complete',
+          });
+        }
+      } catch (_) {}
+    }
+
+    Future<void> loadPhonics() async {
+      // Phonics assessment.
+      try {
+        final user = authService.currentUser;
+        var query = supabase.from('phonics_assessment_results').select();
+        if (user != null) {
+          query = query.or('child_id.eq.$childId,user_id.eq.${user.id}');
+        } else {
+          query = query.eq('child_id', childId);
+        }
+        final rows = await query;
+        for (final raw in rows) {
+          final p = Map<String, dynamic>.from(raw);
+          all.add({
+            'kind': 'assessment',
+            'id': p['id'],
+            'source': 'phonics_assessment_results',
+            'task_category': 'Reading Fun',
+            'total_score': p['accuracy_percent'],
+            'session_duration_ms': p['session_duration_ms'],
+            'created_at': p['created_at'],
+            'completed_at': p['completed_at'] ?? p['created_at'],
+            'status': 'complete',
+          });
+        }
+      } catch (_) {}
+    }
+
+    Future<void> loadRan() async {
+      // RAN, supporting both names.
+      for (final table in const ['ran_results', 'ran_assessment_results']) {
+        try {
+          final rows = await supabase.from(table).select().eq('child_id', childId);
+          for (final raw in rows) {
+            final r = Map<String, dynamic>.from(raw);
+            all.add({
+              'kind': 'assessment',
+              'id': r['id'],
+              'source': table,
+              'task_category': 'Quick Naming',
+              'total_score': r['ran_score'],
+              'session_duration_ms': ((r['naming_time_s'] as num?)?.toDouble() ?? 0) * 1000,
+              'created_at': r['created_at'],
+              'completed_at': r['created_at'],
+              'risk_level': r['risk_level'],
+              'raw_result': r['raw_result'],
+              'status': 'complete',
+            });
+          }
+          if (rows.isNotEmpty) break;
+        } catch (_) {}
+      }
+    }
+
+    // All at once, not one after another.
+    await Future.wait([
+      if (games) loadGames(),
+      if (assessments) ...[loadSoundGames(), loadWriting(), loadPhonics(), loadRan()],
+    ]);
 
     all.sort((a, b) {
       final da = DateTime.tryParse((a['completed_at'] ?? a['created_at'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);

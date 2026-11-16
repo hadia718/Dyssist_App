@@ -36,6 +36,18 @@ class TtsRate {
 class TtsService {
   final FlutterTts _tts = FlutterTts();
 
+  /// True (the default) when speech follows the child's Audio Settings voice
+  /// and speed. The toolbox tools pass false: they keep their own choices.
+  final bool useChildSettings;
+
+  TtsService({this.useChildSettings = true});
+
+  TtsGender get _savedGender =>
+      AccessibilityProvider.instance.active.voiceGender == 'male' ? TtsGender.male : TtsGender.female;
+
+  double get _savedRate =>
+      useChildSettings ? AccessibilityProvider.instance.active.ttsRate : TtsRate.normal;
+
   /// Defaults loaded from the active child's saved audio preferences.
   static double preferredRate = TtsRate.normal;
   static double preferredVolume = 1.0;
@@ -150,10 +162,13 @@ class TtsService {
     // adults). A screen that lets the user pick a speed overrides this via
     // configure().
     try {
-      await _tts.setSpeechRate(AccessibilityProvider.instance.active.ttsRate);
+      await _tts.setSpeechRate(_savedRate);
     } catch (_) {}
 
     _initialised = true;
+
+    // And the voice saved there too.
+    if (useChildSettings) await _applyVoice(_savedGender);
   }
 
   /// Applies the child's voice and speed choices. Safe to call between
@@ -163,8 +178,19 @@ class TtsService {
     required double rate,
   }) async {
     await init();
-    await _resolveVoices();
+    await _applyVoice(gender);
 
+    _configuredRate = rate;
+    try {
+      await _tts.setVolume(preferredVolume);
+      await _tts.setSpeechRate(rate);
+    } catch (e) {
+      debugPrint('[Tts] could not apply rate: $e');
+    }
+  }
+
+  Future<void> _applyVoice(TtsGender gender) async {
+    await _resolveVoices();
     final voice = _voices[gender];
     try {
       if (voice != null) {
@@ -177,14 +203,6 @@ class TtsService {
       }
     } catch (e) {
       debugPrint('[Tts] could not apply voice: $e');
-    }
-
-    _configuredRate = rate;
-    try {
-      await _tts.setVolume(preferredVolume);
-      await _tts.setSpeechRate(rate);
-    } catch (e) {
-      debugPrint('[Tts] could not apply rate: $e');
     }
   }
 
@@ -353,6 +371,11 @@ class TtsService {
   /// pitch/voice) and because switching language resets the voice on Android.
   Future<void> _applyCompanionVoice() async {
     if (!_companionVoiceOn) return;
+    // A child who picked the male voice hears it from Lexi too.
+    if (useChildSettings && _savedGender == TtsGender.male) {
+      await _applyVoice(TtsGender.male);
+      return;
+    }
     await _resolveCompanionVoices();
 
     final lang = _currentLanguage.toLowerCase().startsWith('ur') ? 'ur' : 'en';
@@ -384,10 +407,16 @@ class TtsService {
       onError?.call('no voice for language');
       return;
     }
-    await _applyCompanionVoice();
+    if (_companionVoiceOn) {
+      await _applyCompanionVoice();
+    } else if (useChildSettings && _configuredRate == null) {
+      // Re-applied each time: a language switch resets the voice on Android,
+      // and the child may have changed it since the last sentence.
+      await _applyVoice(_savedGender);
+    }
     try {
       await _tts.setVolume(preferredVolume);
-      await _tts.setSpeechRate(_configuredRate ?? preferredRate);
+      await _tts.setSpeechRate(_configuredRate ?? _savedRate);
       await _tts.speak(text);
     } catch (e) {
       debugPrint('[Tts] speak failed: $e');

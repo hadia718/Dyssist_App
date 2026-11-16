@@ -16,6 +16,7 @@
 // storage, and progress unlock. Levels 2 and 3 are stubbed with clear
 // extension points — see the `TODO(level2)` / `TODO(level3)` markers.
 
+import '../../../services/word_audio_service.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -609,8 +610,9 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     }
     try {
       await player.stop();
-      await player.setPlaybackRate(rate);
+      await WordAudioService.applySpeed(player, rate);
       await player.play(UrlSource(url));
+      await WordAudioService.applySpeed(player, rate);
       await player.onPlayerComplete.first.timeout(
         const Duration(seconds: 5),
         onTimeout: () {},
@@ -652,8 +654,9 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
     () async {
       try {
         await player.stop();
-        await player.setPlaybackRate(1.0);
+        await WordAudioService.applySpeed(player);
         await player.play(UrlSource(url));
+        await WordAudioService.applySpeed(player);
       } catch (e) {
         debugPrint('Sound Smash tap-audio error: $e');
       }

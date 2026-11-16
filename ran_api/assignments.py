@@ -515,6 +515,17 @@ def class_skills(teacher: dict[str, Any]) -> list[dict[str, Any]]:
 def recent_activity(teacher: dict[str, Any], child_id: str, limit: int = 5) -> list[dict[str, Any]]:
     """A child's latest finished games, newest first, for Student Details."""
     assert_teacher_linked(teacher["id"], child_id)
+    return _recent_activity_rows(child_id, limit)
+
+
+def child_recent_activity(access_token: str | None, child_id: str, limit: int = 5) -> list[dict[str, Any]]:
+    """recent_activity for the child's own parent (or a linked teacher), so
+    the parent's Recent Activity is the very same list the teacher sees."""
+    assert_child_access(access_token, child_id)
+    return _recent_activity_rows(child_id, limit)
+
+
+def _recent_activity_rows(child_id: str, limit: int) -> list[dict[str, Any]]:
     rows = get_supabase().select(
         "activity_sessions",
         {
@@ -571,6 +582,122 @@ def session_report(teacher: dict[str, Any], session_id: str) -> dict[str, Any]:
         "child_name": (children[0].get("name") if children else None),
     }
 
+
+def child_assessments(access_token: str | None, child_id: str, limit: int = 1000) -> list[dict[str, Any]]:
+    """Every finished assessment of a child, newest first, for the child's
+    own parent or a linked teacher. Read here because the tables' own access
+    rules only let the parent read them. Same row shape as the app's
+    DashboardDataService.getChildActivityHistory assessment rows."""
+    assert_child_access(access_token, child_id)
+    sb = get_supabase()
+    out: list[dict[str, Any]] = []
+
+    def safe(table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        try:
+            return sb.select(table, params)
+        except Exception as e:  # a missing table must not hide the others
+            print(f"[child_assessments] {table}: {e}")
+            return []
+
+    # Sound Games, with every answer so the report can list them.
+    sessions = safe("assessment_sessions", {
+        "select": "*", "child_id": f"eq.{child_id}", "completed_at": "not.is.null"})
+    answers: dict[str, list[dict[str, Any]]] = {}
+    if sessions:
+        ids = ",".join(str(x["id"]) for x in sessions)
+        results = safe("assessment_results", {
+            "select": "session_id,question_id,task_category,is_correct,response_time_ms,child_answer",
+            "session_id": f"in.({ids})"})
+        qids = sorted({str(r["question_id"]) for r in results if r.get("question_id") is not None})
+        questions = {}
+        if qids:
+            for q in safe("assessment_questions", {
+                    "select": "id,instruction_text,correct_answer", "id": f"in.({','.join(qids)})"}):
+                questions[str(q["id"])] = q
+        for r in results:
+            q = questions.get(str(r.get("question_id")))
+            answers.setdefault(str(r["session_id"]), []).append({
+                **r,
+                "instruction_text": q.get("instruction_text") if q else None,
+                "correct_answer": q.get("correct_answer") if q else None,
+            })
+    for x in sessions:
+        out.append({
+            "kind": "assessment", "id": x["id"], "source": "assessment_sessions",
+            "task_category": "Sound Games Assessment", "total_score": x.get("total_score"),
+            "session_duration_ms": x.get("session_duration_ms"), "created_at": x.get("created_at"),
+            "completed_at": x.get("completed_at"), "risk_level": x.get("risk_level"),
+            "status": "complete", "answers": answers.get(str(x["id"]), []),
+        })
+
+    for w in safe("writing_assessments", {"select": "*", "child_id": f"eq.{child_id}"}):
+        out.append({
+            "kind": "assessment", "id": w["id"], "source": "writing_assessments",
+            "task_category": "Writing Quest", "total_score": None,
+            "risk_level": w.get("risk_level"), "dyslexia_probability": w.get("dyslexia_probability"),
+            "summary": w.get("summary"), "feature_flags": w.get("feature_flags"),
+            "session_duration_ms": float(w.get("time_spent_seconds") or 0) * 1000,
+            "created_at": w.get("created_at"), "completed_at": w.get("created_at"), "status": "complete",
+        })
+
+    for ph in safe("phonics_assessment_results", {"select": "*", "child_id": f"eq.{child_id}"}):
+        out.append({
+            "kind": "assessment", "id": ph["id"], "source": "phonics_assessment_results",
+            "task_category": "Reading Fun", "total_score": ph.get("accuracy_percent"),
+            "session_duration_ms": ph.get("session_duration_ms"), "created_at": ph.get("created_at"),
+            "completed_at": ph.get("completed_at") or ph.get("created_at"), "status": "complete",
+        })
+
+    for table in ("ran_results", "ran_assessment_results"):
+        rows = safe(table, {"select": "*", "child_id": f"eq.{child_id}"})
+        for r in rows:
+            out.append({
+                "kind": "assessment", "id": r["id"], "source": table,
+                "task_category": "Quick Naming", "total_score": r.get("ran_score"),
+                "session_duration_ms": float(r.get("naming_time_s") or 0) * 1000,
+                "created_at": r.get("created_at"), "completed_at": r.get("created_at"),
+                "risk_level": r.get("risk_level"), "raw_result": r.get("raw_result"),
+                "status": "complete",
+            })
+        if rows:
+            break
+
+    out.sort(key=lambda r: str(r.get("completed_at") or r.get("created_at") or ""), reverse=True)
+    return out[:limit]
+
+
+def child_session_report(access_token: str | None, session_id: str) -> dict[str, Any]:
+    """session_report for the child's own parent (or a linked teacher), so
+    the parent's report shows every answer just like the teacher's."""
+    sb = get_supabase()
+    sessions = sb.select(
+        "activity_sessions",
+        {
+            "select": "id,child_id,level_number,started_at,completed_at,"
+                      "accuracy_percent,correct_count,total_rounds,activities(code,name)",
+            "id": f"eq.{session_id}",
+            "limit": "1",
+        },
+    )
+    if not sessions:
+        raise LookupError("Session not found.")
+    session = sessions[0]
+    assert_child_access(access_token, session["child_id"])
+    attempts = sb.select(
+        "activity_attempts",
+        {
+            "select": "skill_tag,target_text,selected_answer,was_correct,"
+                      "response_time_ms,used_hint,attempted_at",
+            "session_id": f"eq.{session_id}",
+            "order": "attempted_at.asc",
+        },
+    )
+    children = sb.select("children", {"select": "name", "id": f"eq.{session['child_id']}", "limit": "1"})
+    return {
+        "session": session,
+        "attempts": attempts,
+        "child_name": (children[0].get("name") if children else None),
+    }
 
 # ─── Class analytics (teacher Analytics tab) ─────────────────────────────────
 

@@ -49,21 +49,14 @@ class TextToSpeechScreen extends StatefulWidget {
 
 class _TextToSpeechScreenState extends State<TextToSpeechScreen> {
   final _controller = TextEditingController();
-  final _tts = TtsService();
+  // Toolbox: its own voice and speed, not the child's Audio Settings.
+  final _tts = TtsService(useChildSettings: false);
   final _readerScroll = ScrollController();
   final _currentWordKey = GlobalKey();
 
   _Mode _mode = _Mode.idle;
   TtsGender _gender = TtsGender.female;
-  /// Starts from the reading speed saved in Audio Settings.
-  String _selectedSpeed = _speedFromPrefs();
-
-  static String _speedFromPrefs() {
-    final speed = AccessibilityProvider.instance.active.readingSpeed;
-    if (speed < 0.33) return 'slow';
-    if (speed > 0.66) return 'fast';
-    return 'normal';
-  }
+  String _selectedSpeed = 'normal';
 
   /// Words of [_sourceText], and the one being spoken right now (-1 = none).
   List<_Word> _words = const [];

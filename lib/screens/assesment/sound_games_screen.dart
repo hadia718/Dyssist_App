@@ -1,3 +1,4 @@
+import '../../services/word_audio_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -158,7 +159,9 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
 
     setState(() => _playing = true);
     try {
+      await WordAudioService.applySpeed(_audioPlayer);
       await _audioPlayer.play(UrlSource(url));
+      await WordAudioService.applySpeed(_audioPlayer);
       _audioPlayer.onPlayerComplete.first.then((_) {
         if (mounted) setState(() => _playing = false);
       });

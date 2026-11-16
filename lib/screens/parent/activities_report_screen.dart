@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../services/child_service.dart';
 import '../../theme/app_theme.dart';
 import '../../services/activity_report_service.dart';
@@ -8,6 +9,9 @@ import '../../app_router.dart';
 import '../../theme/themed_colors.dart';
 import '../../services/session_report_loader.dart';
 import '../../widgets/report_download_button.dart';
+import '../../services/recommendation_api_service.dart' show activityDisplayName;
+import '../../services/supabase_client.dart';
+import '../../services/teacher_assignment_service.dart' show RecentActivity;
 // ─────────────────────────────────────────
 // Screen
 // ─────────────────────────────────────────
@@ -25,6 +29,12 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
   String? _error;
   ActivityReportSummary _summary = ActivityReportSummary.empty;
 
+  // Recent Activity: the same list, eye and PDF as the teacher's Student
+  // Details page — one row per finished game, newest first.
+  List<RecentActivity> _recent = [];
+  bool _recentLoading = false;
+  String? _childName;
+
   @override
   void initState() {
     super.initState();
@@ -41,11 +51,122 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
         if (mounted) setState(() { _summary = ActivityReportSummary.empty; _loading = false; });
         return;
       }
+      _childName = child?['name']?.toString();
+      _loadRecent(id);
       final data = await ActivityReportService.fetch(id);
       if (mounted) setState(() { _summary = data; _loading = false; });
     } catch (e) {
       if (mounted) setState(() { _error = 'Could not load activities.'; _loading = false; });
     }
+  }
+
+  /// The child's latest finished games — the same rows the teacher's
+  /// Recent Activity shows (ran_api recent_activity), read directly.
+  Future<void> _loadRecent(String childId) async {
+    if (mounted) setState(() { _recent = []; _recentLoading = true; });
+    var rows = <RecentActivity>[];
+    try {
+      final data = await supabase
+          .from('activity_sessions')
+          .select('id, accuracy_percent, completed_at, activities!inner(code)')
+          .eq('child_id', childId)
+          .not('completed_at', 'is', null)
+          .order('completed_at', ascending: false)
+          .limit(10);
+      rows = [
+        for (final r in data as List)
+          () {
+            final a = r['activities'];
+            final code = a is Map ? a['code']?.toString() : null;
+            return RecentActivity(
+              activityName: code == null || code.isEmpty ? 'Game' : activityDisplayName(code),
+              accuracy: (r['accuracy_percent'] as num?)?.round(),
+              completedAt: DateTime.tryParse('${r['completed_at']}') ?? DateTime.now(),
+              sessionId: r['id']?.toString(),
+            );
+          }(),
+      ];
+    } catch (e) {
+      debugPrint('[ActivitiesReport] recent activity failed: $e');
+    }
+    if (mounted) setState(() { _recent = rows; _recentLoading = false; });
+  }
+
+  String _ago(DateTime t) {
+    final d = DateTime.now().difference(t.toLocal());
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
+    if (d.inHours < 24) return '${d.inHours}h ago';
+    if (d.inDays == 1) return '1 day ago';
+    if (d.inDays < 7) return '${d.inDays} days ago';
+    return DateFormat('MMM d').format(t.toLocal());
+  }
+
+  // Copied from the teacher's Student Details "Recent Activity" card.
+  Widget _buildRecentActivity() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: ThemedColors.bg(Colors.white),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Recent Activity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333)))),
+          const SizedBox(height: 12),
+          if (_recentLoading)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
+          else if (_recent.isEmpty)
+            Text('No games played yet.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280))))
+          else
+            for (final (i, r) in _recent.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _buildRecentItem(i.isEven ? '🎯' : '✨', r.activityName,
+                  r.accuracy == null ? '–' : '${r.accuracy}%', _ago(r.completedAt),
+                  sessionId: r.sessionId, childName: _childName),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentItem(String emoji, String title, String score, String time,
+      {String? sessionId, String? childName}) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFF9FAFB)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFE5E7EB)), width: 2)),
+      child: Row(
+        children: [
+          Container(
+            width: 40, height: 40,
+            decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFE0E7FF)), borderRadius: BorderRadius.circular(10)),
+            child: Center(child: Text(emoji, style: const TextStyle(fontSize: 18))),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF333333)))),
+                Text(time, style: TextStyle(fontSize: 11, color: ThemedColors.fg(const Color(0xFF9CA3AF)))),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFA5B4FC)), borderRadius: BorderRadius.circular(20)),
+            child: Text(score, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(Colors.white))),
+          ),
+          if (sessionId != null)
+            ReportActions.load(
+              loader: () => SessionReportLoader.load(sessionId, childName: childName),
+            ),
+        ],
+      ),
+    );
   }
 
   List<ActivityReportItem> get _filtered {
@@ -148,6 +269,8 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
               else if (_error != null)
                 Center(child: Column(children: [Text(_error!), const SizedBox(height: 12), OutlinedButton(onPressed: _load, child: const Text('Retry'))]))
               else ...[
+                _buildRecentActivity(),
+                const SizedBox(height: 24),
                 _buildStatsGrid(),
                 const SizedBox(height: 24),
                 _buildTabBar(),
@@ -443,7 +566,7 @@ class _ActivitiesReportScreenState extends State<ActivitiesReportScreen> {
               // Report for the latest finished session, on the right.
               if (a.lastSessionId != null)
                 ReportActions.load(
-                  loader: () => SessionReportLoader.load(a.lastSessionId!),
+                  loader: () => SessionReportLoader.load(a.lastSessionId!, childName: _childName),
                 ),
             ],
           ),

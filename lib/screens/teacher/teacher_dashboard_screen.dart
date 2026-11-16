@@ -20,6 +20,7 @@ import '../../services/activity_report.dart';
 import '../../services/assignment_report_notifier.dart';
 import '../../widgets/report_download_button.dart';
 import '../../services/session_report_loader.dart';
+import '../../widgets/recent_activity_card.dart';
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
 class _Student {
@@ -3355,8 +3356,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                       r.accuracy == null ? '–' : '${r.accuracy}%', _ago(r.completedAt),
                       sessionId: r.sessionId, childName: _profileStudent?.name),
                 ],
+              const SizedBox(height: 14),
+              _detailedViewButton('Activities', ActivityFilter.games, s, const Color(0xFF6366F1)),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+
+        // Recent Assessments, read from the database.
+        RecentActivityCard(
+          key: ValueKey('assessments-${s.id}'),
+          childId: s.id,
+          childName: s.name,
+          filter: ActivityFilter.assessments,
+          title: 'Recent Assessments',
+          footer: _detailedViewButton('Assessments', ActivityFilter.assessments, s, const Color(0xFFF59E0B)),
         ),
         const SizedBox(height: 12),
 
@@ -3396,6 +3410,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     'Not Started', ThemedColors.bg(const Color(0xFFF3F4F6)), ThemedColors.fg(const Color(0xFF6B7280)),
                   ),
                 ],
+              const SizedBox(height: 14),
+              _assignmentsDetailedButton(s, mine, cardDecoration),
             ],
           ),
         ),
@@ -3451,6 +3467,110 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
         const SizedBox(width: 12),
         Expanded(child: Text(text, style: TextStyle(fontSize: 14, color: ThemedColors.fg(const Color(0xFF78350F)), height: 1.5))),
       ],
+    );
+  }
+
+  /// "Detailed View" button: every game or assessment [s] has done, in
+  /// the same rows as Recent Activity.
+  Widget _detailedViewButton(String label, ActivityFilter filter, StudentSkills s, Color color) {
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: ThemedColors.bg(const Color(0xFFF9FAFB)),
+          appBar: AppBar(
+            title: Text('${s.name} – $label'),
+            backgroundColor: ThemedColors.bg(Colors.white),
+            foregroundColor: ThemedColors.fg(const Color(0xFF333333)),
+            elevation: 0,
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: RecentActivityCard(
+              childId: s.id,
+              childName: s.name,
+              filter: filter,
+              limit: 1000,
+              title: 'All $label',
+            ),
+          ),
+        ),
+      )),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+        child: Center(child: Text('$label – Detailed View →', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white))),
+      ),
+    );
+  }
+
+  /// "Assignments – Detailed View": every assignment given to [s], done or
+  /// not, in the same rows as Active Assignments.
+  Widget _assignmentsDetailedButton(StudentSkills s, List<TeacherAssignment> mine, BoxDecoration cardDecoration) {
+    final all = [...mine]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: ThemedColors.bg(const Color(0xFFF9FAFB)),
+          appBar: AppBar(
+            title: Text('${s.name} – Assignments'),
+            backgroundColor: ThemedColors.bg(Colors.white),
+            foregroundColor: ThemedColors.fg(const Color(0xFF333333)),
+            elevation: 0,
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: cardDecoration,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('All Assignments', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF333333))))),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFEEF2FF)), borderRadius: BorderRadius.circular(20)),
+                        child: Text('${all.length} Total', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF4F46E5)))),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (all.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text('No assignments yet.', style: TextStyle(fontSize: 13, color: ThemedColors.fg(const Color(0xFF6B7280)))),
+                    )
+                  else
+                    for (final (i, a) in all.indexed) ...[
+                      if (i > 0) Divider(color: ThemedColors.line(const Color(0xFFF3F4F6))),
+                      _buildActiveAssignmentItem(
+                        a.isDone ? Icons.check_circle_outline : Icons.assignment_outlined,
+                        a.isDone ? ThemedColors.bg(const Color(0xFFD1FAE5)) : ThemedColors.bg(const Color(0xFFEEF2FF)),
+                        a.isDone ? ThemedColors.fg(const Color(0xFF10B981)) : ThemedColors.bg(const Color(0xFF6366F1)),
+                        a.displayTitle,
+                        a.isDone && a.completedAt != null
+                            ? 'Completed: ${DateFormat('MMMM d, yyyy').format(a.completedAt!.toLocal())}'
+                            : a.dueDate == null ? 'No due date' : 'Due: ${DateFormat('MMMM d, yyyy').format(a.dueDate!)}',
+                        a.isDone ? 'Completed' : a.isOverdue ? 'Overdue' : 'Not Started',
+                        a.isDone ? ThemedColors.bg(const Color(0xFFD1FAE5)) : a.isOverdue ? ThemedColors.bg(const Color(0xFFFEE2E2)) : ThemedColors.bg(const Color(0xFFF3F4F6)),
+                        a.isDone ? ThemedColors.fg(const Color(0xFF065F46)) : a.isOverdue ? ThemedColors.fg(const Color(0xFFB91C1C)) : ThemedColors.fg(const Color(0xFF6B7280)),
+                      ),
+                    ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      )),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(16)),
+        child: const Center(child: Text('Assignments – Detailed View →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white))),
+      ),
     );
   }
 

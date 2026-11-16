@@ -506,6 +506,48 @@ class TeacherAssignmentService {
     return const [];
   }
 
+  /// The same list as [recentActivity], for the child's own parent as well
+  /// as a linked teacher. Null when the server could not be reached, so the
+  /// caller can fall back to its own read.
+  static Future<List<RecentActivity>?> childRecentActivity(String childId, {int limit = 5}) async {
+    try {
+      final r = await http
+          .get(_uri('/child/$childId/recent?limit=$limit'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return [
+          for (final j in jsonDecode(r.body) as List)
+            RecentActivity.fromJson(j as Map<String, dynamic>),
+        ];
+      }
+      debugPrint('[TeacherAssignments] child recent activity: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] child recent activity failed: $e');
+    }
+    return null;
+  }
+
+  /// Every finished assessment of a child, newest first, read by the server
+  /// (the tables only let the parent read them directly). Same row shape as
+  /// DashboardDataService.getChildActivityHistory's assessment rows. Null
+  /// when the server could not be reached.
+  static Future<List<Map<String, dynamic>>?> childAssessments(String childId, {int limit = 1000}) async {
+    try {
+      final r = await http
+          .get(_uri('/child/$childId/assessments?limit=$limit'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return [
+          for (final j in jsonDecode(r.body) as List) Map<String, dynamic>.from(j as Map),
+        ];
+      }
+      debugPrint('[TeacherAssignments] child assessments: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] child assessments failed: $e');
+    }
+    return null;
+  }
+
   /// One finished game session with its answers, for the teacher's report
   /// download: `{session, attempts, child_name}`. Null on any failure.
   static Future<Map<String, dynamic>?> sessionReport(String sessionId) async {
@@ -522,6 +564,23 @@ class TeacherAssignmentService {
     }
     return null;
   }
+  /// The same as [sessionReport], for the child's own parent as well as a
+  /// linked teacher: `{session, attempts, child_name}`. Null on any failure.
+  static Future<Map<String, dynamic>?> childSessionReport(String sessionId) async {
+    try {
+      final r = await http
+          .get(_uri('/session/$sessionId/report'), headers: _authHeaders)
+          .timeout(_timeout);
+      if (r.statusCode == 200) {
+        return Map<String, dynamic>.from(jsonDecode(r.body) as Map);
+      }
+      debugPrint('[TeacherAssignments] child session report: ${_detail(r)}');
+    } catch (e) {
+      debugPrint('[TeacherAssignments] child session report failed: $e');
+    }
+    return null;
+  }
+
 
   /// Class-wide numbers for the Analytics tab; null on any failure.
   static Future<ClassAnalytics?> classAnalytics({Set<String>? childIds}) async {

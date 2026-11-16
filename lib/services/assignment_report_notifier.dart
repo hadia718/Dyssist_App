@@ -186,6 +186,7 @@ class AssignmentReportNotifier {
         'child_id': m['child_id'],
         'child_name': report.childName,
         'activity_code': m['activity_code'],
+        if (report.sessionId != null) 'session_id': report.sessionId,
         if (report.scored) 'score': report.percent,
         'report': report.toJson(),
       },

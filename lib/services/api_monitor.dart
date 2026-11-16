@@ -42,6 +42,14 @@ class ApiMonitor {
   static const _slowAfter = Duration(seconds: 60);
 
   static final Map<String, DateTime> _lastSent = {};
+
+  /// Calls that failed on this device and haven't worked since
+  /// ("METHOD service endpoint"). The next success sends a "recovered" row
+  /// so the admin's alert resolves itself.
+  static final Set<String> _failing = {};
+
+  static String targetFor(http.BaseRequest request) =>
+      '${request.method} ${serviceFor(request.url)} ${endpointFor(request.url)}';
   static final List<DateTime> _sentThisHour = [];
   static List<String>? _adminIds;
   static DateTime? _adminIdsAt;
@@ -107,6 +115,7 @@ class ApiMonitor {
     final service = serviceFor(request.url);
     final endpoint = endpointFor(request.url);
     final key = '${request.method} $service $endpoint ${status ?? 'error'}';
+    _failing.add(targetFor(request));
 
     final now = DateTime.now();
     final last = _lastSent[key];
@@ -166,6 +175,7 @@ class ApiMonitor {
               'service': service,
               'method': method,
               'endpoint': endpoint,
+              'target': '$method $service $endpoint',
               if (status != null) 'status': status,
               if (short.isNotEmpty) 'error': short,
               'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
@@ -184,6 +194,57 @@ class ApiMonitor {
       }
     } catch (e) {
       debugPrint('[ApiMonitor] could not save alert: $e');
+    }
+  }
+
+  /// Called for every answered request; sends a "recovered" alert the first
+  /// time a call that had failed works again. Never throws.
+  static void reportSuccess(http.BaseRequest request, int status) {
+    if (_raw == null || status >= 400 || _failing.isEmpty) return;
+    final target = targetFor(request);
+    if (!_failing.remove(target)) return;
+    unawaited(_sendRecovered(request, target));
+  }
+
+  static Future<void> _sendRecovered(http.BaseRequest request, String target) async {
+    final token = _accessToken();
+    final raw = _raw;
+    if (token == null || raw == null || _supabaseUrl.isEmpty) return;
+    try {
+      final admins = await _admins(raw, token);
+      if (admins.isEmpty) return;
+      final service = serviceFor(request.url);
+      final endpoint = endpointFor(request.url);
+      final rows = [
+        for (final id in admins)
+          {
+            'recipient_id': id,
+            'type': type,
+            'title': '$service working again',
+            'body': '${request.method} $endpoint is answering normally again.',
+            'is_read': false,
+            'metadata': {
+              'kind': 'recovered',
+              'target': target,
+              'source': 'app',
+              'service': service,
+              'method': request.method,
+              'endpoint': endpoint,
+              'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+              'occurred_at': DateTime.now().toUtc().toIso8601String(),
+            },
+          },
+      ];
+      final r = await raw.post(
+        Uri.parse('$_supabaseUrl/rest/v1/notifications'),
+        headers: {..._headers(token), 'Prefer': 'return=minimal'},
+        body: jsonEncode(rows),
+      );
+      if (r.statusCode >= 300) {
+        debugPrint('[ApiMonitor] could not save recovery (${r.statusCode}): ${r.body}');
+      }
+    } catch (e) {
+      debugPrint('[ApiMonitor] could not save recovery: $e');
     }
   }
 
@@ -208,6 +269,7 @@ class ApiMonitor {
   static void resetForTest() {
     _lastSent.clear();
     _sentThisHour.clear();
+    _failing.clear();
     _adminIds = null;
     _adminIdsAt = null;
   }
@@ -233,7 +295,10 @@ class MonitoredClient extends http.BaseClient {
       final response = await _inner.send(request);
       finished = true;
       slow.cancel();
-      if (!ApiMonitor.isFailure(request, response.statusCode)) return response;
+      if (!ApiMonitor.isFailure(request, response.statusCode)) {
+        ApiMonitor.reportSuccess(request, response.statusCode);
+        return response;
+      }
 
       // Read the error body for the alert, then hand the caller an
       // identical response.
@@ -260,6 +325,9 @@ class MonitoredClient extends http.BaseClient {
     }
   }
 
+  // The inner client is shared app-wide (Supabase + every http.get/post), so
+  // it must never be closed here. Top-level http.get/post call close() after
+  // each request; closing the shared client would kill all later requests.
   @override
   void close() {}
 }

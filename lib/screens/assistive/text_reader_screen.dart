@@ -30,7 +30,8 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
   bool _isReading = false;
   String? _errorMessage;
   bool _isPdfGenerating = false;
-  final _tts = TtsService();
+  // Toolbox: not affected by the child's Audio Settings.
+  final _tts = TtsService(useChildSettings: false);
 
   // Local font state strictly for the extracted text box
   String _extractedTextFont = 'OpenDyslexic';

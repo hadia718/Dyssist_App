@@ -62,6 +62,8 @@ async def alert_admins_on_failure(request: Request, call_next):
         raise
     if response.status_code >= 500:
         system_alerts.report(request.method, request.url.path, response.status_code, None)
+    else:
+        system_alerts.report_success(request.method, request.url.path, response.status_code)
     return response
 
 app.include_router(generation_router)
@@ -1393,6 +1395,50 @@ def teacher_session_report(session_id: str, authorization: str | None = Header(d
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
 
+
+@app.get("/child/{child_id}/recent")
+def child_recent_activity(child_id: str, limit: int = 5,
+                          authorization: str | None = Header(default=None)):
+    """A child's latest finished games, for the child's parent (or a linked
+    teacher) — the same list as the teacher's Student Details page."""
+    try:
+        return assignments.child_recent_activity(
+            _bearer(authorization), child_id, max(1, min(limit, 1000)))
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/child/{child_id}/assessments")
+def child_assessments(child_id: str, limit: int = 1000,
+                      authorization: str | None = Header(default=None)):
+    """Every finished assessment of a child, for the child's parent or a
+    linked teacher (the tables' own rules only let the parent read them)."""
+    try:
+        return assignments.child_assessments(
+            _bearer(authorization), child_id, max(1, min(limit, 1000)))
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
+
+
+@app.get("/session/{session_id}/report")
+def child_session_report(session_id: str, authorization: str | None = Header(default=None)):
+    """One finished game with every answer, for the child's parent (or a
+    linked teacher) — the same data the teacher's report uses."""
+    try:
+        return assignments.child_session_report(_bearer(authorization), session_id)
+    except assignments.AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Lookup failed: {e}")
 
 @app.get("/teacher/class-analytics")
 def teacher_class_analytics(

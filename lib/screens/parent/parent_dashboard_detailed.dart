@@ -18,6 +18,7 @@ import '../../theme/themed_colors.dart';
 import '../../widgets/shrink_to_fit.dart';
 import '../../services/session_report_loader.dart';
 import '../../widgets/report_download_button.dart';
+import '../../widgets/recent_activity_card.dart';
 // ─────────────────────────────────────────
 // Data models
 // ─────────────────────────────────────────
@@ -30,6 +31,9 @@ class _Session {
 
   /// The history row of an assessment, for its report download.
   final Map<String, dynamic>? assessmentRow;
+
+  /// Shown in place of a percentage when there is none (e.g. "Low Risk").
+  final String? resultLabel;
   const _Session({
     required this.activity,
     required this.date,
@@ -40,6 +44,7 @@ class _Session {
     required this.status,
     this.sessionId,
     this.assessmentRow,
+    this.resultLabel,
   });
 }
 
@@ -305,10 +310,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           score: rawScore,
           improvement: improvement,
           status: a['status']?.toString() ?? 'complete',
-          sessionId: a['kind'] == 'activity' && a['completed_at'] != null
-              ? a['id']?.toString()
-              : null,
+          // Unfinished games get a report too, from the answers so far.
+          sessionId: a['kind'] == 'activity' ? a['id']?.toString() : null,
           assessmentRow: a['kind'] == 'assessment' ? a : null,
+          resultLabel: (a['risk_level'] ?? a['result_label'])?.toString(),
         ));
       }
       sessionItems.sort((a, b) {
@@ -533,7 +538,15 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         const SizedBox(height: 16),
         _quickInsightsCard(),
         const SizedBox(height: 16),
-        _recentSessionsCard(),
+        // The same Recent Activity card as the teacher's Student Details.
+        if (_child?['id'] != null)
+          RecentActivityCard(
+            key: ValueKey('recent-${_child!['id']}'),
+            childId: _child!['id'].toString(),
+            childName: _child?['name']?.toString(),
+          )
+        else
+          _recentSessionsCard(),
       ],
     );
   }
@@ -781,11 +794,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s.activity, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: ThemedColors.fg(const Color(0xFF1E293B)))),
               const SizedBox(height: 4),
-              Text('${s.date} • ${s.duration}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF64748B)))),
+              Text('${s.date} • ${s.duration}${s.status == 'in-progress' && s.score != null ? ' • Not finished' : ''}', style: TextStyle(fontSize: 12, color: ThemedColors.fg(const Color(0xFF64748B)))),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(s.score == null ? 'Result' : '${s.score}%', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF1E293B)))),
+            Text(s.score != null ? '${s.score}%' : (s.resultLabel ?? (s.status == 'in-progress' ? 'Not finished' : '–')), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF1E293B)))),
             Text(s.improvement, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF10B981)))),
           ]),
           // View the full report, or download it as a PDF.
