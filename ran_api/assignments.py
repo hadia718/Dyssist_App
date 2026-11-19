@@ -628,6 +628,7 @@ def child_assessments(access_token: str | None, child_id: str, limit: int = 1000
             "session_duration_ms": x.get("session_duration_ms"), "created_at": x.get("created_at"),
             "completed_at": x.get("completed_at"), "risk_level": x.get("risk_level"),
             "status": "complete", "answers": answers.get(str(x["id"]), []),
+            "sound": x,
         })
 
     for w in safe("writing_assessments", {"select": "*", "child_id": f"eq.{child_id}"}):
@@ -638,6 +639,7 @@ def child_assessments(access_token: str | None, child_id: str, limit: int = 1000
             "summary": w.get("summary"), "feature_flags": w.get("feature_flags"),
             "session_duration_ms": float(w.get("time_spent_seconds") or 0) * 1000,
             "created_at": w.get("created_at"), "completed_at": w.get("created_at"), "status": "complete",
+            "writing": w,
         })
 
     for ph in safe("phonics_assessment_results", {"select": "*", "child_id": f"eq.{child_id}"}):
@@ -646,6 +648,7 @@ def child_assessments(access_token: str | None, child_id: str, limit: int = 1000
             "task_category": "Reading Fun", "total_score": ph.get("accuracy_percent"),
             "session_duration_ms": ph.get("session_duration_ms"), "created_at": ph.get("created_at"),
             "completed_at": ph.get("completed_at") or ph.get("created_at"), "status": "complete",
+            "phonics": ph,
         })
 
     for table in ("ran_results", "ran_assessment_results"):
@@ -657,6 +660,7 @@ def child_assessments(access_token: str | None, child_id: str, limit: int = 1000
                 "session_duration_ms": float(r.get("naming_time_s") or 0) * 1000,
                 "created_at": r.get("created_at"), "completed_at": r.get("created_at"),
                 "risk_level": r.get("risk_level"), "raw_result": r.get("raw_result"),
+                "ran": r,
                 "status": "complete",
             })
         if rows:
