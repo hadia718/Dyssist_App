@@ -745,7 +745,7 @@ def class_analytics(teacher: dict[str, Any], child_ids: list[str] | None = None)
         if done_at >= week_ago:
             active.add(s["child_id"])
             ms_this_week += int(s.get("duration_ms") or 0)
-        age_weeks = (now - done_at).days // 7
+        age_weeks = max(0, (now - done_at).days // 7)
         subject = _SUBJECT_OF.get((s.get("activities") or {}).get("code"))
         if subject and age_weeks < 4 and s.get("accuracy_percent") is not None:
             weeks[3 - age_weeks].setdefault(subject, []).append(float(s["accuracy_percent"]))
