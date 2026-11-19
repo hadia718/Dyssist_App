@@ -52,9 +52,13 @@ class ActivityReportScreen extends StatelessWidget {
                 children: [
                   if (r.scored) _scoreCard(r),
                   if (r.assignment != null) _assignmentCard(r),
+                  for (final s in r.sections.take(1)) _sectionCard(s),
                   _sessionCard(r),
+                  for (final s in r.sections.skip(1)) _sectionCard(s),
                   if (r.scored && r.skills.isNotEmpty) _skillsCard(r),
                   if (r.attempts.isNotEmpty) _itemsCard(r),
+                  if (r.strengths.isNotEmpty) _bulletCard('✅ Strengths', r.strengths, const Color(0xFF10B981)),
+                  if (r.focusAreas.isNotEmpty) _bulletCard('🎯 Focus areas', r.focusAreas, const Color(0xFFF59E0B)),
                   if (r.scored || r.notes.isNotEmpty) _guidanceCard(r),
                   const SizedBox(height: 14),
                   Align(child: ReportDownloadButton(report: r)),
@@ -118,11 +122,16 @@ class ActivityReportScreen extends StatelessWidget {
       child: Column(
         children: [
           Center(
-            child: Text('${r.percent}%',
+            child: Text(r.scoreText ?? '${r.percent}%',
                 style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: color)),
           ),
+          if (r.scoreCaption != null)
+            Text(r.scoreCaption!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: _muted)),
           if (r.total > 0)
-            Text('${r.correct} of ${r.total} correct', style: const TextStyle(fontSize: 14, color: _muted)),
+            Text('${r.correct} of ${r.total} correct',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _ink)),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -269,7 +278,62 @@ class ActivityReportScreen extends StatelessWidget {
       ),
     );
   }
+  Widget _sectionCard(ReportSection s) {
+    return _card(
+      title: s.title,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final row in s.rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Text(row.label, style: const TextStyle(fontSize: 14, color: _ink))),
+                      const SizedBox(width: 12),
+                      Text(row.value,
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
+                    ],
+                  ),
+                  if (row.note != null && row.note!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(row.note!,
+                          style: const TextStyle(fontSize: 12, color: _muted, height: 1.4)),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
+  Widget _bulletCard(String title, List<String> items, Color dot) {
+    return _card(
+      title: title,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final t in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('•  ', style: TextStyle(fontSize: 14, color: dot, fontWeight: FontWeight.w700)),
+                  Expanded(child: Text(t, style: const TextStyle(fontSize: 14, color: _ink, height: 1.4))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
   Widget _guidanceCard(ActivityReportData r) {
     return _card(
       title: '💡 What this means',

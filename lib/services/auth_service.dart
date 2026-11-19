@@ -50,7 +50,7 @@ class AuthService {
   Future<void> resetPassword(String email) async {
     await supabase.auth.resetPasswordForEmail(
       email,
-      redirectTo: _redirectUrl,
+      redirectTo: _resetRedirectUrl,
     );
   }
 
@@ -210,6 +210,18 @@ class AuthService {
   /// HOST THE FILE: Upload web_redirect/email-verified.html to GitHub Pages,
   /// Netlify, or any static host. Then set EMAIL_REDIRECT_URL in assets/.env.
   /// Example: https://yourusername.github.io/dyssist/email-verified.html
+  /// Redirect URL used ONLY for password-reset emails.
+  ///
+  /// Must NOT be the email-verified page, otherwise the reset link shows
+  /// "Email Verified!" and the user never gets to set a new password.
+  /// Set PASSWORD_RESET_REDIRECT_URL in assets/.env to the hosted
+  /// reset-password.html page (works on any device, no deep link needed).
+  /// If it is empty we fall back to the app deep link (mobile only).
+  String get _resetRedirectUrl {
+    final hosted = dotenv.env['PASSWORD_RESET_REDIRECT_URL'] ?? '';
+    return hosted.isNotEmpty ? hosted : 'com.example.dyssistapp://login-callback';
+  }
+
   String get _redirectUrl {
     // Use hosted page URL from .env if set, otherwise fall back to deep link
     final hostedUrl = dotenv.env['EMAIL_REDIRECT_URL'] ?? '';

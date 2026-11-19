@@ -222,6 +222,8 @@ class DashboardDataService {
             'created_at': s['created_at'],
             'completed_at': s['completed_at'],
             'risk_level': s['risk_level'],
+            // The whole row: score_breakdown by category.
+            'sound': s,
             'status': 'complete',
           });
         }
@@ -247,6 +249,8 @@ class DashboardDataService {
             'dyslexia_probability': w['dyslexia_probability'],
             'summary': w['summary'],
             'feature_flags': w['feature_flags'],
+            // The whole row: probability, flags, photo quality.
+            'writing': w,
             'session_duration_ms': ((w['time_spent_seconds'] as num?)?.toDouble() ?? 0) * 1000,
             'created_at': w['created_at'],
             'completed_at': w['created_at'],
@@ -278,6 +282,8 @@ class DashboardDataService {
             'session_duration_ms': p['session_duration_ms'],
             'created_at': p['created_at'],
             'completed_at': p['completed_at'] ?? p['created_at'],
+            // The whole row: question_breakdown, mode, counts.
+            'phonics': p,
             'status': 'complete',
           });
         }
@@ -302,6 +308,8 @@ class DashboardDataService {
               'completed_at': r['created_at'],
               'risk_level': r['risk_level'],
               'raw_result': r['raw_result'],
+              // The whole row: score breakdown, age norm, timing.
+              'ran': r,
               'status': 'complete',
             });
           }

@@ -110,7 +110,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(
         context,
-        AppRoutes.masterEntry,
+        AppRoutes.auth,
             (r) => false,
       );
     } catch (e) {

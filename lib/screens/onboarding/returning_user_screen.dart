@@ -97,7 +97,7 @@ class _ReturningUserScreenState extends State<ReturningUserScreen> {
     await authService.signOut();
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(
-          context, AppRoutes.ftue, (r) => false);
+          context, AppRoutes.auth, (r) => false);
     }
   }
 

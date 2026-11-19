@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/writing_api_service.dart';
 import '../../services/writing_assessment_service.dart';
+import '../../services/notification_service.dart';
 import 'writing_results_screen.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
@@ -37,6 +38,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
   String? _qualityWarning; // non-null when backend flags image quality
   double _progress = 0;
 
+  String? _childId;
   String? _childName;
   int? _childAge;
 
@@ -96,10 +98,15 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     try {
       final child = await writingAssessmentService.getCurrentChild();
       if (mounted && child != null) {
-        setState(() {
+  String? _childId;
+  String? _childName;
+  int? _childAge;        setState(() {
+          _childId   = child['id'] as String?;
           _childName = child['name'] as String?;
           _childAge  = (child['age'] as num?)?.toInt();
         });
+
+  late AnimationController _pulseCtrl;
       }
     } catch (_) {}
   }
@@ -175,6 +182,14 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
       // ── Proceed to results ───────────────────────────────────
       // Save to Supabase (non-blocking)
       writingAssessmentService.saveResult(result: result).ignore();
+
+      // Notify parent + linked teachers (non-blocking)
+      NotificationService.sendAssessmentNotification(
+        childId:        _childId,
+        assessmentType: 'Writing Quest',
+        score:          (result.dyslexiaProbability * 100).round(),
+        riskLevel:      result.riskLevel,
+      );
 
       Navigator.of(context).push(MaterialPageRoute(
         settings: const RouteSettings(name: AppRoutes.writingResults),

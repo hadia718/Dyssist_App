@@ -24,6 +24,7 @@ import '../../services/report_service.dart';
 import '../../services/assessment_models.dart';
 import '../../services/phonics_api_service.dart';
 import '../../services/phonics_storage_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/supabase_client.dart';
 import 'package:provider/provider.dart';
@@ -1609,6 +1610,15 @@ class _LetterWordFunScreenState extends State<LetterWordFunScreen>
     _saveToSupabase().catchError((e) {
       debugPrint('Phonics save failed: $e');
     });
+
+    // Notify parent + linked teachers (non-blocking)
+    final correct = _history.where((h) => h.correct).length;
+    final total   = _questions.length;
+    NotificationService.sendAssessmentNotification(
+      childId:        _childId,
+      assessmentType: 'Letter & Word Fun',
+      score:          total > 0 ? (correct / total * 100).round() : 0,
+    );
   }
 
   Future<void> _saveToSupabase() async {

@@ -835,7 +835,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Expanded(child: Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF2D3748))))), Text('${a.progress}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF5B9BD5))))]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Expanded(child: Text(a.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF2D3748))))), Text(a.name == 'Quick Naming' ? '${a.progress}/100' : '${a.progress}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF5B9BD5))))]),
           const SizedBox(height: 8),
           ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: a.progress / 100, minHeight: 10, backgroundColor: ThemedColors.bg(const Color(0xFFE5E7EB)), valueColor: AlwaysStoppedAnimation<Color>(ThemedColors.bg(const Color(0xFF5B9BD5))))),
           const SizedBox(height: 8),

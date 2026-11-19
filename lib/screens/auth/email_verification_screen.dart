@@ -150,7 +150,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
     await supabase.auth.signOut();
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(
-          context, AppRoutes.masterEntry, (r) => false);
+          context, AppRoutes.auth, (r) => false);
     }
   }
 

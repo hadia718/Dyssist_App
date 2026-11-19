@@ -6,6 +6,7 @@ import '../../services/phonological_assessment_service.dart';
 import '../../services/assessment_models.dart';
 import '../../app_router.dart';
 import '../../services/auth_service.dart'; // if needed
+import '../../services/notification_service.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
 import '../../theme/app_theme.dart' show AppNav;
@@ -34,6 +35,7 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
   String? _sessionId;
   bool _isLoadingData = true;
   String? _loadError;
+  String? _childId;
   String? _childName;   // ← keep
   int? _childAge;
 
@@ -125,6 +127,7 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
         setState(() {
           _questions = questions;
           _sessionId = sessionId;
+          _childId = child?['id'] as String?;
           _childName = child?['name'] as String?;
           _childAge = (child?['age'] as num?)?.toInt();
           _isLoadingData = false;
@@ -235,6 +238,15 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
       sessionId: _sessionId!,
       results: _results,
     );
+
+    // Notify parent + linked teachers (non-blocking)
+    NotificationService.sendAssessmentNotification(
+      childId:        _childId,
+      assessmentType: 'Sound Games',
+      score:          score.totalScore.round(),
+      riskLevel:      score.riskLabel,
+    );
+
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(
         context,

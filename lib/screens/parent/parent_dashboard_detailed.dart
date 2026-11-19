@@ -53,6 +53,12 @@ class _AssessmentItem {
   final int? score;
   final String? resultLabel;
   final List<String> strengths, improvements;
+
+  /// Ring length only (0-100). Not shown as a score.
+  final int? ringScore;
+
+  /// Risk percentage from the server (Writing Quest only).
+  final int? riskPct;
   const _AssessmentItem({
     required this.name,
     required this.icon,
@@ -63,6 +69,8 @@ class _AssessmentItem {
     required this.color,
     required this.strengths,
     required this.improvements,
+    this.ringScore,
+    this.riskPct,
   });
 }
 
@@ -98,8 +106,9 @@ class _ConcentricRingsPainter extends CustomPainter {
     for (int i = 0; i < assessments.length && i < radii.length; i++) {
       final a = assessments[i];
       final radius = radii[i];
-      if (a.score == null) continue;
-      final scorePct = a.score! / 100;
+      final ring = a.ringScore ?? a.score;
+      if (ring == null) continue;
+      final scorePct = ring / 100;
       final color = Color(int.parse(a.color.replaceFirst('#', 'FF'), radix: 16));
       final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
 
@@ -149,7 +158,12 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
   bool _isLoading = true;
   Map<String, dynamic>? _child;
   List<_AssessmentItem> _realAssessments = [];
+
+  /// Games only. Shown on the Activity History tab and in Overview's Recent Activity.
   List<_Session> _realSessions = [];
+
+  /// Assessment history rows (Quick Naming, Writing Quest, etc.). Shown on the Assessments tab.
+  List<_Session> _assessmentSessions = [];
   DateTime? _lastActiveAt;
   int _currentStreak = 0;
   int _totalSessionCount = 0;
@@ -182,15 +196,19 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
 
       final results = await Future.wait<dynamic>([
         dashboardDataService.getChildAssessmentSummary(childId),
-        dashboardDataService.getChildActivityHistory(childId),
+        dashboardDataService.getChildActivityHistory(childId, assessments: false),
         RecommendationApiService.fetch(childId),
         dashboardDataService.getLastActiveAt(childId),
         dashboardDataService.getSessionCounts(childId),
         ChildDashboardService.fetchStats(childId),
+        dashboardDataService.getChildActivityHistory(childId, games: false),
       ]);
 
       final summary = Map<String, dynamic>.from(results[0]);
-      final history = List<Map<String, dynamic>>.from(results[1]);
+      final history = [
+        ...List<Map<String, dynamic>>.from(results[1]),
+        ...List<Map<String, dynamic>>.from(results[6]),
+      ];
       final recommendation = results[2] as Recommendation?;
       final lastActive = results[3] as DateTime?;
       final counts = Map<String, int>.from(results[4]);
@@ -203,14 +221,37 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         final pm = Map<String, dynamic>.from(p);
         final score = (pm['accuracy_percent'] as num?)?.round();
         final durationS = ((pm['session_duration_ms'] as num?)?.toDouble() ?? 0) / 1000;
+        final correctN = (pm['correct_answers'] as num?)?.round();
+        final totalN = (pm['total_questions'] as num?)?.round();
+        final missedWords = <String>[];
+        final bd = pm['question_breakdown'];
+        if (bd is List) {
+          for (final q in bd.whereType<Map>()) {
+            if (q['correct'] != true) missedWords.add('${q['prompt']}');
+          }
+        }
+        final shown = missedWords.take(6).join(', ');
+        final more = missedWords.length > 6 ? ' ...' : '';
         assessmentItems.add(_AssessmentItem(
           name: 'Reading Fun', icon: '📖',
           date: _formatSourceDate(pm['created_at']),
           duration: _formatDurationSeconds(durationS),
           score: score,
           color: '#10B981',
-          strengths: score != null && score >= 80 ? ['Strong overall letter/word recognition accuracy'] : const [],
-          improvements: score != null && score < 60 ? ['Continue practising letter and word recognition'] : const [],
+          strengths: [
+            if (correctN != null && correctN > 0 && totalN != null)
+              'Read $correctN of $totalN correctly',
+            if (score != null && score >= 80)
+              'Strong overall letter/word recognition accuracy',
+          ],
+          improvements: [
+            if (missedWords.isNotEmpty)
+              '${missedWords.length} not correct: $shown$more'
+            else if (correctN != null && totalN != null && totalN > correctN)
+              '${totalN - correctN} of $totalN not correct',
+            if (score != null && score < 60)
+              'Continue practising letter and word recognition',
+          ],
         ));
       }
 
@@ -219,6 +260,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         final rm = Map<String, dynamic>.from(r);
         final score = (rm['ran_score'] as num?)?.round();
         final normStatus = rm['norm_status']?.toString();
+        final correct = (rm['accuracy_count'] as num?)?.round();
+        final pauses = (rm['hesitation_count'] as num?)?.round() ?? 0;
+        final statusLower = normStatus?.toLowerCase() ?? '';
+        final speedOk = statusLower.contains('within');
+        final speedSlow = statusLower.isNotEmpty && !speedOk && !statusLower.contains('unavailable');
         assessmentItems.add(_AssessmentItem(
           name: 'Quick Naming', icon: '⚡',
           date: _formatSourceDate(rm['created_at']),
@@ -226,8 +272,16 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           score: score,
           resultLabel: normStatus,
           color: '#F97316',
-          strengths: normStatus != null && normStatus.toLowerCase().contains('normal') ? ['Naming speed is within the stored age norm'] : const [],
-          improvements: normStatus != null && !normStatus.toLowerCase().contains('normal') ? ['Naming speed needs additional practice'] : const [],
+          strengths: [
+            if (correct != null && correct > 0) '$correct of 5 items named correctly',
+            if (speedOk) 'Naming speed is within the typical range for age',
+            if (rm['hesitation_count'] != null && pauses == 0) 'No long pauses between items',
+          ],
+          improvements: [
+            if (correct != null && correct < 5) '${5 - correct} of 5 items misnamed or missed',
+            if (speedSlow) 'Naming speed is slower than the typical range for age',
+            if (pauses > 0) '$pauses long ${pauses == 1 ? 'pause' : 'pauses'} between items',
+          ],
         ));
       }
 
@@ -235,6 +289,9 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       if (w is Map) {
         final wm = Map<String, dynamic>.from(w);
         final durationMin = ((wm['time_spent_seconds'] as num?)?.toDouble() ?? 0) / 60;
+        final prob = (wm['dyslexia_probability'] as num?)?.toDouble();
+        final probPct = prob == null ? null : (prob <= 1 ? prob * 100 : prob);
+        final ringPct = probPct == null ? null : (100 - probPct).round();
         final flags = wm['feature_flags'];
         final strengths = <String>[];
         final improvements = <String>[];
@@ -242,7 +299,8 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           for (final entry in flags.entries) {
             final flagged = entry.value == true;
             final label = entry.key.toString().replaceAll('_', ' ');
-            (flagged ? improvements : strengths).add(label);
+            (flagged ? improvements : strengths).add(
+                SessionReportLoader.writingLabel(entry.key.toString(), label));
           }
         }
         assessmentItems.add(_AssessmentItem(
@@ -250,6 +308,8 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
           date: _formatSourceDate(wm['created_at']),
           duration: '${durationMin.toStringAsFixed(1)} min',
           score: null,
+          ringScore: ringPct,
+          riskPct: probPct?.round(),
           resultLabel: wm['risk_level']?.toString() ?? wm['prediction']?.toString(),
           color: '#5B9BD5',
           strengths: strengths.take(3).toList(),
@@ -270,8 +330,13 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             if (detail is Map) {
               final pct = (detail['pct'] as num?)?.toDouble();
               final label = entry.key.toString().replaceAll('_', ' ');
-              if (pct != null && pct >= 80) strengths.add(label);
-              if (pct != null && pct < 60) improvements.add(label);
+              final ok = (detail['correct'] as num?)?.toInt();
+              final tot = (detail['total'] as num?)?.toInt();
+              final shown = ok == null || tot == null
+                  ? label
+                  : '$label ($ok of $tot)';
+              if (pct != null && pct >= 80) strengths.add(shown);
+              if (pct != null && pct < 60) improvements.add(shown);
             }
           }
         }
@@ -298,7 +363,9 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         final previous = rawScore == null ? null : previousScores[name];
         final improvement = rawScore == null || previous == null
             ? '—'
-            : '${rawScore - previous >= 0 ? '+' : ''}${rawScore - previous}%';
+            : '${rawScore - previous >= 0 ? '+' : ''}'
+                '${rawScore - previous}'
+                '${name == 'Quick Naming' ? ' pts' : '%'}';
         if (rawScore != null) previousScores[name] = rawScore;
         final when = DateTime.tryParse((a['completed_at'] ?? a['created_at'] ?? '').toString())?.toLocal();
         final ms = (a['session_duration_ms'] as num?)?.toDouble() ?? 0;
@@ -326,7 +393,11 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         setState(() {
           _recommendation = recommendation;
           _realAssessments = assessmentItems;
-          _realSessions = sessionItems;
+          // Games and assessments come back in one list; split them here.
+          _realSessions =
+              sessionItems.where((s) => s.assessmentRow == null).toList();
+          _assessmentSessions =
+              sessionItems.where((s) => s.assessmentRow != null).toList();
           _lastActiveAt = lastActive;
           _currentStreak = childStats.streak;
           _totalSessionCount = counts['total'] ?? 0;
@@ -398,7 +469,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
 
     return Scaffold(
       backgroundColor: ThemedColors.bg(const Color(0xFFFAF9F7)),
-      floatingActionButton: _buildFAB(),
+
       body: SafeArea(
         child: Column(
           children: [
@@ -550,6 +621,19 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       ],
     );
   }
+  /// Quick Naming is a 0-100 composite, not a percentage.
+  String _scoreText(String name, int score) {
+    return name == 'Quick Naming' ? '$score/100' : '$score%';
+  }
+  /// Overview list text: the score, or the risk label
+  /// (plus the risk percentage for Writing Quest).
+  String _summaryText(_AssessmentItem a) {
+    if (a.score != null) return _scoreText(a.name, a.score!);
+    final label = a.resultLabel ?? 'Result available';
+    final pct = a.riskPct;
+    if (pct == null) return label;
+    return '$label · $pct%';
+  }
 
   String get _averageAssessmentLabel {
     final scores = _realAssessments.map((e) => e.score).whereType<int>().toList();
@@ -602,7 +686,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
                   const SizedBox(width: 8),
                   Expanded(child: Text(a.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
                   const SizedBox(width: 8),
-                  Flexible(child: Text(a.score == null ? (a.resultLabel ?? 'Result available') : '${a.score}%', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
+                  Flexible(child: Text(_summaryText(a), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
                 ]),
               )).toList(),
             );
@@ -798,7 +882,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(s.score != null ? '${s.score}%' : (s.resultLabel ?? (s.status == 'in-progress' ? 'Not finished' : '–')), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF1E293B)))),
+            Text(s.score != null ? _scoreText(s.activity, s.score!) : (s.resultLabel ?? (s.status == 'in-progress' ? 'Not finished' : '–')), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF1E293B)))),
             Text(s.improvement, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF10B981)))),
           ]),
           // View the full report, or download it as a PDF.
@@ -828,6 +912,13 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
         const SizedBox(height: 20),
         if (_realAssessments.isEmpty) const Center(child: Text('No detailed records available.'))
         else ..._realAssessments.map((a) => _assessmentDetailCard(a)).toList(),
+        const SizedBox(height: 8),
+        Text('Assessment Log', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: ThemedColors.fg(const Color(0xFF111827)))),
+        const SizedBox(height: 16),
+        if (_assessmentSessions.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('No assessments completed yet')))
+        else
+          ..._assessmentSessions.map((s) => _sessionTile(s)),
       ],
     );
   }
@@ -845,7 +936,7 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             children: [
               Expanded(child: Row(children: [Text(a.icon, style: const TextStyle(fontSize: 24)), const SizedBox(width: 10), Expanded(child: Text(a.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)))])),
               const SizedBox(width: 8),
-              Flexible(child: Text(a.score == null ? (a.resultLabel ?? 'Result available') : '${a.score}%', textAlign: TextAlign.end, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color))),
+              Flexible(child: Text(a.score == null ? (a.resultLabel ?? 'Result available') : _scoreText(a.name, a.score!), textAlign: TextAlign.end, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color))),
             ],
           ),
           const SizedBox(height: 12),
@@ -884,7 +975,10 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
       children: [
         const Text('Complete Activity Log', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
-        ..._realSessions.map((s) => _sessionTile(s)),
+        if (_realSessions.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('No activities recorded yet')))
+        else
+          ..._realSessions.map((s) => _sessionTile(s)),
       ],
     );
   }
@@ -1188,19 +1282,5 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
     );
   }
 
-  Widget _buildFAB() {
-    return FloatingActionButton(
-      onPressed: () {},
-      backgroundColor: Colors.transparent, elevation: 0,
-      child: Container(
-        width: 60, height: 60,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [ThemedColors.bg(const Color(0xFFA855F7)), ThemedColors.bg(const Color(0xFFEC4899))]),
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [BoxShadow(color: ThemedColors.bg(const Color(0xFFA855F7)).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
-        ),
-        child: Icon(Icons.auto_awesome, color: ThemedColors.fg(Colors.white), size: 26),
-      ),
-    );
-  }
+
 }

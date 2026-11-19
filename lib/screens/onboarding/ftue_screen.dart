@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'package:dyssist/app_router.dart';
+import 'package:dyssist/services/first_launch_service.dart';
 import 'package:dyssist/theme/app_theme.dart';
 
 // ============================================================
@@ -60,6 +61,7 @@ class _FtueScreenState extends State<FtueScreen> {
   }
 
   void _onComplete() {
+    FirstLaunchService.markIntroSeen();
     Navigator.pushReplacementNamed(context, AppRoutes.auth, arguments: {'role': null, 'isSignUp': false, 'onAuthenticate': null});
   }
 

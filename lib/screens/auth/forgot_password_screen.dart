@@ -74,9 +74,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().toLowerCase();
+        final rateLimited = msg.contains('rate limit') ||
+            msg.contains('too many') ||
+            msg.contains('429');
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Failed to send reset email. Please try again.';
+          _errorMessage = rateLimited
+              ? 'Too many requests. Please wait a few minutes and try again.'
+              : 'Failed to send reset email. Please try again.';
         });
       }
     }
@@ -196,15 +202,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             filled: true,
             fillColor: Colors.white,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide:
-                    const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
+                const BorderSide(color: Color(0xFFE5E7EB), width: 2)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide:
-                    const BorderSide(color: Color(0xFF6366F1), width: 2)),
+                const BorderSide(color: Color(0xFF6366F1), width: 2)),
           ),
         ),
 
@@ -261,25 +267,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
             ),
             child: _isLoading
                 ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                    color: Colors.white, strokeWidth: 2))
                 : const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.send_rounded,
-                          color: Colors.white, size: 20),
-                      SizedBox(width: 8),
-                      Text(
-                        'Send Reset Link',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white),
-                      ),
-                    ],
-                  ),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.send_rounded,
+                    color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Send Reset Link',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white),
+                ),
+              ],
+            ),
           ),
         ),
 
@@ -335,10 +341,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         )
             .animate()
             .scale(
-              begin: const Offset(0.5, 0.5),
-              duration: 500.ms,
-              curve: Curves.elasticOut,
-            )
+          begin: const Offset(0.5, 0.5),
+          duration: 500.ms,
+          curve: Curves.elasticOut,
+        )
             .fadeIn(duration: 300.ms),
 
         const SizedBox(height: 32),

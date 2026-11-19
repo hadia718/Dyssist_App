@@ -123,6 +123,17 @@ class _AuthScreenState extends State<AuthScreen>
           role: widget.role ?? 'parent',
         );
 
+        // Supabase hides duplicate emails: it returns a fake user with an
+        // empty identities list and sends no email. Detect it and tell the user.
+        if (response.user != null &&
+            (response.user!.identities?.isEmpty ?? false)) {
+          if (mounted) {
+            setState(() => _errorMessage =
+            'This email is already registered. Please log in instead.');
+          }
+          return;
+        }
+
         if (response.user != null && mounted) {
           // Navigate to email verification screen
           Navigator.pushNamed(
@@ -147,20 +158,10 @@ class _AuthScreenState extends State<AuthScreen>
           return;
         }
 
-        // TEMPORARY ADMIN LOGIN BYPASS FOR DEMO
-        // This bypasses Supabase auth only for the dedicated admin credentials.
         final email = _emailController.text.trim();
         final password = _passwordController.text.trim();
 
-        if (email.toLowerCase() == 'admin@dyssist.com' &&
-            password == 'Admin123!') {
-          if (mounted) {
-            await _navigateAfterLogin('admin');
-          }
-          return;
-        }
-
-        // Normal Supabase login for all other users.
+        // Normal Supabase login (admins use a real account with role 'admin').
         await authService.signInWithEmail(
           email: email,
           password: password,

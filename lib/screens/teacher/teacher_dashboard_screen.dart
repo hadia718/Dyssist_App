@@ -112,17 +112,21 @@ class _AssignmentBatch {
 
 class _Notification {
   final int id;
+
+  /// The real notifications.id (uuid) in the database, used to mark it read.
+  final String uuid;
   final String type;
   final String student;
   final String message;
   final String time;
-  final bool read;
+  bool read;
 
   /// The full activity report of an "assignment completed" notification.
   final ActivityReportData? report;
 
-  const _Notification({
+  _Notification({
     required this.id,
+    required this.uuid,
     required this.type,
     required this.student,
     required this.message,
@@ -624,6 +628,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
             final title = report?.assignment?.title ?? report?.activityName ?? 'an assignment';
             return _Notification(
               id: e.key + 1,
+              uuid: n.id,
               type: n.type,
               student: childName,
               message: 'completed "$title" · ${n.body}',
@@ -634,6 +639,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
           }
           return _Notification(
             id: e.key + 1,
+            uuid: n.id,
             type: n.type == 'assessment_complete' ? 'achievement' : n.type,
             student: childName,
             message: score != null
@@ -648,6 +654,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
     } catch (_) {
       if (mounted) setState(() => _notifLoading = false);
     }
+  }
+
+  Future<void> _markAllNotificationsRead() async {
+    if (_notifications.every((n) => n.read)) return;
+    setState(() {
+      for (final n in _notifications) {
+        n.read = true;
+      }
+    });
+    await NotificationService.markAllAsRead();
   }
 
   @override
@@ -2669,6 +2685,24 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                 ],
               ),
             ),
+            if (_notifications.any((n) => !n.read)) ...[
+              GestureDetector(
+                onTap: _markAllNotificationsRead,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1FAE5)), borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.done_all, color: ThemedColors.fg(const Color(0xFF065F46)), size: 16),
+                      const SizedBox(width: 4),
+                      Text('Mark all read', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF065F46)))),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             GestureDetector(
               onTap: _loadNotifications,
               child: Container(
@@ -2791,21 +2825,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen>
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFF6366F1)), width: 2)),
                     child: Text('💬 Reply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFF6366F1)))),
                   ),
-                ),
-              if (n.type == 'achievement' && !_badgeAssigned.contains(n.id))
-                GestureDetector(
-                  onTap: () => setState(() { _showBadgeModal = n.id; _selectedStars = 0; }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFF59E0B)), width: 2)),
-                    child: Text('⭐ Give Badge', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ThemedColors.fg(const Color(0xFFF59E0B)))),
-                  ),
-                ),
-              if (_badgeAssigned.contains(n.id))
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: ThemedColors.bg(const Color(0xFFD1FAE5)), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemedColors.line(const Color(0xFFA7F3D0)), width: 2)),
-                  child: Text('✅ Badge Assigned', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ThemedColors.fg(const Color(0xFF065F46)))),
                 ),
             ],
           ),

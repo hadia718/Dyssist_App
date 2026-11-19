@@ -14,6 +14,7 @@ import 'providers/accessibility_provider.dart';
 import 'providers/companion_controller.dart';
 import 'providers/font_provider.dart';
 import 'services/api_monitor.dart';
+import 'services/first_launch_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/companion/companion_overlay.dart';
 import 'widgets/companion/companion_route_observer.dart';
@@ -78,7 +79,7 @@ Future<String> _getInitialRoute() async {
   final user = supabase.auth.currentUser;
 
   if (user == null) {
-    return AppRoutes.ftue;
+    return _loggedOutRoute();
   }
 
   try {
@@ -109,11 +110,18 @@ Future<String> _getInitialRoute() async {
             : AppRoutes.childProfileSetup;
 
       default:
-        return AppRoutes.ftue;
+        return _loggedOutRoute();
     }
   } catch (_) {
-    return AppRoutes.ftue;
+    return _loggedOutRoute();
   }
+}
+
+/// Not signed in: intro carousel only on first launch, login after that.
+Future<String> _loggedOutRoute() async {
+  return await FirstLaunchService.hasSeenIntro()
+      ? AppRoutes.auth
+      : AppRoutes.ftue;
 }
 
 class MyApp extends StatelessWidget {

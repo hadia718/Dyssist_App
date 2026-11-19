@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import '../../app_router.dart';
 import '../auth/login_page.dart';
 import '../../widgets/parent_display_sheet.dart';
 import '../../services/auth_service.dart';
@@ -106,7 +107,7 @@ class _ParentSideNavState extends State<ParentSideNav>
     }
     ParentProfileService.avatarUrl.value = null;
     childService.clearCurrentChild();
-    nav.pushNamedAndRemoveUntil('/', (route) => false);
+    nav.pushNamedAndRemoveUntil(AppRoutes.auth, (route) => false);
   }
 
   // ─────────────────────────────────────────

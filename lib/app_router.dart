@@ -755,7 +755,7 @@ class AppRouter {
               if (context.mounted) {
                 Navigator.pushNamedAndRemoveUntil(
                   context,
-                  AppRoutes.masterEntry,
+                  AppRoutes.auth,
                   (route) => false,
                 );
               }
@@ -858,7 +858,7 @@ class AppRouter {
               if (context.mounted) {
                 Navigator.pushNamedAndRemoveUntil(
                   context,
-                  AppRoutes.ftue,
+                  AppRoutes.auth,
                       (route) => false,
                 );
               }

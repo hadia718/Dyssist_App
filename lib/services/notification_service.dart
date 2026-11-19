@@ -135,18 +135,29 @@ class NotificationService {
       debugPrint('NotificationService: parentId is null — no parent notif');
     }
 
-    // ── Step 4: notify ALL teachers (independent try-catch) ───────────────
+    // ── Step 4: notify ONLY the teachers linked to this child ─────────────
     try {
-      final teacherRows = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('role', 'teacher');
+      final resolvedChildId = (child?['id'] as String?) ?? childId;
+      if (resolvedChildId == null || resolvedChildId.isEmpty) {
+        debugPrint('NotificationService: child id unknown — no teacher notif');
+        return;
+      }
 
-      final inserts = (teacherRows as List)
-          .map((t) => t['id'] as String?)
-          .where((id) => id != null && id != parentId) // skip if parent is also a teacher
+      final linkRows = await supabase
+          .from('teacher_links')
+          .select('teacher_id')
+          .eq('child_id', resolvedChildId)
+          .eq('status', 'accepted');
+
+      final teacherIds = (linkRows as List)
+          .map((r) => r['teacher_id'] as String?)
+          .where((id) => id != null && id != parentId) // skip if parent is also the teacher
+          .map((id) => id!)
+          .toSet(); // no duplicates
+
+      final inserts = teacherIds
           .map((tid) => {
-                'recipient_id': tid!,
+                'recipient_id': tid,
                 'type':         'assessment_complete',
                 'title':        title,
                 'body':         body,
@@ -159,7 +170,7 @@ class NotificationService {
         await supabase.from(_table).insert(inserts);
         debugPrint('NotificationService: ${inserts.length} teacher notification(s) sent ✓');
       } else {
-        debugPrint('NotificationService: no teachers found in profiles');
+        debugPrint('NotificationService: child has no linked teachers');
       }
     } catch (e) {
       debugPrint('NotificationService: teacher notification failed — $e');

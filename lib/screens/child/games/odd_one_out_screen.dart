@@ -8,6 +8,7 @@ import '../../../services/activity_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/skill_tags.dart';
 import '../../../services/supabase_client.dart';
+import '../../../services/word_audio_service.dart';
 import '../../../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/companion_controller.dart';
@@ -281,6 +282,47 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
     _flyingCloneOverlay = null;
   }
 
+  // Words that are hard to show as a picture (verbs, adverbs, etc.).
+  // They can still be sentence targets, but are never used as distractors.
+  static const Set<String> _notPicturable = {
+    'drinking', 'barking', 'jumping', 'swimming', 'sliding', 'slowly',
+    'eating', 'sleeping', 'singing', 'flying', 'casting', 'guarding',
+    'painting', 'high', 'spells',
+  };
+
+  // Sounds that are easy to mix up for young children. A distractor pair is
+  // never taken from a sound listed as similar to the target's sound.
+  static const Map<String, Set<String>> _similarSounds = {
+    'b': {'p'}, 'p': {'b'},
+    'd': {'t'}, 't': {'d', 'th'},
+    'g': {'k'}, 'k': {'g'},
+    's': {'z', 'sh'}, 'z': {'s'},
+    'f': {'th'}, 'th': {'f', 't'},
+    'sh': {'s', 'ch'}, 'ch': {'sh'},
+    'm': {'n'}, 'n': {'m'},
+  };
+
+  /// Starting SOUND of a word (not just its first letter):
+  /// sh/ch/th digraphs, silent k/w (knight, wrist), wh → w, hard/soft c.
+  static String _startSound(String word) {
+    final w = word.toLowerCase().trim();
+    if (w.isEmpty) return '';
+    if (w.startsWith('sh')) return 'sh';
+    if (w.startsWith('ch')) return 'ch';
+    if (w.startsWith('th')) return 'th';
+    if (w.startsWith('wh')) return 'w';
+    if (w.startsWith('ph')) return 'f';
+    if (w.startsWith('kn')) return 'n';
+    if (w.startsWith('wr')) return 'r';
+    if (w.startsWith('q')) return 'k';
+    if (w.startsWith('x')) return 'z';
+    if (w.startsWith('c')) {
+      final next = w.length > 1 ? w[1] : '';
+      return (next == 'e' || next == 'i' || next == 'y') ? 's' : 'k';
+    }
+    return w[0];
+  }
+
   String _getEmoji(String wordText) {
     return _emojiMap[wordText.toLowerCase().trim()] ?? '🔤';
   }
@@ -396,28 +438,73 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
         if (targets.length != 5) {
           debugPrint(
             'OddOneOut data warning: expected 5 target words for '
-            '"${sentenceRow['text']}", found ${targets.length}.',
+                '"${sentenceRow['text']}", found ${targets.length}.',
           );
           return [];
         }
         targetsBySentence.add(targets);
       }
 
-      final distractorPool = wordRows
-          .where((row) => !targetIds.contains(row['id']))
-          .toList()
-        ..shuffle();
+      // Distractors: only easy-to-picture words (no verbs/adverbs), no
+      // duplicates, and never one of the sentence's own target words.
+      final distractorPool = <Map<String, dynamic>>[];
+      final seenPoolKeys = <String>{};
+      for (final row in wordRows) {
+        final key = normalizeToken(row['text'] as String);
+        if (targetIds.contains(row['id'])) continue;
+        if (_notPicturable.contains(key)) continue;
+        if (!_emojiMap.containsKey(key)) continue;
+        if (!seenPoolKeys.add(key)) continue;
+        distractorPool.add(row);
+      }
 
-      if (distractorPool.isEmpty) return [];
+      // Group by starting sound so two distractors can share one.
+      final soundGroups = <String, List<Map<String, dynamic>>>{};
+      for (final row in distractorPool) {
+        soundGroups
+            .putIfAbsent(_startSound(row['text'] as String), () => [])
+            .add(row);
+      }
 
-      var distractorIndex = 0;
-      Map<String, dynamic> nextDistractor(String targetId) {
-        for (var tries = 0; tries < distractorPool.length; tries++) {
-          final row = distractorPool[distractorIndex % distractorPool.length];
-          distractorIndex++;
-          if (row['id'] != targetId) return row;
+      final soundUse = <String, int>{};
+      final wordUse = <String, int>{};
+
+      /// Returns two words that start with the SAME sound, and that sound is
+      /// clearly different from the target's (no b/p, d/t, g/k, s/z, m/n ...
+      /// look-alike sounds), so the odd one is easy to hear.
+      List<Map<String, dynamic>> nextDistractorPair(String targetText) {
+        final targetSound = _startSound(targetText);
+        final tooSimilar = {targetSound, ...?_similarSounds[targetSound]};
+
+        List<MapEntry<String, List<Map<String, dynamic>>>> candidates(
+            bool strict) {
+          return soundGroups.entries
+              .where((e) =>
+          e.value.length >= 2 &&
+              e.key != targetSound &&
+              (!strict || !tooSimilar.contains(e.key)))
+              .toList();
         }
-        return distractorPool.first;
+
+        var options = candidates(true);
+        if (options.isEmpty) options = candidates(false);
+        if (options.isEmpty) return [];
+
+        // Spread variety: least-used sounds first, random among ties.
+        options.shuffle();
+        options.sort((a, b) =>
+            (soundUse[a.key] ?? 0).compareTo(soundUse[b.key] ?? 0));
+        final chosen = options.first;
+        soundUse[chosen.key] = (soundUse[chosen.key] ?? 0) + 1;
+
+        final words = List<Map<String, dynamic>>.from(chosen.value)..shuffle();
+        words.sort((a, b) => (wordUse[a['id']] ?? 0)
+            .compareTo(wordUse[b['id']] ?? 0));
+        final pair = words.take(2).toList();
+        for (final w in pair) {
+          wordUse[w['id'] as String] = (wordUse[w['id']] ?? 0) + 1;
+        }
+        return pair;
       }
 
       final sentences = <SentenceTemplateData>[];
@@ -430,8 +517,16 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
           final targetId = target['id'] as String;
           final targetText = target['text'] as String;
 
-          final d1 = nextDistractor(targetId);
-          final d2 = nextDistractor(targetId);
+          final pair = nextDistractorPair(targetText);
+          if (pair.length < 2) {
+            debugPrint(
+              'OddOneOut data warning: no same-sound distractor pair '
+                  'available for "$targetText" at level $level.',
+            );
+            return [];
+          }
+          final d1 = pair[0];
+          final d2 = pair[1];
 
           final options = <OddOneOutOption>[
             OddOneOutOption(
@@ -553,13 +648,22 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
     _playTargetAudios();
   }
 
-  void _playTargetAudios() {
+  int _audioToken = 0;
+
+  /// Says the three words left to right so the child can listen for the
+  /// starting sounds. Stops early if the round changes or the screen closes.
+  Future<void> _playTargetAudios() async {
     if (_allRounds.isEmpty || _currentRoundIndex >= _allRounds.length) return;
+    final token = ++_audioToken;
     final currentRound = _allRounds[_currentRoundIndex];
-    for (var opt in currentRound.options) {
+    for (final opt in currentRound.options) {
+      if (!mounted || token != _audioToken) return;
       if (opt.audioUrl == null || opt.audioUrl!.isEmpty) {
         debugPrint('OddOneOut audio notice: Audio not yet batch-generated for "${opt.wordText}".');
+        continue;
       }
+      await WordAudioService.playAndWait(opt.audioUrl);
+      await Future.delayed(const Duration(milliseconds: 250));
     }
   }
 
@@ -982,36 +1086,36 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
           // Flexible lets the five slots narrow on small phones.
           return Flexible(
             child: Container(
-            key: _slotKeys[index],
-            width: 58,
-            height: 64,
-            decoration: BoxDecoration(
-              color: slotFilled != null ? const Color(0xFFD1FAE5) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: slotFilled != null ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
-                width: slotFilled != null ? 2 : 1,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: slotFilled != null
-                ? Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(slotFilled.emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(height: 2),
-                Text(
-                  slotFilled.wordText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+              key: _slotKeys[index],
+              width: 58,
+              height: 64,
+              decoration: BoxDecoration(
+                color: slotFilled != null ? const Color(0xFFD1FAE5) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: slotFilled != null ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                  width: slotFilled != null ? 2 : 1,
                 ),
-              ],
-            )
-                : Text(
-              '${index + 1}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8)),
-            ),
+              ),
+              alignment: Alignment.center,
+              child: slotFilled != null
+                  ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(slotFilled.emoji, style: const TextStyle(fontSize: 22)),
+                  const SizedBox(height: 2),
+                  Text(
+                    slotFilled.wordText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF065F46)),
+                  ),
+                ],
+              )
+                  : Text(
+                '${index + 1}',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8)),
+              ),
             ),
           );
         }),
@@ -1030,13 +1134,16 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(
-              color: Color(0xFFEEF2FF),
-              shape: BoxShape.circle,
+          GestureDetector(
+            onTap: _playTargetAudios, // tap to hear the three words again
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(
+                color: Color(0xFFEEF2FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.volume_up_rounded, color: Color(0xFF6366F1), size: 24),
             ),
-            child: const Icon(Icons.hearing_rounded, color: Color(0xFF6366F1), size: 24),
           ),
           const SizedBox(width: 14),
           const Expanded(
@@ -1102,6 +1209,8 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
                   ],
                 ),
                 alignment: Alignment.center,
+                // Picture only: the word is NOT written, so the child has to
+                // listen for the starting sound (tap the speaker to hear it).
                 child: Text(
                   option.emoji,
                   style: const TextStyle(fontSize: 48),

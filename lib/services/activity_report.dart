@@ -60,7 +60,20 @@ class ReportAttempt {
         usedHint: j['h'] == true,
       );
 }
+/// One labelled line in a report section.
+class ReportRow {
+  final String label;
+  final String value;
+  final String? note;
+  const ReportRow(this.label, this.value, [this.note]);
+}
 
+/// A titled group of rows (e.g. "How the score was worked out").
+class ReportSection {
+  final String title;
+  final List<ReportRow> rows;
+  const ReportSection(this.title, this.rows);
+}
 class SkillTally {
   int correct = 0;
   int total = 0;
@@ -136,6 +149,22 @@ class ActivityReportData {
   /// guidance — e.g. what a Writing Quest assessment noticed.
   final List<String> notes;
 
+  /// Replaces the "45%" headline when the score is not a percentage ("45/100").
+  final String? scoreText;
+
+  /// One line under the headline saying what the score is.
+  final String? scoreCaption;
+
+  /// Replaces the generic one-line interpretation (and the generic advice).
+  final String? summaryText;
+
+  /// Extra detail cards (score breakdown, timing, per-item timing).
+  final List<ReportSection> sections;
+
+  /// Worked out from the stored data.
+  final List<String> strengths;
+  final List<String> focusAreas;
+
   const ActivityReportData({
     required this.activityName,
     required this.childName,
@@ -151,6 +180,12 @@ class ActivityReportData {
     this.riskLevel,
     this.sessionId,
     this.notes = const [],
+    this.scoreText,
+    this.scoreCaption,
+    this.summaryText,
+    this.sections = const [],
+    this.strengths = const [],
+    this.focusAreas = const [],
   });
 
   ActivityReportData withAssignment(ReportAssignment a) => ActivityReportData(
@@ -168,6 +203,12 @@ class ActivityReportData {
         riskLevel: riskLevel,
         sessionId: sessionId,
         notes: notes,
+        scoreText: scoreText,
+        scoreCaption: scoreCaption,
+        summaryText: summaryText,
+        sections: sections,
+        strengths: strengths,
+        focusAreas: focusAreas,
       );
 
   // ── JSON (stored in notification metadata) ─────────────────────────
@@ -268,6 +309,7 @@ class ActivityReportData {
   }
 
   String get interpretation {
+    if (summaryText != null) return summaryText!;
     final level = levelNumber == null ? 'this level' : 'Level $levelNumber';
     switch (band.label) {
       case 'Mastered':
@@ -283,6 +325,8 @@ class ActivityReportData {
 
   List<String> get guidance {
     final out = <String>[...notes];
+    // A report that explains itself (Quick Naming) skips the generic game advice.
+    if (summaryText != null) return out;
     // An unmarked activity has no score to draw advice from.
     if (!scored) return out;
     final ranked = skills.entries.where((e) => e.value.total >= 2).toList()
@@ -398,10 +442,46 @@ class ActivityReportData {
         if (riskLevel != null) pair('Risk level', riskLevel!),
         if (scored) ...[
           heading('Result'),
-          pair('Score', '$percent%${total > 0 ? '  ($correct of $total correct)' : ''}'),
+          pair('Score', '${scoreText ?? '$percent%'}${total > 0 ? '  ($correct of $total correct)' : ''}'),
           pair('Level of mastery', band.label),
           pw.SizedBox(height: 4),
           pw.Text(_pdfSafe(interpretation)),
+        ],
+        for (final s in sections) ...[
+          heading(s.title),
+          for (final r in s.rows) ...[
+            pair(r.label, r.value),
+            if (r.note != null && r.note!.isNotEmpty)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 150, bottom: 3),
+                child: pw.Text(_pdfSafe(r.note!),
+                    style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              ),
+          ],
+        ],
+        for (final s in sections) ...[
+          heading(s.title),
+          for (final r in s.rows) ...[
+            pair(r.label, r.value),
+            if (r.note != null && r.note!.isNotEmpty)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 150, bottom: 3),
+                child: pw.Text(_pdfSafe(r.note!),
+                    style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              ),
+          ],
+        ],
+        for (final s in sections) ...[
+          heading(s.title),
+          for (final r in s.rows) ...[
+            pair(r.label, r.value),
+            if (r.note != null && r.note!.isNotEmpty)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 150, bottom: 3),
+                child: pw.Text(_pdfSafe(r.note!),
+                    style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              ),
+          ],
         ],
         if (scored && skills.isNotEmpty) ...[
           heading('Skill breakdown'),
@@ -440,6 +520,14 @@ class ActivityReportData {
             cellStyle: const pw.TextStyle(fontSize: 9),
             cellAlignment: pw.Alignment.centerLeft,
           ),
+        ],
+        if (strengths.isNotEmpty) ...[
+          heading('Strengths'),
+          for (final s in strengths) pw.Bullet(text: _pdfSafe(s)),
+        ],
+        if (focusAreas.isNotEmpty) ...[
+          heading('Focus areas'),
+          for (final s in focusAreas) pw.Bullet(text: _pdfSafe(s)),
         ],
         if (scored || notes.isNotEmpty) ...[
           heading('What this means'),
