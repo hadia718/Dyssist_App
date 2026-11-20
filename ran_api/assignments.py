@@ -293,10 +293,10 @@ def _with_done(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 done = bool(m.get("submitted_at"))
             else:
                 want = int(m.get("level_number") or 1)
-                                done = bool(m.get("completed_at")) or (
-                                    bool(code) and any(
-                                        c == code and (lv is None or lv == want) and _parse(t) > created
-                                        for c, t, lv in played))
+                done = bool(m.get("completed_at")) or (
+                    bool(code) and any(
+                        c == code and (lv is None or lv == want) and _parse(t) > created
+                        for c, t, lv in played))
             out.append(_to_api(r, done))
     return out
 

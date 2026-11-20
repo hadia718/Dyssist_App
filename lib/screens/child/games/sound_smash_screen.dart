@@ -917,11 +917,11 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
                 textAlign: TextAlign.center,
                 style: AppTextStyles.body.copyWith(color: _ink),
               ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => _startLevel(_currentVisibleLevel),
-                child: const Text('Continue at your level'),
-              ),
+              // const SizedBox(height: 16),
+              // ElevatedButton(
+              //   onPressed: () => _startLevel(_currentVisibleLevel),
+              //   child: const Text('Continue at your level'),
+              // ),
               const SizedBox(height: 24),
               for (final (num, title, subtitle, emoji) in levels) ...[
                 _LevelCard(
