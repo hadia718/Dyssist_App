@@ -188,7 +188,7 @@ class LetterTraceStorageService {
         'child_id': childId,
         'activity_id': activityId,
         'level_number': levelNumber,
-        'started_at': DateTime.now().toIso8601String(),
+        'started_at': DateTime.now().toUtc().toIso8601String(),
         'total_rounds': totalRounds,
         'age_band': ageBandForLevel(levelNumber),
       })
@@ -244,7 +244,7 @@ class LetterTraceStorageService {
       final accuracy =
       totalRounds > 0 ? (correctCount / totalRounds * 100) : 0.0;
       await supabase.from('activity_sessions').update({
-        'completed_at': DateTime.now().toIso8601String(),
+        'completed_at': DateTime.now().toUtc().toIso8601String(),
         'correct_count': correctCount,
         'score': correctCount,
         'accuracy_percent': accuracy,
@@ -302,6 +302,17 @@ class LetterTraceStorageService {
   /// allowing repeats only if a category's bank is too small to avoid it —
   /// see design doc Section 5's note on this same tradeoff), then hydrates
   /// each chosen item with its phonemes/strokes/mirror-distractor.
+  /// activity_words.skill_tag holds the canonical registry names
+  /// ('handwriting_capital_formation'), while the level plan and the screen
+  /// work with short category names ('capital_formation'). Map DB -> short,
+  /// per level, because 'handwriting_word_writing' means word_bridge at
+  /// Level 1 and word_writing at Level 2.
+  static String _shortCategory(int level, String? dbTag) {
+    final t = (dbTag ?? '').trim();
+    final bare = t.startsWith('handwriting_') ? t.substring(12) : t;
+    if (bare == 'word_writing' && level == 1) return 'word_bridge';
+    return bare;
+  }
   static Future<LevelSessionPlan> buildSessionPlan({
     required String? childId,
     required int levelNumber,
@@ -337,7 +348,11 @@ class LetterTraceStorageService {
       for (final entry in targets.entries) {
         final category = entry.key;
         final needed = entry.value;
-        final pool = allRows.where((r) => r['skill_tag'] == category).toList();
+        final pool = allRows
+            .where((r) =>
+        _shortCategory(levelNumber, r['skill_tag'] as String?) ==
+            category)
+            .toList();
         if (pool.isEmpty) continue;
 
         final fresh = pool
@@ -347,6 +362,10 @@ class LetterTraceStorageService {
         usableFirst.shuffle(rand);
         chosen.addAll(usableFirst.take(needed));
       }
+
+      debugPrint('LetterTrace L$levelNumber: chosen ${chosen.length} rows, '
+          'targets $targets, pool sizes: '
+          '${targets.keys.map((k) => '$k=${allRows.where((r) => _shortCategory(levelNumber, r['skill_tag'] as String?) == k).length}').join(', ')}');
 
       // Hydrate each chosen activity_words row into a full LetterTraceItem.
       final itemFutures = chosen.map((row) async {
@@ -358,7 +377,8 @@ class LetterTraceStorageService {
         LetterTraceContent? mirror;
         List<LetterTraceContent>? sentenceWords;
 
-        if (row['skill_tag'] == 'tricky_pair') {
+        if (_shortCategory(levelNumber, row['skill_tag'] as String?) ==
+            'tricky_pair') {
           mirror = await _fetchMirrorDistractor(row['id'] as String);
         }
         if (content.contentType == 'sentence') {
@@ -370,7 +390,7 @@ class LetterTraceStorageService {
 
         return LetterTraceItem(
           activityWordId: row['id'] as String,
-          skillTag: row['skill_tag'] as String,
+          skillTag: _shortCategory(levelNumber, row['skill_tag'] as String?),
           content: content,
           mirrorDistractor: mirror,
           sentenceWords: sentenceWords,
@@ -383,6 +403,9 @@ class LetterTraceStorageService {
       final results = await Future.wait([itemsFuture, shapeMapFuture]);
       final itemsList =
       (results[0] as List).whereType<LetterTraceItem>().toList();
+
+      debugPrint('LetterTrace L$levelNumber: ${itemsList.length}/${chosen.length} hydrated');
+
       final shapeMap = results[1] as Map<String, List<LetterStroke>>;
 
       itemsList.shuffle(rand);
@@ -393,13 +416,31 @@ class LetterTraceStorageService {
     }
   }
 
-  /// Every content_type='letter' row's stroke shape, keyed by its literal
-  /// text — used to trace words/sentences one letter at a time (see
-  /// letter_trace_screen.dart's `_buildCells`). Falls back to the dev
-  /// placeholder capitals so uppercase lookups (Level 1's word-bridge)
-  /// work even before any `words` rows exist for them.
-  static Future<Map<String, List<LetterStroke>>> fetchLetterShapeMap() async {
+  static Map<String, List<LetterStroke>>? _shapeMapCache;
+  static Future<Map<String, List<LetterStroke>>>? _shapeMapInFlight;
+
+  /// Every content_type='letter' row's stroke shape, keyed by its bare
+  /// letter ('A', 'b'). Cached for the app session: pass forceRefresh after
+  /// editing letterforms in the database.
+  static Future<Map<String, List<LetterStroke>>> fetchLetterShapeMap(
+      {bool forceRefresh = false}) {
+    if (forceRefresh) {
+      _shapeMapCache = null;
+      _shapeMapInFlight = null;
+    }
+    final cached = _shapeMapCache;
+    if (cached != null) return Future.value(cached);
+    return _shapeMapInFlight ??= _loadLetterShapeMap().then((result) {
+      _shapeMapInFlight = null;
+      if (result.$2) _shapeMapCache = result.$1; // only cache a good load
+      return result.$1;
+    });
+  }
+
+  static Future<(Map<String, List<LetterStroke>>, bool)>
+  _loadLetterShapeMap() async {
     final map = <String, List<LetterStroke>>{};
+    var ok = true;
     try {
       final rows = await supabase
           .from('words')
@@ -411,7 +452,7 @@ class LetterTraceStorageService {
         final text = r['word_text'] as String?;
         if (id == null || text == null) return null;
         final strokes = await fetchStrokes(id, text);
-        if (strokes.isNotEmpty) return MapEntry(text, strokes);
+        if (strokes.isNotEmpty) return MapEntry(bareLetter(text), strokes);
         return null;
       });
 
@@ -420,12 +461,13 @@ class LetterTraceStorageService {
         if (r != null) map[r.key] = r.value;
       }
     } catch (e) {
+      ok = false; // don't cache a failed load; the next call retries
       debugPrint('Error building letter shape map: $e');
     }
     for (final entry in devPlaceholderCapitalStrokes.entries) {
       map.putIfAbsent(entry.key, () => entry.value);
     }
-    return map;
+    return (map, ok);
   }
 
   static Future<LetterTraceContent?> _hydrateContent(
@@ -584,11 +626,18 @@ class LetterTraceStorageService {
   /// doesn't exist), even though the real intent was clearly a fallback
   /// for plain 'A' — this was quietly dropping most single-letter items
   /// from every session.
+  static String bareLetter(String t) {
+    final m = RegExp(r'^([A-Za-z])_(upper|lower)$').firstMatch(t);
+    if (m == null) return t;
+    return m.group(2) == 'upper'
+        ? m.group(1)!.toUpperCase()
+        : m.group(1)!.toLowerCase();
+  }
   static String _placeholderKeyFor(String wordText) {
     final upperMatch = RegExp(r'^([A-Za-z])_upper$').firstMatch(wordText);
     if (upperMatch != null) return upperMatch.group(1)!.toUpperCase();
     final lowerMatch = RegExp(r'^([A-Za-z])_lower$').firstMatch(wordText);
-    if (lowerMatch != null) return lowerMatch.group(1)!.toUpperCase();
+    if (lowerMatch != null) return '_none_'; // no placeholder for lowercase: skip, don't fake
     // Already a bare letter (or some other convention) — use as-is,
     // uppercased, since the placeholder map only has capital keys.
     return wordText.toUpperCase();

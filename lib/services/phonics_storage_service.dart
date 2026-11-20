@@ -45,7 +45,7 @@ class PhonicsStorageService {
       // Full question-by-question breakdown
       'question_breakdown': history,
 
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
 

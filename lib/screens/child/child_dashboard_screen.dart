@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +50,7 @@ class ChildDashboardScreen extends StatefulWidget {
 }
 
 class _ChildDashboardScreenState extends State<ChildDashboardScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   String _currentView = 'home';
   bool _isMobileMenuOpen = false;
   bool _isSidebarCollapsed = true;
@@ -138,6 +140,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _reportDashboardContext();
     });
+    WidgetsBinding.instance.addObserver(this);
     _initializeDashboard();
   }
 
@@ -182,17 +185,18 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     }
     if (!mounted) return;
     setState(() => _restoringChild = false);
+    _startLiveUpdates();
     await _refreshDashboard();
   }
 
-  Future<void> _refreshDashboard() async {
+  Future<void> _refreshDashboard({bool silent = false}) async {
     final childId = _childId;
     if (childId.isEmpty) {
       if (mounted) setState(() => _recommendationLoading = false);
       return;
     }
 
-    if (mounted) setState(() => _recommendationLoading = true);
+    if (!silent && mounted) setState(() => _recommendationLoading = true);
 
     // Persist any newly-earned badges first, then calculate the dashboard so
     // their real bonus Star-Shards are included immediately.
@@ -285,8 +289,72 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     }
   }
 
+  // ── Live updates ─────────────────────────────────────────────────────
+  Timer? _liveTimer;
+  Timer? _liveDebounce;
+  RealtimeChannel? _liveChannel;
+
+  void _startLiveUpdates() {
+    _liveTimer?.cancel();
+    _liveTimer = Timer.periodic(
+        const Duration(seconds: 60), (_) => _autoRefresh());
+    _subscribeLive();
+  }
+
+  void _subscribeLive() {
+    final childId = _childId;
+    if (childId.isEmpty) return;
+    try {
+      _liveChannel?.unsubscribe();
+      final filter = PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'child_id',
+        value: childId,
+      );
+      var ch = supabase.channel('child-live-$childId');
+      for (final table in const [
+        'activity_sessions',
+        'child_achievements',
+        'child_recommendations',
+      ]) {
+        ch = ch.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          filter: filter,
+          callback: (_) => _scheduleLiveRefresh(),
+        );
+      }
+      _liveChannel = ch.subscribe();
+    } catch (e) {
+      debugPrint('[Dashboard] live listener failed (timer still works): $e');
+    }
+  }
+
+  void _scheduleLiveRefresh() {
+    _liveDebounce?.cancel();
+    _liveDebounce = Timer(const Duration(seconds: 2), _autoRefresh);
+  }
+
+  void _autoRefresh() {
+    if (!mounted || _recommendationLoading) return;
+    // A game or another screen is open on top: don't refresh behind it.
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _refreshDashboard(silent: true);
+  }
+
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _autoRefresh();
+  }
+
+  @override
+  // after
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _liveTimer?.cancel();
+    _liveDebounce?.cancel();
+    _liveChannel?.unsubscribe();
     _floatController1.dispose();
     _floatController2.dispose();
     super.dispose();
@@ -962,11 +1030,14 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
   }
 
   Widget _buildHomeTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-      child: Column(
-        children: [
-          // Greeting card
+    return RefreshIndicator(
+        onRefresh: _refreshDashboard,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+          child: Column(
+            children: [
+              // Greeting card
           _buildGreetingCard(),
           const SizedBox(height: 16),
 
@@ -984,9 +1055,9 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
 
           // Quick Play & Helper
           _buildQuickPlaySection(),
-        ],
-      ),
-    );
+            ],
+          ),
+        ));
   }
 
   Widget _buildGreetingCard() {
@@ -2199,7 +2270,7 @@ class _ChildDashboardScreenState extends State<ChildDashboardScreen>
     } else if (activity.id == 17 || activity.title == 'Word Vines') {
       await Navigator.pushNamed(context, AppRoutes.wordVines,
           arguments: {'childId': _childId});
-    } else if (activity.title == 'Fill the Blank') {
+    } else if (activity.id == 21 || activity.title == 'Fill the Blank') {
       await Navigator.pushNamed(context, AppRoutes.fillTheBlank,
           arguments: {'childId': _childId});
     } else if (activity.id == 7 || activity.title == 'Rhyme Match') {

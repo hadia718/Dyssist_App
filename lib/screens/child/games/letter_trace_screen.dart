@@ -76,6 +76,7 @@
 
 import '../../../services/word_audio_service.dart';
 import 'dart:async';
+import 'dart:ui' show PointMode;
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -430,7 +431,7 @@ List<_ScoreUnit> _buildScoreUnits(
       if (content.strokes.isEmpty) return const [];
       return [
         _Cell(
-          char: content.text,
+          char: LetterTraceStorageService.bareLetter(content.text),
           strokes: content.strokes,
           audioUrl: ph?.audioIsolatedUrl,
           heldAudioUrl: ph?.audioHeldUrl,
@@ -486,7 +487,9 @@ List<_ScoreUnit> _buildScoreUnits(
       logWordId: item.content.wordId,
       skillTagForLog: item.skillTag,
       scoreCategory: category,
-      displayLabel: upper ? item.content.text.toUpperCase() : item.content.text,
+      displayLabel: upper
+          ? item.content.text.toUpperCase()
+          : LetterTraceStorageService.bareLetter(item.content.text),
       parentSentenceLabel: '',
       cells: cells,
       mirrorDistractor: item.mirrorDistractor,
@@ -569,6 +572,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
   @override
   void initState() {
     super.initState();
+    LetterTraceStorageService.fetchLetterShapeMap(); // warm the cache
     _demoAnim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1800));
     _sfxPlayer.setVolume(AccessibilityProvider.instance.childPrefs.sfxVolume);
@@ -625,6 +629,11 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       _categoryCorrect.clear();
       _categoryTotal.clear();
       _overallStreak = 0;
+      _cellStreak = 0;
+      _missStreak = 0;
+      _cellAttempts = 0;
+      _unitFailed = false;
+      _usedHintThisCell = false;
       _isPracticeMode = false;
       _scaffoldMode = TraceScaffoldMode.full;
     });
@@ -853,7 +862,8 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
     // Deliberately soft/neutral on failure: no buzzer, per design doc.
     try {
       await _sfxPlayer.stop();
-      // await _sfxPlayer.play(AssetSource(success ? 'sfx/chime_soft.mp3' : 'sfx/tick_soft.mp3'));
+      await _sfxPlayer.play(
+          AssetSource(success ? 'sfx/chime_soft.wav' : 'sfx/tick_soft.wav'));
     } catch (_) {}
   }
 
@@ -1454,6 +1464,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       _cellAttempts = 0;
       _unitFailed = false;
       _overallStreak = 0;
+      _usedHintThisCell = false;
       _categoryCorrect.clear();
       _categoryTotal.clear();
     });
@@ -2233,7 +2244,7 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFE0D3B0)),
         ),
-        child: Text(mirror.text,
+        child: Text(LetterTraceStorageService.bareLetter(mirror.text),
             style: TextStyle(
                 fontSize: size * 0.5,
                 color: _ink,
@@ -2250,6 +2261,10 @@ class _LetterTraceScreenState extends State<LetterTraceScreen>
       child: Container(
         width: side,
         height: side,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFF8D6E43), width: 6),
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
@@ -2533,56 +2548,153 @@ class _SandTracePainter extends CustomPainter {
   Offset _denorm(Offset p, Size size) =>
       Offset(p.dx * size.width, p.dy * size.height);
 
+  static const _sandLight = Color(0xFFF6EAC8);
+  static const _sandDark = Color(0xFFC9AE72);
+  static const _grooveFloor = Color(0xFFCDB07A);
+  static const _grooveInner = Color(0xFFDCC58F);
+
+  static Size? _grainSize;
+  static List<Offset> _lightGrains = const [];
+  static List<Offset> _darkGrains = const [];
+
+  static void _buildGrains(Size size) {
+    if (_grainSize == size) return;
+    _grainSize = size;
+    final rand = Random(7);
+    final light = <Offset>[];
+    final dark = <Offset>[];
+    final count = (size.width * size.height / 90).round();
+    for (var i = 0; i < count; i++) {
+      final p = Offset(
+          rand.nextDouble() * size.width, rand.nextDouble() * size.height);
+      (rand.nextBool() ? light : dark).add(p);
+    }
+    _lightGrains = light;
+    _darkGrains = dark;
+  }
+
+  Path _pathFor(List<Offset> pts, Size size, [Offset shift = Offset.zero]) {
+    final path = Path();
+    if (pts.isEmpty) return path;
+    final first = _denorm(pts.first, size) + shift;
+    path.moveTo(first.dx, first.dy);
+    for (final p in pts.skip(1)) {
+      final d = _denorm(p, size) + shift;
+      path.lineTo(d.dx, d.dy);
+    }
+    return path;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    final grooveW = size.width * 0.085;
+    final strokes = <List<Offset>>[
+      ...completedStrokes,
+      liveStroke,
+    ].where((s) => s.length > 1).toList();
 
-    // 1. Draw glowing background (The hidden magic beneath the sand).
-    final glowBg = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [glow, const Color(0xFF7BC7DE)],
-      ).createShader(rect);
-    canvas.drawRect(rect, glowBg);
-
-    // 2. Save layer for the sand + erasing (masking effect)
-    canvas.saveLayer(rect, Paint());
-
-    // 3. Draw sand layer.
-    final bg = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [sand1, sand2],
-      ).createShader(rect);
-    canvas.drawRect(rect, bg);
-
-    // Subtle grain texture on the sand.
-    final grain = Paint()..color = Colors.white.withValues(alpha: 0.10);
-    final rand = Random(7);
-    for (var i = 0; i < 140; i++) {
-      final p = Offset(
-          rand.nextDouble() * size.width, rand.nextDouble() * size.height);
-      canvas.drawCircle(p, 0.6, grain);
+    // 1. Sand base + faint wind ripples
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEBD6A3), Color(0xFFDFC48C)],
+        ).createShader(rect),
+    );
+    final ripple = Paint()
+      ..color = _sandDark.withValues(alpha: 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final step = size.width / 8;
+    for (var y = size.height * 0.08; y < size.height; y += size.height * 0.11) {
+      final path = Path()..moveTo(0, y);
+      for (var i = 0; i < 8; i++) {
+        final x = i * step;
+        path.quadraticBezierTo(
+            x + step / 2, y + (i.isEven ? 3 : -3), x + step, y);
+      }
+      canvas.drawPath(path, ripple);
     }
 
-    // 4. Erase the sand to reveal the glow where traced.
-    // BlendMode.clear punches a hole through the saved layer (sand).
-    final erasePaint = Paint()
-      ..color = Colors.transparent
-      ..blendMode = BlendMode.clear
-      ..strokeWidth = 36.0
+    // 2. Groove walls (shadow top-left, light bottom-right = pressed in)
+    Paint wall(Color c, double blur) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = grooveW + 8
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    for (final stroke in completedStrokes) {
-      _drawTrail(canvas, stroke, size, erasePaint);
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+    final shadow = wall(const Color(0xFF7A5A2B).withValues(alpha: 0.40), 2.5);
+    final lit = wall(Colors.white.withValues(alpha: 0.45), 2.5);
+    for (final s in strokes) {
+      canvas.drawPath(_pathFor(s, size, const Offset(-2.5, -2.5)), shadow);
+      canvas.drawPath(_pathFor(s, size, const Offset(2.5, 2.5)), lit);
     }
-    _drawTrail(canvas, liveStroke, size, erasePaint);
 
-    // End layer save
+    // 3. Groove floor: darker damp sand with a lighter centre
+    Paint floor(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (final s in strokes) {
+      final p = _pathFor(s, size);
+      canvas.drawPath(p, floor(_grooveFloor, grooveW));
+      canvas.drawPath(p, floor(_grooveInner, grooveW * 0.55));
+    }
+
+    // 4. Sand pushed up along both edges of the groove
+    final bankLight = Paint()..color = _sandLight;
+    final bankDark = Paint()..color = _sandDark;
+    for (var si = 0; si < strokes.length; si++) {
+      final pts = strokes[si];
+      for (var i = 1; i < pts.length; i += 2) {
+        final a = _denorm(pts[i - 1], size);
+        final b = _denorm(pts[i], size);
+        final dir = b - a;
+        final len = dir.distance;
+        if (len < 0.5) continue;
+        final n = Offset(-dir.dy / len, dir.dx / len);
+        final r = Random(si * 100003 + i);
+        for (var k = 0; k < 3; k++) {
+          final side = r.nextBool() ? 1.0 : -1.0;
+          final off = grooveW * 0.5 + 1 + r.nextDouble() * 7;
+          canvas.drawCircle(b + n * (side * off), 0.8 + r.nextDouble() * 1.3,
+              r.nextBool() ? bankLight : bankDark);
+        }
+      }
+    }
+
+    // 5. Surface grain, with the grains removed inside the groove
+    _buildGrains(size);
+    canvas.saveLayer(rect, Paint());
+    canvas.drawPoints(
+        PointMode.points,
+        _lightGrains,
+        Paint()
+          ..color = _sandLight.withValues(alpha: 0.8)
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round);
+    canvas.drawPoints(
+        PointMode.points,
+        _darkGrains,
+        Paint()
+          ..color = _sandDark.withValues(alpha: 0.55)
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round);
+    final clear = Paint()
+      ..blendMode = BlendMode.clear
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = grooveW * 0.9
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (final s in strokes) {
+      canvas.drawPath(_pathFor(s, size), clear);
+    }
     canvas.restore();
 
     // 5. Dotted guide path (drawn ON TOP of the sand, dimmed by session-fade)

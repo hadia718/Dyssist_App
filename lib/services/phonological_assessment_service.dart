@@ -96,7 +96,7 @@ class PhonologicalAssessmentService {
       'child_name': child?['name'],
       'age': child?['age'],
       'child_id': child?['id'],
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': DateTime.now().toUtc().toIso8601String(),
     }).select('id').single();
 
     return res['id'] as String;
@@ -126,7 +126,7 @@ class PhonologicalAssessmentService {
     final score = _scoreSession(results);
 
     await supabase.from('assessment_sessions').update({
-      'completed_at': DateTime.now().toIso8601String(),
+      'completed_at': DateTime.now().toUtc().toIso8601String(),
       'total_score': score.totalScore,
       'risk_level': score.riskLevel,
       'score_breakdown': score.scoreBreakdown,

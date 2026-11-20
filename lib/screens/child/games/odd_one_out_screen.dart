@@ -607,7 +607,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
           'child_id': _resolvedChildId,
           'activity_id': _activityUUID,
           'level_number': _currentLevel,
-          'started_at': DateTime.now().toIso8601String(),
+          'started_at': DateTime.now().toUtc().toIso8601String(),
           'total_rounds': _roundsPerSession,
         }).select('id').maybeSingle();
 
@@ -855,7 +855,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen>
     if (_sessionId != null) {
       try {
         await supabase.from('activity_sessions').update({
-          'completed_at': DateTime.now().toIso8601String(),
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
           'correct_count': _firstTryCorrectCount,
           'score': _score,
           'accuracy_percent': accuracy,

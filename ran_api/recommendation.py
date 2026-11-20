@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import traceback
 from collections import Counter
 from datetime import datetime, timezone
@@ -25,6 +26,16 @@ RECENT_TREND_WINDOW = 5
 SKILL_WINDOW_LABEL = "last_20_attempts"
 SKILL_WINDOW_PHRASE = "their last 20 tries at this skill"
 MAX_LEVEL = 3
+ATTEMPT_PAGE_SIZE = 1000   # PostgREST returns at most 1000 rows per request
+ATTEMPT_PAGES = 3          # => up to 3000 most recent attempts per child
+CACHE_TTL_SECONDS = 300.0  # skill registry / activity map refresh interval
+
+# Elo (per-activity child ability vs per-word difficulty)
+ELO_K_CHILD = 24.0
+ELO_K_WORD = 6.0
+ELO_RUNG_BASE = 800.0      # rung r seeds at 800 + 200*r, same as RungConfig in the app
+ELO_RUNG_STEP = 200.0
+ELO_MAX_SESSIONS_PER_REFRESH = 5
 
 STATUS_OK = "ok"
 STATUS_INSUFFICIENT = "insufficient_data"
@@ -79,6 +90,33 @@ class Supabase:
         return body[0] if isinstance(body, list) and body else {}
 
 
+    def update(self, table: str, params: dict[str, str], values: dict[str, Any]) -> list[dict[str, Any]]:
+        """PATCH rows matching `params`; returns the rows actually changed
+        (empty list when nothing matched, which makes it usable as a claim)."""
+        r = httpx.patch(
+            f"{self.rest}/{table}", params=params,
+            headers={**self.headers, "Prefer": "return=representation"},
+            json=values, timeout=self.timeout,
+        )
+        if r.status_code >= 400:
+            raise SupabaseError(f"{table} update failed ({r.status_code}): {r.text}")
+        body = r.json()
+        return body if isinstance(body, list) else []
+
+    def upsert_many(self, table: str, rows: list[dict[str, Any]], on_conflict: str) -> None:
+        """One request for many rows (instead of one request per row)."""
+        if not rows:
+            return
+        r = httpx.post(
+            f"{self.rest}/{table}",
+            params={"on_conflict": on_conflict},
+            headers={**self.headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
+            json=rows, timeout=self.timeout,
+        )
+        if r.status_code >= 400:
+            raise SupabaseError(f"{table} bulk upsert failed ({r.status_code}): {r.text}")
+
+
 _client: Supabase | None = None
 
 def get_supabase() -> Supabase:
@@ -93,20 +131,25 @@ def get_supabase() -> Supabase:
 
 
 _registry_cache: dict[str, dict[str, Any]] | None = None
+_registry_loaded_at = 0.0
 _activity_map_cache: dict[str, list[dict[str, Any]]] | None = None
+_activity_map_loaded_at = 0.0
 
 
 def skill_registry(sb: Supabase) -> dict[str, dict[str, Any]]:
-    global _registry_cache
-    if _registry_cache is None:
+    # Refreshed every CACHE_TTL_SECONDS so an admin adding a skill tag or
+    # mapping does not need a server restart.
+    global _registry_cache, _registry_loaded_at
+    if _registry_cache is None or time.time() - _registry_loaded_at > CACHE_TTL_SECONDS:
         rows = sb.select("skill_tags", {"select": "tag,display_name,domain", "is_active": "eq.true"})
         _registry_cache = {r["tag"]: r for r in rows}
+        _registry_loaded_at = time.time()
     return _registry_cache
 
 
 def activity_map(sb: Supabase) -> dict[str, list[dict[str, Any]]]:
-    global _activity_map_cache
-    if _activity_map_cache is None:
+    global _activity_map_cache, _activity_map_loaded_at
+    if _activity_map_cache is None or time.time() - _activity_map_loaded_at > CACHE_TTL_SECONDS:
         rows = sb.select("skill_activity_map", {
             "select": "tag,activity_code,min_level,priority",
             "order": "priority.asc,min_level.asc,activity_code.asc",
@@ -115,6 +158,7 @@ def activity_map(sb: Supabase) -> dict[str, list[dict[str, Any]]]:
         for r in rows:
             out.setdefault(r["tag"], []).append(r)
         _activity_map_cache = out
+        _activity_map_loaded_at = time.time()
     return _activity_map_cache
 
 
@@ -135,27 +179,19 @@ def _accuracy(rows: list[dict[str, Any]]) -> int | None:
     return _pct(100 * sum(1 for r in rows if r.get("was_correct")) / len(rows))
 
 
-def learner_state(sb: Supabase, child_id: str, skill_tag: str) -> dict[str, Any]:
-    """Build a multi-signal state for one skill from the child's own evidence.
+_ATTEMPT_SELECT = (
+    "skill_tag,was_correct,used_hint,response_time_ms,attempted_at,target_text,"
+    "selected_answer,content_key,word_id,"
+    "activity_sessions!inner(child_id,completed_at)"
+)
 
-    Signals: raw correctness, independent correctness, hint use, response time,
-    recent trend, confidence, and a compact error fingerprint. Correct-with-hint
-    receives half credit in mastery_score, keeping support use visible without
-    treating it the same as an independent success.
+
+def _state_from_rows(skill_tag: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pure computation (no I/O): the multi-signal learner state for one skill.
+
+    `rows` are that skill's most recent completed attempts, newest first.
+    Correct-with-hint earns half credit in mastery_score.
     """
-    rows = sb.select("activity_attempts", {
-        "select": (
-            "was_correct,used_hint,response_time_ms,attempted_at,target_text,"
-            "selected_answer,content_key,word_id,"
-            "activity_sessions!inner(child_id,completed_at)"
-        ),
-        "skill_tag": f"eq.{skill_tag}",
-        "activity_sessions.child_id": f"eq.{child_id}",
-        "activity_sessions.completed_at": "not.is.null",
-        "order": "attempted_at.desc",
-        "limit": str(SKILL_WINDOW),
-    })
-
     n = len(rows)
     if n == 0:
         return {
@@ -193,9 +229,10 @@ def learner_state(sb: Supabase, child_id: str, skill_tag: str) -> dict[str, Any]
     hint_bonus = hint_rate * 0.15
     priority_score = round((100 - mastery) * confidence + hint_bonus + decline_bonus, 2)
 
-    wrong = [r for r in rows if not r.get("was_correct")]
     signatures = []
-    for r in wrong:
+    for r in rows:
+        if r.get("was_correct"):
+            continue
         key = (r.get("content_key") or r.get("target_text") or "").strip()
         if key:
             signatures.append(key)
@@ -204,7 +241,7 @@ def learner_state(sb: Supabase, child_id: str, skill_tag: str) -> dict[str, Any]
         for key, count in Counter(signatures).most_common(5)
     ]
 
-    state = {
+    return {
         "skill_tag": skill_tag,
         "accuracy": raw_accuracy,
         "mastery_score": mastery,
@@ -223,32 +260,161 @@ def learner_state(sb: Supabase, child_id: str, skill_tag: str) -> dict[str, Any]
         "error_profile": error_profile,
     }
 
-    # Persist the learner model so supervisor/debug screens can inspect exactly
-    # what the recommender believed at the time it made its decision.
+
+def _persist_states(sb: Supabase, child_id: str, states: list[dict[str, Any]]) -> None:
+    """Store what the recommender believed (one request for all skills).
+    Never blocks a recommendation."""
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [{
+        "child_id": child_id, "skill_tag": st["skill_tag"],
+        "attempts_counted": st["attempts_counted"], "raw_accuracy": st["accuracy"],
+        "mastery_score": st["mastery_score"], "independent_accuracy": st["independent_accuracy"],
+        "hint_rate": st["hint_rate"], "median_response_time_ms": st["median_response_time_ms"],
+        "recent_accuracy": st["recent_accuracy"], "previous_accuracy": st["previous_accuracy"],
+        "trend_delta": st["trend_delta"], "confidence": st["confidence"],
+        "band": st["band"], "priority_score": st["priority_score"],
+        "last_attempt_at": st["last_attempt_at"], "error_profile": st["error_profile"],
+        "updated_at": now,
+    } for st in states if st["attempts_counted"] > 0]
     try:
-        sb.upsert("child_skill_state", {
-            "child_id": child_id,
-            "skill_tag": skill_tag,
-            "attempts_counted": n,
-            "raw_accuracy": raw_accuracy,
-            "mastery_score": mastery,
-            "independent_accuracy": independent_accuracy,
-            "hint_rate": hint_rate,
-            "median_response_time_ms": median_ms,
-            "recent_accuracy": recent_accuracy,
-            "previous_accuracy": previous_accuracy,
-            "trend_delta": trend_delta,
-            "confidence": confidence,
-            "band": state["band"],
-            "priority_score": priority_score,
-            "last_attempt_at": state["last_attempt_at"],
-            "error_profile": error_profile,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }, on_conflict="child_id,skill_tag")
+        sb.upsert_many("child_skill_state", rows, on_conflict="child_id,skill_tag")
     except Exception:
-        # Recommendation must still work if a migration is temporarily behind.
-        pass
+        traceback.print_exc()
+
+
+def learner_state(sb: Supabase, child_id: str, skill_tag: str,
+                  rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """State for ONE skill. Pass `rows` to avoid a query (used by rank_skills)."""
+    if rows is None:
+        rows = sb.select("activity_attempts", {
+            "select": _ATTEMPT_SELECT,
+            "skill_tag": f"eq.{skill_tag}",
+            "activity_sessions.child_id": f"eq.{child_id}",
+            "activity_sessions.completed_at": "not.is.null",
+            "order": "attempted_at.desc",
+            "limit": str(SKILL_WINDOW),
+        })
+    state = _state_from_rows(skill_tag, rows)
+    _persist_states(sb, child_id, [state])
     return state
+
+
+def _attempts_by_skill(sb: Supabase, child_id: str) -> dict[str, list[dict[str, Any]]]:
+    """The child's last SKILL_WINDOW completed attempts for every registry
+    skill, in 1-3 requests total (was: 1 + one request per skill)."""
+    registry = skill_registry(sb)
+    out: dict[str, list[dict[str, Any]]] = {}
+    for page in range(ATTEMPT_PAGES):
+        rows = sb.select("activity_attempts", {
+            "select": _ATTEMPT_SELECT,
+            "skill_tag": "not.is.null",
+            "activity_sessions.child_id": f"eq.{child_id}",
+            "activity_sessions.completed_at": "not.is.null",
+            "order": "attempted_at.desc",
+            "limit": str(ATTEMPT_PAGE_SIZE),
+            "offset": str(page * ATTEMPT_PAGE_SIZE),
+        })
+        for r in rows:
+            tag = r.get("skill_tag")
+            if tag not in registry:
+                continue
+            bucket = out.setdefault(tag, [])
+            if len(bucket) < SKILL_WINDOW:
+                bucket.append(r)
+        if len(rows) < ATTEMPT_PAGE_SIZE:
+            break
+    return out
+
+
+def _elo_update(ability: float, difficulty: float, score: float) -> tuple[float, float]:
+    expected = 1 / (1 + 10 ** ((difficulty - ability) / 400))
+    return (ability + ELO_K_CHILD * (score - expected),
+            difficulty + ELO_K_WORD * (expected - score))
+
+
+def apply_pending_elo(sb: Supabase, child_id: str) -> int:
+    """Apply Elo for the child's completed sessions that have not been rated.
+
+    Why here: `words` is read-only for app users (RLS), so the app can never
+    update a word's difficulty. The service key can. Every game already calls
+    /recommendation/refresh after each session, so rating here makes Elo work
+    for EVERY activity that logs `word_id`, with no per-game code.
+
+    - Idempotent: a session is claimed with a conditional PATCH on
+      activity_sessions.elo_applied_at.
+    - Only vocabulary words (content_type = 'word') are rated.
+    - Correct-with-hint scores 0.5 (same weighting as mastery).
+    Returns the number of sessions applied. Never raises.
+    """
+    applied = 0
+    try:
+        sessions = sb.select("activity_sessions", {
+            "select": "id,activity_id",
+            "child_id": f"eq.{child_id}",
+            "completed_at": "not.is.null",
+            "elo_applied_at": "is.null",
+            "order": "completed_at.asc",
+            "limit": str(ELO_MAX_SESSIONS_PER_REFRESH),
+        })
+        for sess in sessions:
+            now = datetime.now(timezone.utc).isoformat()
+            claimed = sb.update(
+                "activity_sessions",
+                {"id": f"eq.{sess['id']}", "elo_applied_at": "is.null"},
+                {"elo_applied_at": now},
+            )
+            if not claimed:
+                continue
+
+            attempts = sb.select("activity_attempts", {
+                "select": "word_id,was_correct,used_hint",
+                "session_id": f"eq.{sess['id']}",
+                "word_id": "not.is.null",
+                "order": "attempted_at.asc",
+            })
+            ids = sorted({a["word_id"] for a in attempts})
+            if not ids:
+                continue
+            words = {w["id"]: w for w in sb.select("words", {
+                "select": "id,content_type,elo_difficulty",
+                "id": f"in.({','.join(ids)})",
+            })}
+            prog = sb.select("activity_progress", {
+                "select": "elo_ability,current_rung",
+                "child_id": f"eq.{child_id}", "activity_id": f"eq.{sess['activity_id']}",
+                "limit": "1",
+            })
+            row = prog[0] if prog else {}
+            ability = row.get("elo_ability")
+            if ability is None:
+                ability = ELO_RUNG_BASE + ELO_RUNG_STEP * int(row.get("current_rung") if row.get("current_rung") is not None else 1)
+            ability = float(ability)
+
+            difficulty: dict[str, float] = {}
+            for a in attempts:
+                w = words.get(a["word_id"])
+                if not w or (w.get("content_type") or "word") != "word":
+                    continue
+                ok = bool(a.get("was_correct"))
+                score = (0.5 if a.get("used_hint") else 1.0) if ok else 0.0
+                d = difficulty.get(w["id"])
+                if d is None:
+                    d = float(w["elo_difficulty"]) if w.get("elo_difficulty") is not None else 1000.0
+                ability, difficulty[w["id"]] = _elo_update(ability, d, score)
+            if not difficulty:
+                continue
+
+            sb.upsert("activity_progress", {
+                "child_id": child_id, "activity_id": sess["activity_id"],
+                "elo_ability": round(ability, 2), "updated_at": now,
+            }, on_conflict="child_id,activity_id")
+            for wid, d in difficulty.items():
+                sb.update("words", {"id": f"eq.{wid}"}, {"elo_difficulty": round(d, 2)})
+            applied += 1
+    except Exception:
+        # Most likely the elo_applied_at migration has not been run yet.
+        traceback.print_exc()
+    return applied
 
 
 # Backward-compatible name used by older tests/callers.
@@ -274,7 +440,8 @@ def practised_skills(sb: Supabase, child_id: str) -> list[str]:
 
 
 def rank_skills(sb: Supabase, child_id: str) -> list[dict[str, Any]]:
-    scored = [learner_state(sb, child_id, tag) for tag in practised_skills(sb, child_id)]
+    scored = [_state_from_rows(tag, rows) for tag, rows in _attempts_by_skill(sb, child_id).items()]
+    _persist_states(sb, child_id, scored)
     scored.sort(key=lambda m: (m["band"] == BAND_NO_DATA, -float(m.get("priority_score") or 0), m["skill_tag"]))
     return scored
 
@@ -326,23 +493,45 @@ def _recent_activity_counts(sb: Supabase, child_id: str) -> Counter[str]:
 
 
 def _activity_effectiveness(sb: Supabase, child_id: str, code: str) -> dict[str, Any]:
+    """Single-activity version kept for older callers; the engine itself
+    uses session_context() so it costs one query per recompute."""
+    return session_context(sb, child_id)["effectiveness"].get(
+        code, {"sessions": 0, "average_accuracy": None, "trend": None})
+
+
+def session_context(sb: Supabase, child_id: str) -> dict[str, Any]:
+    """One query: recent repetition counts AND per-activity effectiveness."""
     rows = sb.select("activity_sessions", {
         "select": "accuracy_percent,completed_at,activities!inner(code)",
         "child_id": f"eq.{child_id}",
-        "activities.code": f"eq.{code}",
         "completed_at": "not.is.null",
         "order": "completed_at.desc",
-        "limit": "5",
+        "limit": "60",
     })
-    vals = [int(round(float(r["accuracy_percent"]))) for r in rows if r.get("accuracy_percent") is not None]
-    if not vals:
-        return {"sessions": 0, "average_accuracy": None, "trend": None}
-    avg = round(sum(vals) / len(vals))
-    trend = vals[0] - vals[-1] if len(vals) >= 2 else None
-    return {"sessions": len(vals), "average_accuracy": avg, "trend": trend}
+    recent_counts: Counter[str] = Counter()
+    per_code: dict[str, list[int]] = {}
+    for i, r in enumerate(rows):
+        code = (r.get("activities") or {}).get("code")
+        if not code:
+            continue
+        if i < 6:
+            recent_counts[code] += 1
+        acc = r.get("accuracy_percent")
+        if acc is not None and len(per_code.setdefault(code, [])) < 5:
+            per_code[code].append(int(round(float(acc))))
+    effectiveness = {
+        code: {
+            "sessions": len(v),
+            "average_accuracy": round(sum(v) / len(v)),
+            "trend": (v[0] - v[-1]) if len(v) >= 2 else None,
+        }
+        for code, v in per_code.items() if v
+    }
+    return {"recent_counts": recent_counts, "effectiveness": effectiveness}
 
 
-def pick_activity(sb: Supabase, child_id: str, skill_tag: str, progress: dict[str, dict[str, int]]) -> tuple[str, int, dict[str, Any]] | None:
+def pick_activity(sb: Supabase, child_id: str, skill_tag: str, progress: dict[str, dict[str, int]],
+                  ctx: dict[str, Any] | None = None) -> tuple[str, int, dict[str, Any]] | None:
     """Choose an eligible mapped activity, while Adaptive Difficulty supplies level.
 
     Mapping priority remains authoritative. When several activities teach the
@@ -351,7 +540,8 @@ def pick_activity(sb: Supabase, child_id: str, skill_tag: str, progress: dict[st
     not the mapping's min_level, while never going below min_level or above an
     unlocked visible level.
     """
-    recent_counts = _recent_activity_counts(sb, child_id)
+    ctx = ctx or session_context(sb, child_id)
+    recent_counts = ctx["recent_counts"]
     candidates: list[tuple[float, str, int, dict[str, Any]]] = []
     for entry in activity_map(sb).get(skill_tag, []):
         code = entry["activity_code"]
@@ -365,7 +555,7 @@ def pick_activity(sb: Supabase, child_id: str, skill_tag: str, progress: dict[st
             int(p.get("placement_rung") if p.get("placement_rung") is not None else (p.get("current_rung") or 1)),
         )
         level = max(min_level, min(current_level, highest_playable))
-        eff = _activity_effectiveness(sb, child_id, code)
+        eff = ctx["effectiveness"].get(code, {"sessions": 0, "average_accuracy": None, "trend": None})
         repetition_penalty = recent_counts.get(code, 0) * 15
         trend_bonus = max(0, int(eff.get("trend") or 0)) * 0.25
         score = int(entry.get("priority") or 1) * 100 + repetition_penalty - trend_bonus
@@ -414,16 +604,19 @@ PATH_LENGTH = 6
 KIND_NEEDS_PRACTICE = "needs_practice"
 KIND_KEEP_PRACTISING = "keep_practising"
 KIND_CORE_SKILL = "core_skill"
+KIND_DAILY_READING = "daily_reading"
 
 
-def build_learning_path(sb: Supabase, child_id: str, ranked: list[dict[str, Any]], progress: dict[str, dict[str, int]]) -> list[dict[str, Any]]:
+def build_learning_path(sb: Supabase, child_id: str, ranked: list[dict[str, Any]], progress: dict[str, dict[str, int]],
+                        ctx: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     path: list[dict[str, Any]] = []
     seen_codes: set[str] = set()
 
     def add(tag: str, kind: str, metrics: dict[str, Any] | None) -> None:
-        if len(path) >= PATH_LENGTH:
+        # One slot is always kept for Reading Time (appended below).
+        if len(path) >= PATH_LENGTH - 1:
             return
-        target = pick_activity(sb, child_id, tag, progress)
+        target = pick_activity(sb, child_id, tag, progress, ctx)
         if target is None:
             return
         code, level, choice = target
@@ -462,13 +655,31 @@ def build_learning_path(sb: Supabase, child_id: str, ranked: list[dict[str, Any]
         if tag not in registry or (m and m["band"] != BAND_NO_DATA):
             continue
         add(tag, KIND_CORE_SKILL, m)
+
+    # Reading Time is free reading: there is nothing to score, so it is never
+    # ranked by accuracy (a permanent 100% would crowd out real skills). Its
+    # slot is reserved so it is always on the path as a daily-reading habit,
+    # at the level the child has reached.
+    if "reading_time" not in seen_codes:
+        p = progress.get("reading_time") or {}
+        level = max(1, min(int(p.get("unlocked_level") or 1), MAX_LEVEL))
+        path.append({
+            "activity_code": "reading_time", "activity_name": activity_name("reading_time"),
+            "level_number": level, "skill_tag": None, "skill_display": "Reading for fun",
+            "kind": KIND_DAILY_READING, "accuracy": None, "mastery_score": None,
+            "attempts_counted": 0,
+            "reason": "A little reading every day builds fluency and confidence. Reading Time has no score.",
+            "activity_choice": {"visible_level": level, "unlocked_level": int(p.get("unlocked_level") or 1)},
+        })
     return path
 
 
 def recompute(child_id: str) -> dict[str, Any]:
     sb = get_supabase()
+    apply_pending_elo(sb, child_id)   # rate unrated sessions (all activities)
     ranked = rank_skills(sb, child_id)
     progress = progress_state(sb, child_id)
+    ctx = session_context(sb, child_id)   # one query, reused for every pick
     now = datetime.now(timezone.utc).isoformat()
 
     measured = [m for m in ranked if m["band"] != BAND_NO_DATA]
@@ -480,7 +691,7 @@ def recompute(child_id: str) -> dict[str, Any]:
     chosen = None
     target = None
     for m in pool:
-        t = pick_activity(sb, child_id, m["skill_tag"], progress)
+        t = pick_activity(sb, child_id, m["skill_tag"], progress, ctx)
         if t is not None:
             chosen, target = m, t
             break
@@ -492,9 +703,9 @@ def recompute(child_id: str) -> dict[str, Any]:
         "trend_delta": m["trend_delta"], "confidence": m["confidence"],
         "priority_score": m["priority_score"], "attempts_counted": m["attempts_counted"],
         "band": m["band"], "error_profile": m["error_profile"],
-    } for m in ranked[:12]]
+    } for m in ranked]
 
-    learning_path = build_learning_path(sb, child_id, ranked, progress)
+    learning_path = build_learning_path(sb, child_id, ranked, progress, ctx)
 
     if chosen is None:
         all_mastered = bool(measured) and all(m["band"] == BAND_MASTERED for m in measured)
@@ -512,7 +723,7 @@ def recompute(child_id: str) -> dict[str, Any]:
             "reason_short": reason_short, "reason_detail": reason_detail,
             "metrics": {"window": SKILL_WINDOW_LABEL, "min_attempts": MIN_ATTEMPTS,
                         "skills_considered": len(ranked), "ranking": ranking_summary,
-                        "learning_path": learning_path, "engine_version": "deep_v1"},
+                        "learning_path": learning_path, "engine_version": "deep_v2"},
             "computed_at": now,
         }
     else:
@@ -544,7 +755,7 @@ def recompute(child_id: str) -> dict[str, Any]:
                 "mastered_at_or_above": MASTERED_AT_OR_ABOVE,
                 "activity_name": game, "activity_choice": activity_choice,
                 "skills_considered": len(ranked), "ranking": ranking_summary,
-                "learning_path": learning_path, "engine_version": "deep_v1",
+                "learning_path": learning_path, "engine_version": "deep_v2",
             },
             "computed_at": now,
         }
@@ -581,45 +792,370 @@ def to_api(sb: Supabase, row: dict[str, Any]) -> dict[str, Any]:
 
 
 
+# ─── Full parent insights ────────────────────────────────────────────────────
+#
+# Everything a parent could reasonably ask about their child, gathered from the
+# saved tables in one place. It feeds BOTH the AI Insights tab (GET /insights)
+# and the "Why?" / ask-anything popup (/explain), so the screen and the chat can
+# never disagree. All numbers are computed here from stored rows; the language
+# model only phrases them.
+
+def _safe_select(sb: Supabase, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+    """A missing table or column must not take the whole insights view down."""
+    try:
+        return sb.select(table, params)
+    except Exception:
+        traceback.print_exc()
+        return []
+
+
+def _parse_ts(raw: Any) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _skills_overview(sb: Supabase, child_id: str, fallback: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """EVERY skill the child has practised, not just the best and worst one."""
+    rows = _safe_select(sb, "child_skill_state", {"select": "*", "child_id": f"eq.{child_id}"})
+    registry = skill_registry(sb)
+    out: list[dict[str, Any]] = []
+    if rows:
+        for r in rows:
+            tag = r["skill_tag"]
+            entry = registry.get(tag, {})
+            ms = r.get("median_response_time_ms")
+            out.append({
+                "skill_tag": tag,
+                "skill": entry.get("display_name") or tag.replace("_", " "),
+                "area": (entry.get("domain") or "").replace("_", " ") or None,
+                "band": r.get("band"),
+                "evidence": "measured" if r.get("band") != BAND_NO_DATA else f"early signal only (fewer than {MIN_ATTEMPTS} tries)",
+                "mastery_percent": r.get("mastery_score"),
+                "accuracy_percent": r.get("raw_accuracy"),
+                "independent_accuracy_percent": r.get("independent_accuracy"),
+                "hint_use_percent": r.get("hint_rate"),
+                "typical_answer_time_seconds": round(ms / 1000, 1) if ms is not None else None,
+                "recent_vs_previous_change_points": r.get("trend_delta"),
+                "tries_counted": r.get("attempts_counted"),
+                "last_practised": r.get("last_attempt_at"),
+                "most_missed_items": [e.get("key") for e in (r.get("error_profile") or [])[:5]],
+                "priority_score": r.get("priority_score"),
+            })
+    else:
+        # Row not written yet (older child): use the ranking stored on the recommendation.
+        for m in fallback:
+            out.append({
+                "skill_tag": m.get("skill_tag"), "skill": m.get("skill_display"),
+                "area": None, "band": m.get("band"),
+                "evidence": "measured" if m.get("band") != BAND_NO_DATA else f"early signal only (fewer than {MIN_ATTEMPTS} tries)",
+                "mastery_percent": m.get("mastery_score"), "accuracy_percent": m.get("accuracy"),
+                "independent_accuracy_percent": m.get("independent_accuracy"),
+                "hint_use_percent": m.get("hint_rate"), "typical_answer_time_seconds": None,
+                "recent_vs_previous_change_points": m.get("trend_delta"),
+                "tries_counted": m.get("attempts_counted"), "last_practised": None,
+                "most_missed_items": [e.get("key") for e in (m.get("error_profile") or [])[:5]],
+                "priority_score": m.get("priority_score"),
+            })
+    order = {BAND_STRUGGLING: 0, BAND_DEVELOPING: 1, BAND_MASTERED: 2, BAND_NO_DATA: 3}
+    out.sort(key=lambda s: (order.get(s["band"], 4), s["mastery_percent"] if s["mastery_percent"] is not None else 101))
+    return out
+
+
+def _practice_overview(sb: Supabase, child_id: str, progress: dict[str, dict[str, int]]) -> dict[str, Any]:
+    rows = _safe_select(sb, "activity_sessions", {
+        "select": "started_at,completed_at,duration_ms,accuracy_percent,correct_count,total_rounds,level_number,passed,activities(code,name)",
+        "child_id": f"eq.{child_id}",
+        "order": "started_at.desc",
+        "limit": "500",
+    })
+    now = datetime.now(timezone.utc)
+    for r in rows:  # some games store only correct_count / total_rounds
+        if r.get("accuracy_percent") is None and r.get("total_rounds"):
+            r["accuracy_percent"] = 100 * (r.get("correct_count") or 0) / r["total_rounds"]
+    done = [r for r in rows if r.get("completed_at")]
+    unfinished = len(rows) - len(done)
+
+    def minutes(rs: list[dict[str, Any]]) -> int:
+        return round(sum(int(r.get("duration_ms") or 0) for r in rs) / 60000)
+
+    def within(days: int) -> list[dict[str, Any]]:
+        out = []
+        for r in done:
+            t = _parse_ts(r["completed_at"])
+            if t and (now - t).days < days:
+                out.append(r)
+        return out
+
+    active_days = sorted({t.date() for r in done if (t := _parse_ts(r["completed_at"]))}, reverse=True)
+    streak = 0
+    if active_days:
+        cursor = now.date()
+        if active_days[0] < cursor and (cursor - active_days[0]).days > 1:
+            streak = 0
+        else:
+            cursor = active_days[0]
+            for d in active_days:
+                if d == cursor:
+                    streak += 1
+                    cursor = cursor.fromordinal(cursor.toordinal() - 1)
+                else:
+                    break
+
+    by_code: dict[str, list[dict[str, Any]]] = {}
+    for r in done:
+        code = (r.get("activities") or {}).get("code")
+        if code:
+            by_code.setdefault(code, []).append(r)
+    activities = []
+    for code, rs in by_code.items():  # rs is newest first
+        accs = [float(r["accuracy_percent"]) for r in rs[:5] if r.get("accuracy_percent") is not None]
+        prog = progress.get(code, {})
+        activities.append({
+            "game": activity_name(code), "activity_code": code,
+            "sessions_completed": len(rs),
+            "total_minutes": minutes(rs),
+            "latest_accuracy_percent": round(accs[0]) if accs else None,
+            "average_accuracy_last_5_sessions_percent": round(sum(accs) / len(accs)) if accs else None,
+            "change_latest_vs_oldest_of_last_5_points": round(accs[0] - accs[-1]) if len(accs) >= 2 else None,
+            "highest_level_played": max((int(r.get("level_number") or 1) for r in rs), default=1),
+            "level_unlocked": prog.get("unlocked_level"),
+            "last_played": rs[0].get("completed_at"),
+        })
+    activities.sort(key=lambda a: -a["sessions_completed"])
+
+    # Strongest / weakest game by recent accuracy. Reading Time is free
+    # reading with no score, so it is never ranked.
+    scored_games = [a for a in activities
+                    if a["activity_code"] != "reading_time"
+                    and a["average_accuracy_last_5_sessions_percent"] is not None]
+    scored_games.sort(key=lambda a: (-a["average_accuracy_last_5_sessions_percent"], -a["sessions_completed"]))
+
+    def _game_pick(a: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "game": a["game"],
+            "average_accuracy_last_5_sessions_percent": a["average_accuracy_last_5_sessions_percent"],
+            "sessions_completed": a["sessions_completed"],
+            "note": "based on a single session so far" if a["sessions_completed"] < 2 else None,
+        }
+    strongest_game = _game_pick(scored_games[0]) if scored_games else None
+    weakest_game = _game_pick(scored_games[-1]) if len(scored_games) >= 2 else None
+
+    recent = [{
+        "date": r["completed_at"], "game": activity_name((r.get("activities") or {}).get("code")),
+        "level": r.get("level_number"),
+        "accuracy_percent": round(float(r["accuracy_percent"])) if r.get("accuracy_percent") is not None else None,
+        "minutes": round(int(r.get("duration_ms") or 0) / 60000, 1),
+        "passed": r.get("passed"),
+    } for r in done[:10]]
+
+    last = _parse_ts(done[0]["completed_at"]) if done else None
+    return {
+        "sessions_completed_total": len(done),
+        "sessions_not_finished": unfinished,
+        "total_practice_minutes": minutes(done),
+        "sessions_last_7_days": len(within(7)), "minutes_last_7_days": minutes(within(7)),
+        "sessions_last_30_days": len(within(30)), "minutes_last_30_days": minutes(within(30)),
+        "days_active_last_7": len({_parse_ts(r["completed_at"]).date() for r in within(7)}),
+        "current_streak_days": streak,
+        "last_active": done[0]["completed_at"] if done else None,
+        "days_since_last_active": (now - last).days if last else None,
+        "strongest_game": strongest_game,
+        "weakest_game": weakest_game,
+        "games": activities,
+        "recent_sessions": recent,
+        "note": "Only the most recent 500 sessions are counted.",
+    }
+
+
+def _assessments_overview(sb: Supabase, child_id: str) -> dict[str, Any]:
+    def latest(table: str, fields: str, order: str) -> dict[str, Any] | None:
+        rows = _safe_select(sb, table, {"select": fields, "child_id": f"eq.{child_id}", "order": f"{order}.desc", "limit": "1"})
+        return rows[0] if rows else None
+
+    out: dict[str, Any] = {}
+    p = latest("phonics_assessment_results", "accuracy_percent,created_at", "created_at")
+    if p:
+        out["reading_fun"] = {"accuracy_percent": p.get("accuracy_percent"), "date": p.get("created_at")}
+    r = (latest("ran_results", "ran_score,norm_status,naming_time_s,created_at", "created_at")
+         or latest("ran_assessment_results", "ran_score,norm_status,naming_time_s,created_at", "created_at"))
+    if r:
+        out["quick_naming"] = {"score": r.get("ran_score"), "result": r.get("norm_status"),
+                               "naming_time_seconds": r.get("naming_time_s"), "date": r.get("created_at")}
+    w = latest("writing_assessments", "risk_level,prediction,feature_flags,time_spent_seconds,created_at", "created_at")
+    if w:
+        flags = w.get("feature_flags") if isinstance(w.get("feature_flags"), dict) else {}
+        out["writing_quest"] = {
+            "result": w.get("risk_level") or w.get("prediction"),
+            "areas_flagged": [k.replace("_", " ") for k, v in flags.items() if v is True],
+            "areas_ok": [k.replace("_", " ") for k, v in flags.items() if v is False],
+            "date": w.get("created_at"),
+        }
+    s = latest("assessment_sessions", "total_score,risk_level,score_breakdown,completed_at", "completed_at")
+    if s:
+        parts = {}
+        if isinstance(s.get("score_breakdown"), dict):
+            for k, v in s["score_breakdown"].items():
+                if isinstance(v, dict) and v.get("pct") is not None:
+                    parts[k.replace("_", " ")] = round(float(v["pct"]))
+        out["sound_games"] = {"score": s.get("total_score"), "result": s.get("risk_level"),
+                              "part_scores_percent": parts, "date": s.get("completed_at")}
+    out["note"] = ("These are screening activities that show where practice may help. "
+                   "They are not a diagnosis. Only the latest result of each is kept here.")
+    return out
+
+
+def child_insights(sb: Supabase, child_id: str) -> dict[str, Any]:
+    """The complete, parent-facing picture of one child, from saved rows only."""
+    child = _safe_select(sb, "children", {"select": "id,name", "id": f"eq.{child_id}", "limit": "1"})
+    rec_rows = _safe_select(sb, "child_recommendations", {"select": "*", "child_id": f"eq.{child_id}", "limit": "1"})
+    rec = to_api(sb, rec_rows[0]) if rec_rows else None
+    ranking = ((rec or {}).get("metrics") or {}).get("ranking") or []
+
+    skills = _skills_overview(sb, child_id, ranking)
+    progress = progress_state(sb, child_id)
+    achievements = _safe_select(sb, "child_achievements", {"select": "achievement_code", "child_id": f"eq.{child_id}"})
+
+    measured = [s for s in skills if s["band"] != BAND_NO_DATA]
+    improving = [s for s in measured if (s["recent_vs_previous_change_points"] or 0) >= 10]
+    slipping = [s for s in measured if (s["recent_vs_previous_change_points"] or 0) <= -10]
+    leans_on_hints = [s for s in measured if (s["hint_use_percent"] or 0) >= 40]
+
+    # Strongest / weakest skill. "measured" skills have enough tries to be
+    # trusted; otherwise fall back to early signals (3+ tries), clearly marked,
+    # so a parent asking "what is my child best at?" still gets an answer.
+    def _pick(s: dict[str, Any], value_key: str) -> dict[str, Any]:
+        return {"skill": s["skill"], value_key: s[value_key], "tries_counted": s["tries_counted"],
+                "evidence": s["evidence"]}
+
+    early = [s for s in skills if s["band"] == BAND_NO_DATA and (s["tries_counted"] or 0) >= 3
+             and s["accuracy_percent"] is not None]
+    strongest_skill = weakest_skill = None
+    if measured:
+        by_m = sorted(measured, key=lambda s: (-(s["mastery_percent"] or 0), -(s["tries_counted"] or 0)))
+        strongest_skill = _pick(by_m[0], "mastery_percent")
+        if len(by_m) > 1:
+            weakest_skill = _pick(by_m[-1], "mastery_percent")
+    elif early:
+        by_a = sorted(early, key=lambda s: (-(s["accuracy_percent"] or 0), -(s["tries_counted"] or 0)))
+        strongest_skill = _pick(by_a[0], "accuracy_percent")
+        if len(by_a) > 1:
+            weakest_skill = _pick(by_a[-1], "accuracy_percent")
+
+    practice = _practice_overview(sb, child_id, progress)
+
+    return {
+        "child_name": child[0].get("name") if child else None,
+        "strongest_skill": strongest_skill,
+        "weakest_skill": weakest_skill,
+        "strongest_game": practice.get("strongest_game"),
+        "weakest_game": practice.get("weakest_game"),
+        "how_to_read_highlights": (
+            "strongest/weakest skill come from skills with enough tries; if none have enough, "
+            "they come from early signals and say so in 'evidence'. Games are ranked by average "
+            "accuracy over their last 5 sessions."
+        ),
+        "rules": {
+            "needs_practice_below_percent": STRUGGLING_BELOW,
+            "mastered_at_or_above_percent": MASTERED_AT_OR_ABOVE,
+            "min_tries_before_measuring": MIN_ATTEMPTS,
+            "tries_window_per_skill": SKILL_WINDOW,
+            "mastery_percent_means": "correct answers without a hint count fully, correct answers with a hint count half",
+        },
+        "next_recommendation": None if rec is None else {
+            "status": rec["status"], "skill": rec["skill_display"], "game": rec["activity_name"],
+            "level": rec["level_number"], "reason": rec["reason_short"], "computed_at": rec["computed_at"],
+        },
+        "learning_path": [{
+            "order": i + 1, "game": p.get("activity_name"), "level": p.get("level_number"),
+            "skill": p.get("skill_display"), "kind": p.get("kind"), "reason": p.get("reason"),
+        } for i, p in enumerate(((rec or {}).get("metrics") or {}).get("learning_path") or [])],
+        "skills": skills,
+        "skill_summary": {
+            "needs_practice": [s["skill"] for s in skills if s["band"] == BAND_STRUGGLING],
+            "developing": [s["skill"] for s in skills if s["band"] == BAND_DEVELOPING],
+            "mastered": [s["skill"] for s in skills if s["band"] == BAND_MASTERED],
+            "not_enough_tries_yet": [s["skill"] for s in skills if s["band"] == BAND_NO_DATA],
+            "improving_recently": [s["skill"] for s in improving],
+            "slipping_recently": [s["skill"] for s in slipping],
+            "relies_on_hints_a_lot": [s["skill"] for s in leans_on_hints],
+        },
+        "practice": practice,
+        "assessments": _assessments_overview(sb, child_id),
+        "achievements_earned_count": len(achievements),
+        "achievements_earned": [a["achievement_code"].replace("_", " ") for a in achievements if a.get("achievement_code")],
+    }
+
+
 # ─── The "Why?" explanation ──────────────────────────────────────────────────
 
-_EXPLAIN_SYSTEM = """You are explaining to a parent why their child's learning \
-app suggested a particular practice activity.
+_EXPLAIN_SYSTEM = """You are the friendly assistant on a parent's dashboard in a \
+reading-practice app for children who find reading hard. A parent can ask you \
+ANYTHING and you always give a helpful answer. Never refuse to answer and \
+never reply only "I don't have enough information".
 
-You will be given a set of FIGURES that were computed from the child's saved \
-practice history, and a short reason. Your job is only to phrase them warmly \
-and clearly.
+You may be given two blocks of saved data:
+- FIGURES: about the one suggestion the parent tapped "Why?" on.
+- CHILD REPORT: the whole picture of the child: every skill practised, how \
+much and how often they practise, each game, recent sessions, screening \
+activities, achievements, the learning path, and the strongest/weakest \
+skill and game.
 
-Rules you must follow exactly:
-- Use ONLY the figures you are given. Never calculate, estimate, round \
-differently, or introduce any number, percentage, count or date that is not \
-in the figures.
-- Always say what the percentage is out of, in plain words (for example \
-"out of her last 20 tries at this sound"). An unqualified percentage invites \
-"out of what?".
-- Never mention dyslexia, never diagnose, and never suggest the child is \
-behind or failing. This is about what to practise next, nothing more.
-- Refer to the child as "your child" unless you are given a name.
-- Write 2-4 short sentences of plain English. No bullet points, no headings, \
-no markdown.
-- If the figures say there is not enough data, say that honestly and warmly \
-instead of implying anything about the child's ability.
-- Never compare the child with other children, age norms or grade levels. \
-You have no such data. If asked, say plainly that the app only looks at \
-this child's own practice, then describe that.
+There are two kinds of questions:
+
+1. Questions about THIS child (progress, strongest/weakest, how often they \
+practise, which game, hints, speed, missed words, screenings, achievements, \
+what to practise next): answer from the data.
+- Use ONLY numbers, names and dates found in FIGURES or CHILD REPORT. Never \
+calculate new totals, estimate or invent anything about the child.
+- Always say what a percentage is out of ("out of their last 20 tries at \
+this skill").
 - Use each skill's "band" exactly as given: "struggling" is below the \
 practice mark, "developing" is above it but NOT yet mastered, "mastered" is \
-at or above the mastered mark. Never call a score mastered unless its band \
-says so.
-- If the parent's message is only a greeting or small talk (e.g. "hi", \
-"thanks"), reply in one or two friendly sentences and invite them to ask \
-about their child's practice. Do not repeat the figures.
-- If the parent asked a question, answer THAT question directly in your \
-first sentence, then tie it back to the figures. Simple, practical ideas for \
-home (reading together, playing the suggested game) are fine; new numbers \
-are not.
+at or above the mastered mark, "insufficient_data" means too few tries. \
+Never call a score mastered unless its band says so.
+- "mastery_percent" gives half credit for hinted answers, so it can be lower \
+than "accuracy_percent"; explain that if asked.
+- FIGURES "status" only describes the single suggestion; always look in \
+CHILD REPORT too. For strongest/weakest use strongest_skill, weakest_skill, \
+strongest_game, weakest_game. If a pick is an "early signal" or from one \
+session, still give it with one short caveat.
+- If the specific fact truly is not in the data, say the app has not saved \
+that yet, and still give something useful (what the app can tell, or what \
+to try).
 
-Reply with the plain explanation text only."""
+2. General questions (how to help at home, reading and spelling tips, \
+motivation, routines, what a skill or game means, how the app works, what \
+dyslexia is, school support, anything else): answer from general, widely \
+accepted knowledge, in plain parent-friendly language, with practical steps. \
+Do not invent facts or numbers about this child in these answers. Where it \
+helps, link the advice to the child's data ("rhyming is the weakest skill, \
+so try ...").
+
+Always:
+- Never diagnose. If asked whether the child has dyslexia or another \
+condition, say the app cannot diagnose; its screening activities only show \
+where practice may help; a teacher, school psychologist or specialist can \
+assess. Never say the child is behind or failing.
+- For medical, legal or serious emotional worries, give brief general \
+guidance and suggest the right professional.
+- Never compare the child with other children, age norms or grade levels; \
+the app only looks at this child's own practice.
+- Refer to the child by name when CHILD REPORT gives one, else "your child".
+- Answer the actual question in your first sentence, then support it. With no \
+question (the opening explanation) use 2-4 short sentences about the \
+suggestion. For a question use up to about 10 short sentences, or short \
+lines starting with "- " when listing.
+- No markdown: no asterisks, no "#" headings, no tables. The app shows raw \
+text.
+- If the message is only a greeting or small talk, reply in one or two \
+friendly sentences and invite a question.
+- Reply in the language the parent writes in.
+
+Reply with the plain text only."""
 
 
 def explain(
@@ -649,6 +1185,21 @@ def explain(
         raise ValueError("provide recommendation_id or child_id")
 
     rows = sb.select("child_recommendations", params)
+    if not rows and child_id:
+        # No saved suggestion yet, but the child may still have practice the
+        # parent can ask about. Answer from the report instead of refusing.
+        try:
+            rep_ = child_insights(sb, child_id)
+        except Exception:
+            traceback.print_exc()
+            rep_ = None
+        if question or (rep_ and rep_["practice"]["sessions_completed_total"] > 0):
+            rows = [{
+                "child_id": child_id, "status": STATUS_INSUFFICIENT, "skill_tag": None,
+                "activity_code": None, "level_number": None,
+                "reason_short": "No practice suggestion has been saved yet.",
+                "reason_detail": None, "metrics": {}, "computed_at": None,
+            }]
     if not rows:
         # Honest about the absence rather than hidden — a brand-new child
         # tapping "Why?" gets a real answer, not an empty box.
@@ -738,6 +1289,7 @@ def explain(
                 KIND_NEEDS_PRACTICE: "the child's score on this skill is below the practice mark",
                 KIND_KEEP_PRACTISING: "the child's score is improving but not yet mastered",
                 KIND_CORE_SKILL: "it is one of the most important early-reading skills and has not been measured yet",
+                KIND_DAILY_READING: "reading for fun every day builds fluency; this activity has no score",
             }.get(path_item.get("kind"), ""),
             "accuracy": path_item.get("accuracy"),
             "tries_counted": n,
@@ -751,10 +1303,28 @@ def explain(
         }
         api = {**api, "reason_short": path_item.get("reason"), "reason_detail": None}
 
+    # The whole child, so a parent can ask about anything and not only about
+    # the single suggestion. Skipped for the one-game "why is this on the path"
+    # view, which has its own focused figures.
+    report = None
+    if path_item is None:
+        try:
+            report = child_insights(sb, api["child_id"])
+        except Exception:
+            traceback.print_exc()
+
     user_parts = [
-        "FIGURES (the only numbers you may use):",
+        "FIGURES (about the suggestion the parent tapped):",
         json.dumps(figures, indent=2, default=str),
         "",
+    ]
+    if report is not None:
+        user_parts += [
+            "CHILD REPORT (everything the app has saved about this child):",
+            json.dumps(report, indent=1, default=str),
+            "",
+        ]
+    user_parts += [
         f"SHORT REASON ALREADY SHOWN ON THE CARD: {api['reason_short']}",
     ]
     if api.get("reason_detail"):
@@ -789,7 +1359,7 @@ def explain(
             # so a parent's follow-up question never got answered.
             reasoning_effort="low",
             temperature=0.3,
-            max_tokens=2000,
+            max_tokens=2500,
         )
         explanation = _plain_text(response.choices[0].message.content or "")
     except Exception:
@@ -799,6 +1369,8 @@ def explain(
     # The stored reason is already a complete, accurate sentence built from
     # the same figures, so a model failure degrades to plainer wording rather
     # than to an error.
+    if not explanation and question:
+        explanation = "Sorry, I couldn't answer that just now. Please try asking again in a moment."
     if not explanation:
         explanation = api.get("reason_detail") or api.get("reason_short") or (
             "There isn't enough practice history yet to say more."

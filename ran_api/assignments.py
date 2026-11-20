@@ -231,20 +231,20 @@ def _store_file(folder: str, filename: str, data: bytes, content_type: str | Non
     return {"url": f"{base}/object/public/{FILES_BUCKET}/{path}", "name": filename or safe}
 
 
-def _completed_since(child_id: str, since: str) -> list[tuple[str, str]]:
+def _completed_since(child_id: str, since: str) -> list[tuple[str, str, int | None]]:
     rows = get_supabase().select(
         "activity_sessions",
         {
-            "select": "completed_at,activities!inner(code)",
+            "select": "completed_at,level_number,activities!inner(code)",
             "child_id": f"eq.{child_id}",
             "completed_at": f"gte.{since}",
         },
     )
     return [
-        ((r.get("activities") or {}).get("code"), r["completed_at"])
-        for r in rows
-        if r.get("completed_at")
-    ]
+            ((r.get("activities") or {}).get("code"), r["completed_at"], r.get("level_number"))
+            for r in rows
+            if r.get("completed_at")
+        ]
 
 
 def _parse(ts: str) -> datetime:
@@ -292,8 +292,11 @@ def _with_done(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if m.get("requires_submission"):
                 done = bool(m.get("submitted_at"))
             else:
-                done = bool(m.get("completed_at")) or (
-                    bool(code) and any(c == code and _parse(t) > created for c, t in played))
+                want = int(m.get("level_number") or 1)
+                                done = bool(m.get("completed_at")) or (
+                                    bool(code) and any(
+                                        c == code and (lv is None or lv == want) and _parse(t) > created
+                                        for c, t, lv in played))
             out.append(_to_api(r, done))
     return out
 

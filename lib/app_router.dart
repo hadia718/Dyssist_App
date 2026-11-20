@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'theme/app_theme.dart';
 import 'services/supabase_client.dart';
+import 'package:provider/provider.dart';
+import 'services/child_service.dart';
+import 'providers/companion_controller.dart';
 import 'services/auth_service.dart';
 
 import 'screens/admin/admin_dashboard_screen.dart';
@@ -255,7 +258,22 @@ class AppRouter {
         AppRoutes._activityRoutes.containsValue(name);
   }
 
+  static bool _gameNeedsChildId(RouteSettings settings) {
+    final name = settings.name ?? '';
+    if (!name.startsWith('/child/games/')) return false;
+    final raw = settings.arguments;
+    final args = raw is Map ? raw : const {};
+    if (args['_childResolved'] == true) return false;
+    return (args['childId']?.toString() ?? '').isEmpty;
+  }
+
   static Route<dynamic> generateRoute(RouteSettings settings) {
+    if (_gameNeedsChildId(settings)) {
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (_) => _ChildIdGate(settings: settings),
+      );
+    }
     final route = _generateRoute(settings);
     if (_isActivityRoute(settings.name) && route is MaterialPageRoute) {
       return MaterialPageRoute(
@@ -1055,4 +1073,46 @@ class AppRouter {
           ),
         ),
       );
+}
+
+class _ChildIdGate extends StatefulWidget {
+  final RouteSettings settings;
+  const _ChildIdGate({required this.settings});
+  @override
+  State<_ChildIdGate> createState() => _ChildIdGateState();
+}
+
+class _ChildIdGateState extends State<_ChildIdGate> {
+  late final Future<String> _future = _resolve();
+
+  Future<String> _resolve() async {
+    final child = await childService.ensureCurrentChild();
+    final id = child?['id']?.toString() ?? '';
+    if (id.isNotEmpty && mounted) {
+      context.read<CompanionController>().setChildId(id);
+    }
+    return id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        final raw = widget.settings.arguments;
+        final args = <String, dynamic>{
+          if (raw is Map) ...Map<String, dynamic>.from(raw),
+          'childId': snap.data ?? '',
+          '_childResolved': true,
+        };
+        final route = AppRouter.generateRoute(
+            RouteSettings(name: widget.settings.name, arguments: args));
+        if (route is MaterialPageRoute) return route.builder(context);
+        return const SizedBox.shrink();
+      },
+    );
+  }
 }

@@ -152,7 +152,7 @@ class LearningPathStop {
   final int levelNumber;
   final String? skillDisplay;
 
-  /// 'needs_practice' | 'keep_practising' | 'core_skill'
+  /// 'needs_practice' | 'keep_practising' | 'core_skill' | 'daily_reading'
   final String kind;
   final int? accuracy;
   final int? masteryScore;
@@ -205,6 +205,7 @@ class LearningPathStop {
   String get kindLabel => switch (kind) {
         'needs_practice' => 'Needs practice',
         'keep_practising' => 'Keep practising',
+        'daily_reading' => 'Reading time',
         _ => 'Core skill',
       };
 }
@@ -303,6 +304,14 @@ class RecommendationApiService {
 
   static String get _baseUrl => AppConfig.apiBaseUrl;
 
+  /// The API requires the signed-in user's access token on every
+  /// recommendation call (parent of the child, or a linked teacher).
+  static Map<String, String> _authHeaders() => {
+        'Content-Type': 'application/json',
+        'Authorization':
+            'Bearer ${supabase.auth.currentSession?.accessToken ?? ''}',
+      };
+
   static const Duration _timeout = Duration(seconds: 30);
   static const Duration _refreshTimeout = Duration(seconds: 8);
 
@@ -319,7 +328,10 @@ class RecommendationApiService {
 
     try {
       final response = await http
-          .get(Uri.parse('$_baseUrl/recommendation/$childId'))
+          .get(
+            Uri.parse('$_baseUrl/recommendation/$childId'),
+            headers: _authHeaders(),
+          )
           .timeout(_timeout);
 
       if (response.statusCode == 200) {
@@ -352,6 +364,28 @@ class RecommendationApiService {
     }
   }
 
+  /// Everything the AI Insights tab shows: every skill, practice habits,
+  /// per-game results, assessments and achievements. Read-only, built by the
+  /// backend from saved rows. Null when the API can't be reached.
+  static Future<Map<String, dynamic>?> insights(String childId) async {
+    if (childId.isEmpty) return null;
+    try {
+      final response = await http
+          .get(
+            Uri.parse('$_baseUrl/insights/$childId'),
+            headers: _authHeaders(),
+          )
+          .timeout(_timeout);
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      debugPrint('[Insights] GET returned ${response.statusCode}');
+    } catch (e) {
+      debugPrint('[Insights] GET failed: $e');
+    }
+    return null;
+  }
+
   /// Recompute after a session completes. Callers may await this so a dashboard
   /// opened immediately afterwards sees the freshly computed recommendation.
   ///
@@ -365,7 +399,7 @@ class RecommendationApiService {
       final response = await http
           .post(
             Uri.parse('$_baseUrl/recommendation/refresh'),
-            headers: const {'Content-Type': 'application/json'},
+            headers: _authHeaders(),
             body: jsonEncode({'child_id': childId}),
           )
           .timeout(_refreshTimeout);
@@ -396,7 +430,7 @@ class RecommendationApiService {
       final response = await http
           .post(
             Uri.parse('$_baseUrl/explain'),
-            headers: const {'Content-Type': 'application/json'},
+            headers: _authHeaders(),
             body: jsonEncode({
               'recommendation_id': recommendationId,
               'child_id': childId,

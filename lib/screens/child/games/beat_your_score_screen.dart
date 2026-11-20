@@ -650,12 +650,15 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
         passed: reachedThreshold,
       );
 
+      final unlockedNow = await ActivityService.getUnlockedLevelSafe(
+        childId: _childId!,
+        activityId: _activityId!,
+        fallback: _unlockedLevel,
+      );
       if (!mounted) return;
       setState(() {
         _passed = reachedThreshold;
-        if (reachedThreshold && _selectedLevel! >= _unlockedLevel) {
-          _unlockedLevel = _selectedLevel! + 1;
-        }
+        _unlockedLevel = unlockedNow;
         _celebrating = true;
       });
     } else {
@@ -674,14 +677,16 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
         await ActivityService.markSessionPassed(sessionId: _sessionId!);
       }
 
+      final unlockedNow = await ActivityService.getUnlockedLevelSafe(
+        childId: _childId!,
+        activityId: _activityId!,
+        fallback: _unlockedLevel,
+      );
+
       if (!mounted) return;
       setState(() {
-        if (!_passed && reachedThreshold) {
-          _passed = true;
-          if (_selectedLevel! >= _unlockedLevel) {
-            _unlockedLevel = _selectedLevel! + 1;
-          }
-        }
+        if (!_passed && reachedThreshold) _passed = true;
+        _unlockedLevel = unlockedNow;
         _celebrating = true;
       });
     }
@@ -1210,9 +1215,11 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
                     const SizedBox(height: 10),
                     if (_passed) ...[
                       Text(
-                        _selectedLevel! < ActivityService.maxLevel
+                        _unlockedLevel > _selectedLevel!
                             ? 'Level ${_selectedLevel! + 1} unlocked!'
-                            : 'You finished every level!',
+                            : (_selectedLevel! >= ActivityService.maxLevel
+                            ? 'You finished every level!'
+                            : 'Great reading! A few more strong reads will unlock Level ${_selectedLevel! + 1}.'),
                         textAlign: TextAlign.center,
                         style: gameFont(
                             size: 16,
@@ -1701,9 +1708,11 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
                         if (_passed) ...[
                           const SizedBox(height: 12),
                           Text(
-                            _selectedLevel! < ActivityService.maxLevel
+                            _unlockedLevel > _selectedLevel!
                                 ? 'Level ${_selectedLevel! + 1} unlocked!'
-                                : 'You finished every level!',
+                                : (_selectedLevel! >= ActivityService.maxLevel
+                                ? 'You finished every level!'
+                                : 'Great reading! A few more strong reads will unlock Level ${_selectedLevel! + 1}.'),
                             textAlign: TextAlign.center,
                             style: gameFont(
                                 size: 17,

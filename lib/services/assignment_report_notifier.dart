@@ -58,12 +58,15 @@ class AssignmentReportNotifier {
       for (final row in rows) {
         final m = _meta(row);
         if (m['activity_code'] != code) continue;
+        final wantedLevel = (m['level_number'] as num?)?.toInt() ?? 1;
+        // The teacher picked a level: finishing a different one doesn't count.
+        if (data.levelNumber != null && data.levelNumber != wantedLevel) continue;
         final assignedAt = DateTime.tryParse('${row['created_at']}');
         if (assignedAt == null || !assignedAt.isBefore(playedFrom)) continue;
         if (await _alreadyReported(parentId, row['id'].toString())) continue;
         // Finished this game earlier, after it was assigned: that earlier
         // session already completed the assignment.
-        if (await _playedBetween(childId, code, assignedAt, playedFrom)) continue;
+        if (await _playedBetween(childId, code, assignedAt, playedFrom, wantedLevel)) continue;
 
         await _send(row, data, parentId);
       }
@@ -133,7 +136,7 @@ class AssignmentReportNotifier {
   }
 
   static Future<bool> _playedBetween(
-      String childId, String code, DateTime from, DateTime to) async {
+      String childId, String code, DateTime from, DateTime to, int level) async {
     final activityId = await ActivityProgressService.getActivityId(code);
     if (activityId == null) return false;
     final rows = await supabase
@@ -141,6 +144,7 @@ class AssignmentReportNotifier {
         .select('id')
         .eq('child_id', childId)
         .eq('activity_id', activityId)
+        .eq('level_number', level)
         .gte('completed_at', from.toUtc().toIso8601String())
         .lt('completed_at', to.toUtc().toIso8601String())
         .limit(1);

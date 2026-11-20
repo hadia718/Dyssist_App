@@ -5,6 +5,8 @@
 // activity_progress). New activities should import this instead of adding
 // another bespoke *_storage_service.dart / another table.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'recommendation_api_service.dart';
@@ -280,6 +282,23 @@ class ActivityService {
     return (row?['unlocked_level'] as int?) ?? 1;
   }
 
+  /// Like [getUnlockedLevel], but never throws: a failed read (offline, RLS,
+  /// timeout) returns [fallback] instead, so a finished game's result screen
+  /// still opens. Used right after finishSession, where the unlock has already
+  /// been saved and only the on-screen number needs refreshing.
+  static Future<int> getUnlockedLevelSafe({
+    required String childId,
+    required String activityId,
+    required int fallback,
+  }) async {
+    try {
+      return await getUnlockedLevel(childId: childId, activityId: activityId);
+    } catch (e) {
+      debugPrint('[ActivityService] getUnlockedLevelSafe failed, using $fallback: $e');
+      return fallback;
+    }
+  }
+
   /// Starts a new playthrough and returns the new `activity_sessions.id`.
   static Future<String> startSession({
     required String childId,
@@ -294,7 +313,7 @@ class ActivityService {
       'activity_id': activityId,
       'level_number': levelNumber,
       'age_band': AgeBand.forLevel(levelNumber),
-      'started_at': DateTime.now().toIso8601String(),
+      'started_at': DateTime.now().toUtc().toIso8601String(),
       'total_rounds': totalRounds,
     })
         .select('id')
@@ -349,7 +368,7 @@ class ActivityService {
       'response_time_ms': responseTimeMs,
       'used_hint': usedHint,
       if (contentKey != null && contentKey.isNotEmpty) 'content_key': contentKey,
-      'attempted_at': DateTime.now().toIso8601String(),
+      'attempted_at': DateTime.now().toUtc().toIso8601String(),
       if (wordId != null) 'word_id': wordId,
     });
   }
@@ -417,7 +436,7 @@ class ActivityService {
     final passed = passedOverride ?? (accuracyPercent >= passPercent);
 
     await supabase.from('activity_sessions').update({
-      'completed_at': DateTime.now().toIso8601String(),
+      'completed_at': DateTime.now().toUtc().toIso8601String(),
       'correct_count': correctCount,
       'score': score,
       'accuracy_percent': accuracyPercent,
@@ -468,7 +487,7 @@ class ActivityService {
       'activity_id': activityId,
       'unlocked_level': nextLevel,
       'age_band': AgeBand.forLevel(nextLevel),
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
 
     if (existing == null) {
@@ -497,6 +516,9 @@ class ActivityService {
     required int levelNumber,
     required bool passed,
   }) async {
+    // Elo (child ability + word difficulty) is applied server-side for every
+    // activity inside the recommendation refresh below: `words` is read-only
+    // for app users under RLS, so it cannot be updated from here.
     await AdaptiveDifficultyService.evaluateRungChange(
       childId: childId,
       activityId: activityId,
@@ -519,7 +541,7 @@ class ActivityService {
   }) async {
     try {
       final activities =
-          await supabase.from('activities').select('id, code, name, domain');
+      await supabase.from('activities').select('id, code, name, domain');
 
       final progressRows = await supabase
           .from('activity_progress')
@@ -768,17 +790,25 @@ class ActivityService {
     var pool = bank.where((w) => !recent.contains(w.wordId)).toList();
     if (pool.length < count) pool = bank;
 
-    if (childAbility == null) {
-      pool.shuffle();
-      return pool.take(count).toList();
-    }
+    // Callers no longer need to pass an ability: load it here so every game
+    // that picks words through this method is Elo-adaptive.
+    final ability = childAbility ??
+        (await ActivityProgressService.getAdaptiveStateByActivityId(
+          childId: childId,
+          activityId: activityId,
+        ))
+            .eloAbility;
 
-    pool.shuffle(); // breaks ties among equally-close words
-    pool.sort((a, b) {
-      final da = ((a.eloDifficulty ?? childAbility) - childAbility).abs();
-      final db = ((b.eloDifficulty ?? childAbility) - childAbility).abs();
-      return da.compareTo(db);
-    });
+    // A little jitter (+/-40 Elo) stops the same nearest words coming back
+    // every round while still keeping the round centred on the child.
+    final rand = math.Random();
+    final jitter = <String, double>{
+      for (final w in pool) w.wordId: (rand.nextDouble() - 0.5) * 80,
+    };
+    double distance(BankWord w) =>
+        ((w.eloDifficulty ?? ability) - ability).abs() + (jitter[w.wordId] ?? 0);
+    pool.shuffle();
+    pool.sort((a, b) => distance(a).compareTo(distance(b)));
     return pool.take(count).toList();
   }
 
@@ -800,15 +830,20 @@ class ActivityService {
     required String activityId,
     required int levelNumber,
     int limit = 5,
+    DateTime? since,
   }) async {
     try {
-      final rows = await supabase
+      var query = supabase
           .from('activity_sessions')
           .select('accuracy_percent')
           .eq('child_id', childId)
           .eq('activity_id', activityId)
           .eq('level_number', levelNumber)
-          .not('completed_at', 'is', null)
+          .not('completed_at', 'is', null);
+      if (since != null) {
+        query = query.gt('completed_at', since.toUtc().toIso8601String());
+      }
+      final rows = await query
           .order('completed_at', ascending: false)
           .limit(limit);
 
@@ -831,14 +866,19 @@ class ActivityService {
     required double accuracyThreshold,
     required int requiredPasses,
     required int lookback,
+    DateTime? since,
   }) async {
-    final rows = await supabase
+    var query = supabase
         .from('activity_sessions')
         .select('accuracy_percent')
         .eq('child_id', childId)
         .eq('activity_id', activityId)
         .eq('level_number', levelNumber)
-        .not('completed_at', 'is', null)
+        .not('completed_at', 'is', null);
+    if (since != null) {
+      query = query.gt('completed_at', since.toUtc().toIso8601String());
+    }
+    final rows = await query
         .order('completed_at', ascending: false)
         .limit(lookback);
 
@@ -954,7 +994,7 @@ class ActivityService {
       final rows = await supabase
           .from('activity_attempts')
           .select('was_correct, attempted_at, '
-              'activity_sessions!inner(child_id, completed_at)')
+          'activity_sessions!inner(child_id, completed_at)')
           .eq('skill_tag', skillTag)
           .eq('activity_sessions.child_id', childId)
           .not('activity_sessions.completed_at', 'is', null)
@@ -975,7 +1015,7 @@ class ActivityService {
         accuracyPercent: accuracy,
         attemptsCounted: attempts.length,
         lastAttemptAt:
-            DateTime.tryParse(attempts.first['attempted_at']?.toString() ?? ''),
+        DateTime.tryParse(attempts.first['attempted_at']?.toString() ?? ''),
       );
     } catch (e) {
       debugPrint('[ActivityService] skillAccuracy($skillTag) failed: $e');
@@ -1025,11 +1065,11 @@ class SkillAccuracy {
   /// The shape stored in `child_recommendations.metrics` and echoed by the
   /// API, so a card and its own explanation can never disagree.
   Map<String, dynamic> toMetrics() => {
-        'accuracy': accuracyPercent,
-        'attempts_counted': attemptsCounted,
-        'window': SkillBands.skillWindowLabel,
-        'last_attempt_at': lastAttemptAt?.toUtc().toIso8601String(),
-      };
+    'accuracy': accuracyPercent,
+    'attempts_counted': attemptsCounted,
+    'window': SkillBands.skillWindowLabel,
+    'last_attempt_at': lastAttemptAt?.toUtc().toIso8601String(),
+  };
 }
 
 /// One activity and how far this child has got in it.

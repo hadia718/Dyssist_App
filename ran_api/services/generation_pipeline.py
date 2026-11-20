@@ -687,6 +687,18 @@ def _validate_candidate(
                 "phoneme positions are not sequential starting from 1"
             )
 
+    # Sound Smash builds tiles from grapheme_text, so on the regular
+    # (decodable) rungs the pieces must join to exactly the word. R3/R4 may
+    # legitimately contain silent or merged letters, so they are exempt.
+    if rung_key <= 2 and word and phonemes:
+        joined = "".join(
+            str(p.get("grapheme_text") or "").strip().lower()
+            for p in phonemes
+            if isinstance(p, dict)
+        )
+        if joined != word:
+            errors.append(f"graphemes '{joined}' do not spell '{word}'")
+
     return errors
 
 
@@ -1102,6 +1114,23 @@ def _fetch_approved_words_for_rung(rung_key: int) -> list[dict]:
     return rows_out
 
 
+def _count_pending_drafts(activity_id: str, rung_key: int) -> int:
+    """Draft words for this pool already waiting for admin review."""
+    try:
+        resp = (
+            supabase.table("word_generation_log")
+            .select("id", count="exact")
+            .eq("status", "draft")
+            .eq("activity_id", activity_id)
+            .eq("target_rung", rung_key)
+            .execute()
+        )
+        return int(getattr(resp, "count", None) or len(getattr(resp, "data", None) or []))
+    except Exception as exc:
+        print(f"[generation] Could not count pending drafts: {exc}")
+        return 0
+
+
 def ensure_activity_rung_pool(
     *,
     activity_id: str,
@@ -1182,7 +1211,10 @@ def ensure_activity_rung_pool(
             )
 
     linked_after = linked_before + reused
-    missing = max(0, target_pool_size - linked_after)
+    # Drafts already queued for review will fill part of the gap once
+    # approved, so do not generate them a second time.
+    pending_drafts = _count_pending_drafts(activity_id, rung_key)
+    missing = max(0, target_pool_size - linked_after - pending_drafts)
 
     print(
         f"[generation] R{rung_key} pool after reuse: "
@@ -1194,6 +1226,7 @@ def ensure_activity_rung_pool(
         "reused": reused,
         "linked_after": linked_after,
         "missing": missing,
+        "pending_drafts": pending_drafts,
         "suitable_global": len(suitable_global),
     }
 
@@ -1231,6 +1264,19 @@ async def stage_candidates(
 
     for candidate in approved:
         word_text = candidate["word_text"].strip()
+        word_id = None
+
+        unknown = [
+            p.get("ipa_symbol")
+            for p in candidate.get("phonemes", [])
+            if p.get("ipa_symbol") not in phoneme_id_by_symbol
+        ]
+        if unknown:
+            print(
+                f"[generation] Skipping '{word_text}': phoneme(s) {unknown} "
+                "are not in the phonemes table."
+            )
+            continue
 
         try:
             print(
@@ -1384,6 +1430,16 @@ async def stage_candidates(
                 f"[generation] FAILED to stage "
                 f"'{word_text}': {exc}"
             )
+            # Do not leave an orphan draft (no log row => it could never be
+            # approved or rejected from the admin tab).
+            if word_id:
+                try:
+                    supabase.table("word_phonemes").delete().eq("word_id", word_id).execute()
+                    supabase.table("words").delete().eq("id", word_id).execute()
+                    if word_id in staged_word_ids:
+                        staged_word_ids.remove(word_id)
+                except Exception as cleanup_exc:
+                    print(f"[generation] Cleanup of '{word_text}' failed: {cleanup_exc}")
 
     for rejected_item in rejected:
         try:
@@ -1472,7 +1528,7 @@ def approve_word(
         supabase.table("word_generation_log")
         .select(
             "activity_id,target_rung,target_visible_level,"
-            "target_level_number,status"
+            "target_level_number,status,payload"
         )
         .eq("word_id", word_id)
         .limit(1)
@@ -1541,13 +1597,16 @@ def approve_word(
             else (2 if rung == 2 else 3)
         )
 
-    skill_tag = _authoritative_skill_for_activity(activity_id)
+    from services import content_generation as cg  # lazy: avoids a cycle
+
+    payload = log.get("payload") or {}
+    skill_tag = cg.skill_override(payload) or _authoritative_skill_for_activity(activity_id)
 
     # Link first, but only if this activity-word relationship is not
     # already present. This makes approval safe to retry.
     existing_link_response = (
         supabase.table("activity_words")
-        .select("word_id")
+        .select("id,word_id")
         .eq("activity_id", activity_id)
         .eq("word_id", word_id)
         .limit(1)
@@ -1558,7 +1617,7 @@ def approve_word(
     )
 
     if not existing_links:
-        (
+        inserted = (
             supabase.table("activity_words")
             .insert({
                 "activity_id": activity_id,
@@ -1566,9 +1625,16 @@ def approve_word(
                 "word_id": word_id,
                 "skill_tag": skill_tag,
                 "position": None,
+                **cg.link_fields(payload),
             })
             .execute()
         )
+        activity_word_id = (inserted.data or [{}])[0].get("id")
+    else:
+        activity_word_id = existing_links[0].get("id")
+
+    # Cloze options / the blank word's own row go live with the sentence.
+    cg.after_link(payload, activity_word_id)
 
     (
         supabase.table("words")
@@ -1602,6 +1668,16 @@ def reject_word(
     word_id: str,
     reason: str = "",
 ):
+    try:
+        from services import content_generation as cg
+        log_rows = (
+            supabase.table("word_generation_log").select("payload")
+            .eq("word_id", word_id).limit(1).execute().data
+        ) or []
+        cg.on_reject((log_rows[0] if log_rows else {}).get("payload"))
+    except Exception as exc:
+        print(f"[generation] reject cleanup skipped: {exc}")
+
     (
         supabase
         .table("words")

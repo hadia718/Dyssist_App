@@ -4,6 +4,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../../services/supabase_client.dart';
+
 class AdminContentReviewTab extends StatefulWidget {
   const AdminContentReviewTab({super.key});
 
@@ -18,8 +20,16 @@ class _AdminContentReviewTabState extends State<AdminContentReviewTab> {
   // --dart-define=RAN_API_URL=https://your-api-url
   static const String _baseUrl = String.fromEnvironment(
     'RAN_API_URL',
-    defaultValue: 'http://127.0.0.1:8000',
+    defaultValue: 'https://dyssist-app.onrender.com',
   );
+
+  // Approve/reject/pending are admin-only on the server; send the admin's
+  // access token so it can verify the role.
+  static Map<String, String> _authHeaders() => {
+        'Content-Type': 'application/json',
+        'Authorization':
+            'Bearer ${supabase.auth.currentSession?.accessToken ?? ''}',
+      };
 
   // The current automatic generation pipeline supports Sound Smash only.
   // Used only as compatibility fallback for legacy draft rows/API versions
@@ -69,6 +79,7 @@ class _AdminContentReviewTabState extends State<AdminContentReviewTab> {
     try {
       final res = await http.get(
         Uri.parse('$_baseUrl/generation/pending'),
+        headers: _authHeaders(),
       );
 
       if (res.statusCode != 200) {
@@ -168,7 +179,7 @@ class _AdminContentReviewTabState extends State<AdminContentReviewTab> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/generation/approve'),
-        headers: {'Content-Type': 'application/json'},
+        headers: _authHeaders(),
         body: jsonEncode({
           'word_id': word['id'],
           // Compatibility with legacy draft rows / older backend versions.
@@ -243,7 +254,7 @@ class _AdminContentReviewTabState extends State<AdminContentReviewTab> {
     try {
       final res = await http.post(
         Uri.parse('$_baseUrl/generation/reject'),
-        headers: {'Content-Type': 'application/json'},
+        headers: _authHeaders(),
         body: jsonEncode({
           'word_id': word['id'],
           'reason': reason,
@@ -319,6 +330,35 @@ class _AdminContentReviewTabState extends State<AdminContentReviewTab> {
     if (id != null && id.isNotEmpty) return id;
 
     return '-';
+  }
+
+  /// Extra review details for non-Sound-Smash content (category, rhyme
+  /// family, cloze options, emoji). Comes from word_generation_log.payload.
+  List<Widget> _payloadRows(Map<String, dynamic> word) {
+    final p = word['payload'];
+    if (p is! Map) return const [];
+    final rows = <Widget>[];
+    final type = word['content_type']?.toString();
+    if (type != null && type != 'word') {
+      rows.add(_detailRow('Content type', type));
+    }
+    final key = p['content_key']?.toString();
+    if (key != null && key.isNotEmpty) {
+      rows.add(_detailRow('Group / family', key));
+    }
+    final emoji = p['emoji']?.toString();
+    if (emoji != null && emoji.isNotEmpty) {
+      rows.add(_detailRow('Picture (emoji)', emoji));
+    }
+    final options = p['options'];
+    if (options is List && options.isNotEmpty) {
+      final correct = p['correct']?.toString();
+      rows.add(_detailRow(
+        'Answer options',
+        options.map((o) => o.toString() == correct ? '$o ✓' : o.toString()).join('   '),
+      ));
+    }
+    return rows;
   }
 
   Widget _detailRow(
@@ -468,10 +508,12 @@ class _AdminContentReviewTabState extends State<AdminContentReviewTab> {
             'Activity',
             _activityLabel(word),
           ),
-          _detailRow(
-            'Phonemes',
-            _formatPhonemes(word),
-          ),
+          if ((word['word_phonemes'] as List? ?? const []).isNotEmpty)
+            _detailRow(
+              'Phonemes',
+              _formatPhonemes(word),
+            ),
+          ..._payloadRows(word),
           _detailRow(
             'Generation rule',
             generationSpec,

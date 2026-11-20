@@ -295,7 +295,7 @@ class ReadingTimeStorageService {
       'child_id': childId,
       'activity_id': activityId,
       'level_number': levelNumber,
-      'started_at': DateTime.now().toIso8601String(),
+      'started_at': DateTime.now().toUtc().toIso8601String(),
       'total_rounds': 1,
     };
 
@@ -344,7 +344,7 @@ class ReadingTimeStorageService {
 
     try {
       await supabase.from('activity_sessions').update({
-        'completed_at': DateTime.now().toIso8601String(),
+        'completed_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', sessionId);
     } catch (e) {
       debugPrint('Error completing Reading Time session: $e');
@@ -359,7 +359,7 @@ class ReadingTimeStorageService {
       // otherwise sit at a permanent 100% and crowd out real skills.
       'skill_tag': null,
       'target_text': bookTitle,
-      'attempted_at': DateTime.now().toIso8601String(),
+      'attempted_at': DateTime.now().toUtc().toIso8601String(),
     };
 
     ActivityRunLog.attempt(sessionId,

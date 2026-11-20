@@ -10,6 +10,7 @@
 import 'package:flutter/foundation.dart';
 import '../services/companion_api_service.dart';
 import '../services/tts_service.dart';
+import '../services/child_service.dart';
 
 enum CompanionAnimationState {
   idle,
@@ -237,6 +238,11 @@ class CompanionController extends ChangeNotifier {
   }
 
   Future<void> _send(String text, {required bool isVisibleToChild}) async {
+    if (_childId == null) {
+      final restored = await childService.ensureCurrentChild();
+      final id = restored?['id']?.toString();
+      if (id != null && id.isNotEmpty) _childId = id;
+    }
     if (_childId == null) {
       debugPrint('[CompanionController] No childId set — cannot send.');
       return;

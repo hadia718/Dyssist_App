@@ -309,15 +309,17 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
       List<RhymeRound> generatedRounds = [];
       final random = Random();
 
-      for (var target in candidateTargets.take(_roundsPerSession)) {
+      for (var target in candidateTargets) {
+        if (generatedRounds.length >= _roundsPerSession) break;
         final sameFamily = familyMap[target.contentKey]
             ?.where((w) => w.id != target.id)
             .toList() ??
             [];
+        // A word with no rhyming partner can't make a fair round.
+        if (sameFamily.isEmpty) continue;
 
-        RhymeWord correctOption = sameFamily.isNotEmpty
-            ? sameFamily[random.nextInt(sameFamily.length)]
-            : target;
+        final RhymeWord correctOption =
+        sameFamily[random.nextInt(sameFamily.length)];
 
         final otherFamilyWords = allWords
             .where((w) => w.contentKey != target.contentKey)
@@ -334,6 +336,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
           }
           if (distractors.length == 2) break;
         }
+        if (distractors.length < 2) continue;
 
         List<RhymeWord> roundOptions = [correctOption, ...distractors]..shuffle();
 
@@ -384,7 +387,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
           'child_id': _resolvedChildId,
           'activity_id': _activityUUID,
           'level_number': _currentLevel,
-          'started_at': DateTime.now().toIso8601String(),
+          'started_at': DateTime.now().toUtc().toIso8601String(),
           'total_rounds': _rounds.length,
         }).select('id').maybeSingle();
 
@@ -609,13 +612,15 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
   }
 
   Future<void> _finishGame() async {
-    final accuracy = (_firstTryCorrectCount / _roundsPerSession) * 100.0;
+    final accuracy = _rounds.isEmpty
+        ? 0.0
+        : (_firstTryCorrectCount / _rounds.length) * 100.0;
     final passed = accuracy >= 70.0;
 
     if (_sessionId != null) {
       try {
         await supabase.from('activity_sessions').update({
-          'completed_at': DateTime.now().toIso8601String(),
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
           'correct_count': _firstTryCorrectCount,
           'score': _score,
           'accuracy_percent': accuracy,
@@ -803,7 +808,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
         children: [
           Flexible(
             child: Text(
-              'Round ${_currentRoundIndex + 1}/$_roundsPerSession',
+              'Round ${_currentRoundIndex + 1}/${_rounds.length}',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF334155)),
             ),
           ),
@@ -1124,7 +1129,9 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
   }
 
   Widget _buildResultsScreen() {
-    final accuracy = (_firstTryCorrectCount / _roundsPerSession) * 100.0;
+    final accuracy = _rounds.isEmpty
+        ? 0.0
+        : (_firstTryCorrectCount / _rounds.length) * 100.0;
     final passed = accuracy >= 70.0;
 
     return SingleChildScrollView(
@@ -1175,7 +1182,7 @@ class _RhymeMatchScreenState extends State<RhymeMatchScreen>
             levelNumber: _currentLevel,
             accuracyPercent: accuracy.round(),
             correctCount: _firstTryCorrectCount,
-            totalCount: _roundsPerSession,
+            totalCount: _rounds.length,
             startedAt: _levelStartedAt,
           ),
         ],

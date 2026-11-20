@@ -816,13 +816,6 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       responseTimeMs: _roundStopwatch.elapsedMilliseconds,
     );
 
-    await ActivityService.updateEloAfterAttempt(
-      childId: widget.childId,
-      activityCode: SoundSmashStorageService.activityCode,
-      wordId: round.word.id,
-      wasCorrect: isCorrect,
-    );
-
     await Future.delayed(const Duration(milliseconds: 1400));
     if (!mounted) return;
 

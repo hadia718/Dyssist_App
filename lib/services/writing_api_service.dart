@@ -4,7 +4,7 @@
 // POST /analyze-writing  →  WritingResult
 
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -31,17 +31,19 @@ class WritingApiService {
     }
   }
 
-  /// Upload [imageFile] and return the full writing analysis result.
+  /// Upload the photo ([imageBytes]) and return the full writing analysis.
+  /// Bytes (not a file path) so it works on mobile AND web/desktop browsers.
   ///
   /// Throws [WritingApiException] on network or server error.
   static Future<WritingResult> analyzeWriting({
-    required File imageFile,
+    required Uint8List imageBytes,
+    String filename = 'writing.jpg',
   }) async {
     final uri = Uri.parse('$baseUrl/analyze-writing');
     final request = http.MultipartRequest('POST', uri);
 
     request.files.add(
-      await http.MultipartFile.fromPath('image', imageFile.path),
+      http.MultipartFile.fromBytes('image', imageBytes, filename: filename),
     );
 
     try {

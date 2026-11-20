@@ -1,4 +1,6 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+import asyncio
+
+from fastapi import APIRouter, BackgroundTasks, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from services.generation_pipeline import (
@@ -10,6 +12,12 @@ from services.generation_pipeline import (
     ensure_activity_rung_pool,
 )
 from services.notifications import notify_admin_new_batch
+import auth_guard
+from services import content_generation as cg
+
+# (activity_id, rung) pairs being generated right now. A second trigger for
+# the same pool while one is running is ignored instead of racing it.
+_INFLIGHT: set[tuple[str, int]] = set()
 
 router = APIRouter(prefix="/generation", tags=["generation"])
 
@@ -35,7 +43,10 @@ async def _run_pipeline(
         f"rung=R{rung_key}, target_pool=30"
     )
 
-    pool = ensure_activity_rung_pool(
+    # These helpers are synchronous (HTTP to Supabase / Groq). Run them in a
+    # worker thread so the single uvicorn worker keeps serving the app.
+    pool = await asyncio.to_thread(
+        ensure_activity_rung_pool,
         activity_id=activity_id,
         rung_key=rung_key,
         visible_level_number=visible_level_number,
@@ -74,7 +85,8 @@ async def _run_pipeline(
             f"need {still_needed} more staged draft(s)."
         )
 
-        approved, rejected = generate_rung_batch(
+        approved, rejected = await asyncio.to_thread(
+            generate_rung_batch,
             rung_key=rung_key,
             n=still_needed,
         )
@@ -121,7 +133,9 @@ async def _run_pipeline(
 async def trigger_generation(
     req: TriggerRequest,
     background_tasks: BackgroundTasks,
+    authorization: str | None = Header(default=None),
 ):
+    auth_guard.require_user(authorization)
     rung_key = (
         req.rung_key
         if req.rung_key is not None
@@ -150,16 +164,28 @@ async def trigger_generation(
             detail="activity not found",
         )
 
-    if activity.get("code") != "sound_smash":
+    code = activity.get("code")
+    if code not in cg.SUPPORTED_CODES:
         raise HTTPException(
             status_code=400,
             detail=(
-                "automatic rung generation is currently "
-                "supported for sound_smash only"
+                f"automatic generation is not available for '{code}'. "
+                f"Supported: {', '.join(sorted(cg.SUPPORTED_CODES))}"
             ),
         )
 
+    # Games other than Sound Smash are driven by their visible level 1-3.
+    # Sound-Smash-shaped games (sound_to_spell, monster_names) map that level
+    # to a Sound Smash rung; the rest use their own generic profile.
+    generic_level = None
+    if code != "sound_smash":
+        generic_level = cg.level_for(code, rung_key, req.visible_level_number)
+        if code in cg.PHONICS_REUSE:
+            rung_key = cg.PHONICS_REUSE[code][generic_level]
+
     visible_level = req.visible_level_number
+    if generic_level is not None:
+        visible_level = generic_level
 
     if visible_level is None:
         visible_level = (
@@ -169,13 +195,31 @@ async def trigger_generation(
 
     batch_size = max(1, min(int(req.batch_size), 30))
 
-    background_tasks.add_task(
-        _run_pipeline,
-        activity_id=req.activity_id,
-        rung_key=rung_key,
-        visible_level_number=visible_level,
-        batch_size=batch_size,
-    )
+    key = (req.activity_id, generic_level if (generic_level and code not in cg.PHONICS_REUSE) else rung_key)
+    if key in _INFLIGHT:
+        return {"status": "already_running", "activity_id": req.activity_id, "rung_key": rung_key}
+    _INFLIGHT.add(key)
+
+    async def _guarded():
+        try:
+            if code in cg.PROFILES:
+                done = await cg.run_generic_pipeline(
+                    activity_id=req.activity_id, code=code,
+                    level=generic_level, batch_size=batch_size,
+                )
+                if done["staged"]:
+                    notify_admin_new_batch(generic_level, done["staged"])
+            else:
+                await _run_pipeline(
+                    activity_id=req.activity_id,
+                    rung_key=rung_key,
+                    visible_level_number=visible_level,
+                    batch_size=batch_size,
+                )
+        finally:
+            _INFLIGHT.discard(key)
+
+    background_tasks.add_task(_guarded)
 
     return {
         "status": "queued",
@@ -196,13 +240,14 @@ def _visible_level_from_rung(rung: int | None) -> int:
 
 
 @router.get("/pending")
-def list_pending():
+def list_pending(authorization: str | None = Header(default=None)):
+    auth_guard.require_admin(authorization)
     log_response = (
         supabase.table("word_generation_log")
         .select(
             "id,word_id,target_level_number,target_rung,"
             "target_visible_level,activity_id,generation_spec,"
-            "status,proposed_at"
+            "status,proposed_at,payload"
         )
         .eq("status", "draft")
         .order("proposed_at", desc=True)
@@ -241,6 +286,7 @@ def list_pending():
             .select(
                 "id,word_text,ipa_transcription,syllable_count,"
                 "is_real_word,audio_normal_url,elo_difficulty,status,"
+                "content_type,image_url,"
                 "word_phonemes("
                 "position,grapheme_text,"
                 "phonemes(ipa_symbol,display_label)"
@@ -312,6 +358,7 @@ def list_pending():
             "generation_spec": log.get("generation_spec"),
             "proposed_at": log.get("proposed_at"),
             "generation_log_id": log.get("id"),
+            "payload": log.get("payload"),
         })
 
     return {"pending": result}
@@ -326,7 +373,8 @@ class ApproveRequest(BaseModel):
 
 
 @router.post("/approve")
-def approve(req: ApproveRequest):
+def approve(req: ApproveRequest, authorization: str | None = Header(default=None)):
+    auth_guard.require_admin(authorization)
     try:
         approve_word(
             req.word_id,
@@ -348,7 +396,8 @@ class RejectRequest(BaseModel):
 
 
 @router.post("/reject")
-def reject(req: RejectRequest):
+def reject(req: RejectRequest, authorization: str | None = Header(default=None)):
+    auth_guard.require_admin(authorization)
     try:
         reject_word(req.word_id, req.reason)
     except ValueError as exc:
@@ -358,3 +407,26 @@ def reject(req: RejectRequest):
         ) from exc
 
     return {"status": "rejected"}
+
+
+@router.post("/image")
+async def upload_image(
+    word_id: str = Form(...),
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None),
+):
+    """Admin uploads a picture for a draft/approved word (e.g. a Fill the
+    Blank scene). Stored in the public bucket and saved as words.image_url."""
+    auth_guard.require_admin(authorization)
+    ext = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(file.content_type or "")
+    if not ext:
+        raise HTTPException(status_code=400, detail="Upload a PNG, JPEG or WebP image.")
+    data = await file.read()
+    if not data or len(data) > 4 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image must be between 1 byte and 4 MB.")
+    path = f"images/{word_id}.{ext}"
+    supabase.storage.from_("words").upload(
+        path, data, {"content-type": file.content_type, "upsert": "true"})
+    url = supabase.storage.from_("words").get_public_url(path)
+    supabase.table("words").update({"image_url": url}).eq("id", word_id).execute()
+    return {"status": "ok", "image_url": url}

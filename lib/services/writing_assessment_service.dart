@@ -1,5 +1,6 @@
 import '../services/supabase_client.dart';
 import '../services/auth_service.dart';
+import '../services/child_service.dart';
 import 'writing_api_service.dart';
 
 class WritingAssessmentService {
@@ -9,10 +10,18 @@ class WritingAssessmentService {
   Future<Map<String, dynamic>?> getCurrentChild() async {
     final user = authService.currentUser;
     if (user == null) return null;
+
+    // The child the app is already using (a parent may have several).
+    final active = childService.currentChild;
+    if (active != null) return active;
+
+    // .limit(1) because .maybeSingle() throws when a parent has 2+ children.
     return await supabase
         .from('children')
         .select()
         .eq('parent_id', user.id)
+        .order('created_at', ascending: true)
+        .limit(1)
         .maybeSingle();
   }
 
@@ -49,7 +58,7 @@ class WritingAssessmentService {
         'image_quality':        result.imageQuality,
         'image_url':            imageUrl,
         'time_spent_seconds':   timeSpentSeconds ?? 0,
-        'created_at':           DateTime.now().toIso8601String(),
+        'created_at':           DateTime.now().toUtc().toIso8601String(),
       })
           .select('id')
           .single();

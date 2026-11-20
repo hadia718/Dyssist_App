@@ -6,6 +6,8 @@ import '../../services/recommendation_api_service.dart' show activityDisplayName
 import '../../services/teacher_assignment_service.dart';
 
 import '../../theme/themed_colors.dart';
+import '../../services/activity_progress_service.dart';
+import '../../services/supabase_client.dart';
 /// A teacher picks a game and level for one or more children. It becomes
 /// that child's Today's Challenge on their home screen until they play it.
 ///
@@ -52,6 +54,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
 
   String? _activityCode;
   int _level = 1;
+  int _maxUnlockedLevel = 3;
   String? _link;
   ({String url, String name})? _file;
   bool _uploading = false;
@@ -175,9 +178,87 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
     }
   }
 
+  /// Highest level that EVERY selected student has unlocked for the game.
+  Future<void> _loadUnlockedLevels() async {
+    final code = _activityCode;
+    final ids = _selectedChildIds.toList();
+    if (code == null || ids.isEmpty) {
+      if (mounted) setState(() => _maxUnlockedLevel = 3);
+      return;
+    }
+    var allowed = 3;
+    try {
+      final activityId = await ActivityProgressService.getActivityId(code);
+      if (activityId != null) {
+        final rows = await supabase
+            .from('activity_progress')
+            .select('child_id, unlocked_level')
+            .eq('activity_id', activityId)
+            .inFilter('child_id', ids);
+        final byChild = {
+          for (final r in List<Map<String, dynamic>>.from(rows))
+            r['child_id'].toString():
+            ((r['unlocked_level'] as num?)?.toInt() ?? 1).clamp(1, 3),
+        };
+        for (final id in ids) {
+          final lv = byChild[id] ?? 1; // never played = Level 1 only
+          if (lv < allowed) allowed = lv;
+        }
+      }
+    } catch (e) {
+      debugPrint('[CreateAssignment] could not load unlocked levels: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _maxUnlockedLevel = allowed;
+      if (_level > allowed) _level = allowed;
+    });
+  }
+
+  Widget _levelButton(int n, void Function(VoidCallback) pick) {
+    final locked = n > _maxUnlockedLevel;
+    final selected = _level == n;
+    final btn = OutlinedButton(
+      onPressed: locked ? null : () => pick(() => _level = n),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: selected ? _accent.withOpacity(0.15) : null,
+        foregroundColor: selected ? _accent : null,
+        side: BorderSide(color: selected ? _accent : _border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (locked) ...[
+            const Icon(Icons.lock_outline, size: 14),
+            const SizedBox(width: 4),
+          ],
+          Text('Level $n'),
+        ],
+      ),
+    );
+    if (!locked) return btn;
+    return Tooltip(
+      message: 'Not unlocked yet',
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(milliseconds: 1500),
+      child: IgnorePointer(child: btn),
+    );
+  }
+
   Future<void> _submit() async {
     if (!_canSubmit) return;
     final ids = _selectedChildIds.toList();
+    if (_activityCode != null) {
+      final before = _level;
+      await _loadUnlockedLevels();
+      if (_level != before) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Not every selected student has unlocked Level '
+                '$before, so it was changed to Level $_level. Tap Assign again to confirm.')));
+        return;
+      }
+    }
     setState(() => _saving = true);
     try {
       await TeacherAssignmentService.create(
@@ -272,6 +353,7 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
   }
 
   Future<void> _pickGame() async {
+    await _loadUnlockedLevels();
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -302,21 +384,28 @@ class _CreateAssignmentScreenState extends State<CreateAssignmentScreen> {
                           label: Text(activityDisplayName(code)),
                           selected: _activityCode == code,
                           selectedColor: _accent.withOpacity(0.15),
-                          onSelected: (_) => pick(() => _activityCode = code),
+                          onSelected: (_) {
+                            pick(() => _activityCode = code);
+                            _loadUnlockedLevels().then((_) {
+                              if (ctx.mounted) setSheet(() {});
+                            });
+                          },
                         ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   _label('Level'),
                   const SizedBox(height: 8),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 1, label: Text('Level 1')),
-                      ButtonSegment(value: 2, label: Text('Level 2')),
-                      ButtonSegment(value: 3, label: Text('Level 3')),
+                  Row(
+                    children: [
+                      for (final n in [1, 2, 3])
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: n < 3 ? 8 : 0),
+                            child: _levelButton(n, pick),
+                          ),
+                        ),
                     ],
-                    selected: {_level},
-                    onSelectionChanged: (s) => pick(() => _level = s.first),
                   ),
                   const SizedBox(height: 20),
                   SizedBox(

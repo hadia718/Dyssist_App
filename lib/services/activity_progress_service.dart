@@ -10,6 +10,11 @@ class AdaptiveProgressState {
   final int highestVisibleLevel;
   final double eloAbility;
 
+  /// When the rung last moved. Promotion/demotion only counts sessions that
+  /// finished AFTER this instant, so the same sessions can never be reused
+  /// as evidence for a second move.
+  final DateTime? lastChangeAt;
+
   const AdaptiveProgressState({
     required this.placementRung,
     required this.currentRung,
@@ -17,6 +22,7 @@ class AdaptiveProgressState {
     required this.visibleLevel,
     required this.highestVisibleLevel,
     required this.eloAbility,
+    this.lastChangeAt,
   });
 }
 
@@ -102,7 +108,7 @@ class ActivityProgressService {
         'child_id': childId,
         'activity_id': activityId,
         'unlocked_level': level.clamp(1, 3),
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
       if (ageBand != null) data['age_band'] = ageBand;
       await supabase
@@ -146,7 +152,7 @@ class ActivityProgressService {
       return await supabase
           .from('activity_progress')
           .select(
-            'placement_rung,current_rung,highest_unlocked_rung,elo_ability,unlocked_level',
+            'placement_rung,current_rung,highest_unlocked_rung,elo_ability,unlocked_level,last_change_at',
           )
           .eq('child_id', childId)
           .eq('activity_id', activityId)
@@ -178,6 +184,8 @@ class ActivityProgressService {
       highestVisibleLevel:
           visibleLevelForRung(rung: highest, placementRung: placement),
       eloAbility: ability,
+      lastChangeAt:
+          DateTime.tryParse(row?['last_change_at']?.toString() ?? ''),
     );
   }
 
@@ -227,7 +235,7 @@ class ActivityProgressService {
         'child_id': childId,
         'activity_id': activityId,
         'elo_ability': eloAbility,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'child_id,activity_id');
     } catch (e) {
       debugPrint('Error saving Elo ability: $e');
@@ -261,7 +269,7 @@ class ActivityProgressService {
         'child_id': childId,
         'activity_id': activityId,
         'sessions_since_last_change': count,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'child_id,activity_id');
     } catch (e) {
       debugPrint('Error updating adaptive session counter: $e');
@@ -300,10 +308,10 @@ class ActivityProgressService {
         'highest_unlocked_rung': newHighest,
         'unlocked_level': highestVisible,
         'sessions_since_last_change': 0,
-        'last_change_at': DateTime.now().toIso8601String(),
+        'last_change_at': DateTime.now().toUtc().toIso8601String(),
         'last_change_reason': reason,
         if (needsReview) 'needs_human_review': true,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'child_id,activity_id');
     } catch (e) {
       debugPrint('Error changing rung: $e');
@@ -319,6 +327,7 @@ class ActivityProgressService {
       ),
       highestVisibleLevel: highestVisible,
       eloAbility: before.eloAbility,
+      lastChangeAt: DateTime.now().toUtc(),
     );
   }
 }

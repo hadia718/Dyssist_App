@@ -80,6 +80,7 @@ flutter:
     - assets/.env
     - assets/images/
     - assets/companion/
+    - assets/sfx/
   fonts:
     - family: Nunito
       fonts:

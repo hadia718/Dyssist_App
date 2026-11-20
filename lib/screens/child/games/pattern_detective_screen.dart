@@ -639,7 +639,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
           'child_id': _childId,
           'activity_id': _activityUUID,
           'level_number': levelDef.number,
-          'started_at': DateTime.now().toIso8601String(),
+          'started_at': DateTime.now().toUtc().toIso8601String(),
           'total_rounds': generatedRounds.length,
         }).select('id').maybeSingle();
 
@@ -781,7 +781,7 @@ class _PatternDetectiveScreenState extends State<PatternDetectiveScreen>
     if (_sessionId != null) {
       try {
         await supabase.from('activity_sessions').update({
-          'completed_at': DateTime.now().toIso8601String(),
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
           'correct_count': _correctCount,
           'score': _correctCount * 10,
           'accuracy_percent': accuracy,

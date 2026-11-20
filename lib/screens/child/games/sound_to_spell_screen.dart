@@ -622,11 +622,16 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
       passed: passed,
     );
 
+    final unlockedNow = await ActivityService.getUnlockedLevelSafe(
+      childId: _childId!,
+      activityId: _activityId!,
+      fallback: _unlockedLevel,
+    );
     if (!mounted) return;
     setState(() {
       _accuracyPercent = accuracyPercent;
       _passed = passed;
-      if (passed && level >= _unlockedLevel) _unlockedLevel = level + 1;
+      _unlockedLevel = unlockedNow;
       _phase = _Phase.levelDone;
       _showSuccessModal = passed;
     });

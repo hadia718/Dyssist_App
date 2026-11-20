@@ -316,7 +316,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
           'child_id': widget.childId,
           'activity_id': _activityUUID,
           'level_number': _currentLevel,
-          'started_at': DateTime.now().toIso8601String(),
+          'started_at': DateTime.now().toUtc().toIso8601String(),
           'total_rounds': _rounds.length,
         })
             .select('id')
@@ -497,7 +497,7 @@ class _WordVinesScreenState extends State<WordVinesScreen> with TickerProviderSt
     if (_sessionId != null) {
       try {
         await supabase.from('activity_sessions').update({
-          'completed_at': DateTime.now().toIso8601String(),
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
           'correct_count': _correctCount,
           'score': _score,
           'accuracy_percent': accuracy,

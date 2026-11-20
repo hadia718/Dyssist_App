@@ -36,6 +36,7 @@ load_dotenv()
 import shutil
 
 import recommendation
+import auth_guard
 from routers.generation import router as generation_router
 
 # ─── App ──────────────────────────────────────────────────────────────────────
@@ -1156,8 +1157,9 @@ class ExplainRequest(BaseModel):
 
 
 @app.get("/recommendation/{child_id}")
-def get_recommendation(child_id: str):
+def get_recommendation(child_id: str, authorization: str | None = Header(default=None)):
     """Read the cached recommendation for a child."""
+    auth_guard.require_child_access(authorization, child_id)
     try:
         return recommendation.fetch(child_id)
     except Exception as e:
@@ -1168,9 +1170,26 @@ def get_recommendation(child_id: str):
         )
 
 
+@app.get("/insights/{child_id}")
+def get_child_insights(child_id: str, authorization: str | None = Header(default=None)):
+    """Everything the parent AI Insights tab shows: all skills, practice
+    habits, per-game results, assessments, achievements. Read-only; it never
+    recomputes the recommendation."""
+    auth_guard.require_child_access(authorization, child_id)
+    try:
+        return recommendation.child_insights(recommendation.get_supabase(), child_id)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Insights lookup failed: {e}"
+        )
+
+
 @app.post("/recommendation/refresh")
-def refresh_recommendation(req: RefreshRequest):
+def refresh_recommendation(req: RefreshRequest, authorization: str | None = Header(default=None)):
     """Recompute after a session completes."""
+    auth_guard.require_child_access(authorization, req.child_id)
     try:
         return recommendation.recompute(req.child_id)
     except Exception as e:
@@ -1182,13 +1201,17 @@ def refresh_recommendation(req: RefreshRequest):
 
 
 @app.post("/explain")
-def explain_recommendation(req: ExplainRequest):
+def explain_recommendation(req: ExplainRequest, authorization: str | None = Header(default=None)):
     """Back the "Why?" button."""
     if not req.recommendation_id and not req.child_id:
         raise HTTPException(
             status_code=422,
             detail="Provide recommendation_id or child_id"
         )
+    # Authorise against the child the row belongs to, never the body alone.
+    owner = req.child_id or auth_guard.child_id_for_recommendation(req.recommendation_id)
+    if owner:
+        auth_guard.require_child_access(authorization, owner)
 
     try:
         return recommendation.explain(

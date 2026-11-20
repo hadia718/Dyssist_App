@@ -259,7 +259,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen>
       // Sound Games
       if (summary['sound_game'] != null) {
         final s = summary['sound_game'];
-        final dateStr = s['completed_at'] ?? s['created_at'] ?? DateTime.now().toIso8601String();
+        final dateStr = s['completed_at'] ?? s['created_at'] ?? DateTime.now().toUtc().toIso8601String();
         final date = dateStr != null
             ? DateFormat('MMM d').format(DateTime.parse(dateStr))
             : 'Recently';

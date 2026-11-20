@@ -336,7 +336,7 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
           'child_id': _resolvedChildId,
           'activity_id': _activityUUID,
           'level_number': _currentLevel,
-          'started_at': DateTime.now().toIso8601String(),
+          'started_at': DateTime.now().toUtc().toIso8601String(),
           'total_rounds': _rounds.length,
         }).select('id').maybeSingle();
 
@@ -475,7 +475,7 @@ class _FillTheBlankScreenState extends State<FillTheBlankScreen>
     if (_sessionId != null) {
       try {
         await supabase.from('activity_sessions').update({
-          'completed_at': DateTime.now().toIso8601String(),
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
           'correct_count': _correctCount,
           'score': _score,
           'accuracy_percent': accuracy,

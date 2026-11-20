@@ -1,14 +1,20 @@
 // lib/screens/assesment/writing_quest_screen.dart
 //
 // Writing Quest assessment screen.
-// Flow: prompt → camera/gallery → preview → analyze → results
+// Flow: grade-matched task (dictation / copying) → camera/gallery → preview
+// → analyze → results
 
-import 'dart:io';
+import 'dart:async';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/writing_api_service.dart';
 import '../../services/writing_assessment_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/writing_passages.dart';
+import '../../services/child_service.dart';
+import '../../services/tts_service.dart';
 import 'writing_results_screen.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
@@ -32,7 +38,7 @@ class WritingQuestScreen extends StatefulWidget {
 class _WritingQuestScreenState extends State<WritingQuestScreen>
     with SingleTickerProviderStateMixin {
   // ── State ─────────────────────────────────────────────────────
-  File? _selectedImage;
+  Uint8List? _selectedImage; // bytes: works on mobile and web/desktop
   bool _isAnalyzing = false;
   String? _error;
   String? _qualityWarning; // non-null when backend flags image quality
@@ -42,12 +48,19 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
   String? _childName;
   int? _childAge;
 
+  // Grade-matched task. Dictation is the default; copying is the fallback
+  // when the phone cannot speak.
+  GradeBand _band = GradeBand.grade2;
+  WritingTask _task = WritingTask.dictation;
+
+  // Dictation playback
+  final TtsService _tts = TtsService();
+  int? _playingSentence;   // index of the sentence being read, null = idle
+  int _playToken = 0;      // bumping this cancels a running playback
+  bool _ttsFailed = false;
+
   late AnimationController _pulseCtrl;
   late Animation<double> _pulseAnim;
-
-  // ── Writing prompt (copy-sentence for better screening) ───────
-  static const String _prompt =
-      'My big brown dog likes to play in the garden everyday. I put on my blue jacket and went outside with him because the weather was beautiful. We saw a little bird sitting on a bush near the bed of red and yellow flowers. I tried to be quiet so i did not scare it away. My friend came over and we both watched the bird together. When it flew away, we decided to go back inside and draw pictures of what we had seen.';
 
   final ImagePicker _picker = ImagePicker();
 
@@ -63,8 +76,11 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     } else if (_selectedImage != null) {
       stage = 'Child took/picked a photo of their writing and can now submit it for analysis.';
     } else {
-      stage = 'Child is looking at the writing prompt and needs to copy it by hand, '
-          'then take a photo of what they wrote.';
+      stage = _task == WritingTask.dictation
+          ? 'Child is doing a dictation: listening to sentences read aloud and '
+              'writing them on paper, then taking a photo of what they wrote.'
+          : 'Child is looking at the writing prompt and needs to copy it by hand, '
+              'then take a photo of what they wrote.';
     }
     context.read<CompanionController>().updateScreenContext({
       'screen': 'writing_quest',
@@ -84,36 +100,113 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     _pulseAnim = Tween<double>(begin: 1.0, end: 1.07).animate(
       CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
     );
+    _tts.onError = (_) {
+      if (mounted) setState(() => _ttsFailed = true);
+    };
+    _tts.init();
     _reportWritingContext();
     _loadChild();
   }
 
   @override
   void dispose() {
+    _playToken++;
+    _tts.onComplete = null;
+    _tts.onError = null;
+    _tts.stop();
     _pulseCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _loadChild() async {
     try {
-      final child = await writingAssessmentService.getCurrentChild();
+      // Prefer the child the app is already using (a parent may have several).
+      final child = await childService.ensureCurrentChild() ??
+          await writingAssessmentService.getCurrentChild();
       if (mounted && child != null) {
-  String? _childId;
-  String? _childName;
-  int? _childAge;        setState(() {
+        setState(() {
           _childId   = child['id'] as String?;
           _childName = child['name'] as String?;
           _childAge  = (child['age'] as num?)?.toInt();
+          _band      = WritingPassages.resolveGradeBand(child);
         });
-
-  late AnimationController _pulseCtrl;
+        _reportWritingContext();
       }
-    } catch (_) {}
+    } catch (_) {
+      // Keep the default band; the quest still works.
+    }
+  }
+
+  // ── Dictation playback ────────────────────────────────────────
+
+  /// Reads one sentence chunk by chunk, pausing after each chunk so the child
+  /// has time to write. Tapping again while playing stops it.
+  Future<void> _playSentence(int index) async {
+    if (_playingSentence == index) {
+      _stopPlayback();
+      return;
+    }
+    final token = ++_playToken;
+    await _tts.stop();
+    final chunks = WritingPassages.dictationFor(_band)[index];
+
+    setState(() { _playingSentence = index; _ttsFailed = false; });
+    try {
+      await _tts.configure(gender: TtsGender.female, rate: TtsRate.slow);
+      for (var i = 0; i < chunks.length; i++) {
+        if (!mounted || token != _playToken) return;
+        await _speakAndWait(chunks[i]);
+        if (!mounted || token != _playToken) return;
+        // Writing time: a beat, plus a little per word just spoken.
+        final words = chunks[i].split(' ').length;
+        await Future.delayed(Duration(milliseconds: 1200 + 450 * words));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _ttsFailed = true);
+    } finally {
+      if (mounted && token == _playToken) {
+        setState(() => _playingSentence = null);
+      }
+    }
+  }
+
+  /// Speaks [text] and returns when the engine reports completion
+  /// (or after a safety timeout, since some engines never call back).
+  Future<void> _speakAndWait(String text) async {
+    final done = Completer<void>();
+    _tts.onComplete = () { if (!done.isCompleted) done.complete(); };
+    await _tts.speak(text);
+    final safety = Duration(milliseconds: 3000 + 700 * text.split(' ').length);
+    await done.future.timeout(safety, onTimeout: () {});
+  }
+
+  void _stopPlayback() {
+    _playToken++;
+    _tts.stop();
+    if (mounted) setState(() => _playingSentence = null);
+  }
+
+  void _switchTask(WritingTask t) {
+    if (t == _task) return;
+    _stopPlayback();
+    setState(() => _task = t);
+    _reportWritingContext();
   }
 
   // ── Image picking ─────────────────────────────────────────────
 
+  /// image_picker can open a camera on phones/tablets and in browsers, but
+  /// not in native Windows/macOS/Linux builds - there, go straight to files.
+  bool get _cameraSupported =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
   void _showImageSourceSheet() {
+    if (!_cameraSupported) {
+      _pickImage(ImageSource.gallery);
+      return;
+    }
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -132,8 +225,10 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
         preferredCameraDevice: CameraDevice.rear,
       );
       if (xfile == null) return;
+      final bytes = await xfile.readAsBytes();
+      if (!mounted) return;
       setState(() {
-        _selectedImage = File(xfile.path);
+        _selectedImage = bytes;
         _progress = 50;
         _error = null;
       });
@@ -155,7 +250,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
 
     try {
       final result = await WritingApiService.analyzeWriting(
-        imageFile: _selectedImage!,
+        imageBytes: _selectedImage!,
       );
 
       if (!mounted) return;
@@ -394,13 +489,12 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
     );
   }
 
-  // ── Prompt card ───────────────────────────────────────────────
+  // ── Task card (dictation / copying) ────────────────────────────
 
-  Widget _buildPromptCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
+  Widget _buildPromptCard() =>
+      _task == WritingTask.dictation ? _buildDictationCard() : _buildCopyCard();
+
+  BoxDecoration get _taskCardDecoration => BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -409,23 +503,108 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            // FIX: Added 0.3 for a glowing shadow effect
             color: const Color(0xFFFF6B9D).withValues(alpha: 0.3),
             blurRadius: 28,
             offset: const Offset(0, 8),
           ),
         ],
+      );
+
+  Widget _buildDictationCard() {
+    final sentences = WritingPassages.dictationFor(_band);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: _taskCardDecoration,
+      child: Column(
+        children: [
+          const Text('🎧', style: TextStyle(fontSize: 44)),
+          const SizedBox(height: 10),
+          const Text(
+            'Listen and Write',
+            style: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${WritingPassages.bandLabel(_band)} • tap a sentence to hear it',
+            style: const TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < sentences.length; i++) ...[
+            _buildSentenceRow(i),
+            if (i < sentences.length - 1) const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 10),
+          const Text(
+            'Write each sentence on its own line — take your time!',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+          if (_ttsFailed) ...[
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: () => _switchTask(WritingTask.copying),
+              child: const Text(
+                "Can't hear the voice? Copy a sentence instead",
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ],
       ),
+    );
+  }
+
+  Widget _buildSentenceRow(int i) {
+    final playing = _playingSentence == i;
+    return Material(
+      color: Colors.white.withValues(alpha: playing ? 0.35 : 0.2),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _playSentence(i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                playing ? Icons.stop_circle_rounded : Icons.play_circle_fill_rounded,
+                color: Colors.white, size: 32,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  playing ? 'Listen… and write' : 'Sentence ${i + 1}',
+                  style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white,
+                  ),
+                ),
+              ),
+              if (!playing)
+                const Text('Tap to hear',
+                    style: TextStyle(fontSize: 12, color: Colors.white70)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCopyCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: _taskCardDecoration,
       child: Column(
         children: [
           const Text('✏️', style: TextStyle(fontSize: 44)),
           const SizedBox(height: 10),
           const Text(
-            'Copy This Sentence',
+            'Copy This Passage',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+              fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white,
             ),
           ),
           const SizedBox(height: 12),
@@ -433,19 +612,17 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              // FIX: Added 0.2 for semi-transparent white background
               color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Text(
-              _prompt,
+            child: Text(
+              WritingPassages.copyingFor(_band),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
                 color: Colors.white,
                 height: 1.5,
-                fontStyle: FontStyle.italic,
               ),
             ),
           ),
@@ -453,6 +630,13 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
           const Text(
             'Write it on paper — take your time!',
             style: TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+          TextButton(
+            onPressed: () => _switchTask(WritingTask.dictation),
+            child: const Text(
+              'Switch to Listen and Write',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -490,7 +674,9 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
           ),
           const SizedBox(height: 10),
           ...[
-            ('✍️', 'Copy the sentence above on a blank piece of paper'),
+            _task == WritingTask.dictation
+                ? ('🎧', 'Tap a sentence, listen, and write it on paper. Tap again to hear it once more')
+                : ('✍️', 'Copy the passage above on a blank piece of paper'),
             ('📐', 'Write in your normal handwriting — no special effort'),
             ('📸', 'Take a clear photo of your writing when done'),
             ('🤖', 'Our AI will analyze your handwriting patterns'),
@@ -593,7 +779,7 @@ class _WritingQuestScreenState extends State<WritingQuestScreen>
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: Image.file(
+            child: Image.memory(
               _selectedImage!,
               fit: BoxFit.cover,
             ),

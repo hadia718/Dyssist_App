@@ -24,7 +24,6 @@ class AdaptiveDifficultyService {
     'RAN_API_URL',
     defaultValue: 'https://dyssist-app.onrender.com',
   );
-  static const int _thinPoolThreshold = 30;
 
   static (double newChildAbility, double newWordDifficulty) updateElo({
     required double childAbility,
@@ -62,6 +61,11 @@ class AdaptiveDifficultyService {
       return RungChange.none;
     }
 
+    // Only sessions finished AFTER the last rung change are evidence for the
+    // next one. Without this, rungs that share a visible level could be
+    // promoted twice from the same three sessions.
+    final since = state.lastChangeAt;
+
     final promoted = await ActivityService.rollingThresholdMet(
           childId: childId,
           activityId: activityId,
@@ -69,6 +73,7 @@ class AdaptiveDifficultyService {
           accuracyThreshold: 80,
           requiredPasses: 3,
           lookback: 3,
+          since: since,
         ) ||
         await ActivityService.rollingThresholdMet(
           childId: childId,
@@ -77,6 +82,7 @@ class AdaptiveDifficultyService {
           accuracyThreshold: 90,
           requiredPasses: 2,
           lookback: 2,
+          since: since,
         );
 
     if (promoted && state.currentRung < RungConfig.maxRung) {
@@ -99,6 +105,7 @@ class AdaptiveDifficultyService {
       activityId: activityId,
       levelNumber: visibleLevelNumber,
       limit: 3,
+      since: since,
     );
     final severeStruggle =
         recent.length >= 2 && recent[0] < 40 && recent[1] < 40;
@@ -152,76 +159,45 @@ class AdaptiveDifficultyService {
     return RungChange.none;
   }
 
-  static bool _eloBelongsToRung(double elo, int rung) {
-    // Midpoints between the canonical rung seeds: 800, 1000, 1200, 1400,
-    // 1600. Elo is allowed to drift after play, so bucket by the nearest
-    // rung rather than expecting an exact seed value.
-    switch (rung) {
-      case 0:
-        return elo < 900;
-      case 1:
-        return elo >= 900 && elo < 1100;
-      case 2:
-        return elo >= 1100 && elo < 1300;
-      case 3:
-        return elo >= 1300 && elo < 1500;
-      case 4:
-        return elo >= 1500;
-      default:
-        return false;
-    }
-  }
-
   static Future<void> _flagPoolIfThin({
     required String activityId,
     required int internalRung,
     required int visibleLevelNumber,
   }) async {
     try {
-      // The current generator is a phonics-word generator. Do not silently
-      // send non-phonics activities through the Sound Smash rung specs.
       final activity = await supabase
           .from('activities')
           .select('code')
           .eq('id', activityId)
           .maybeSingle();
       final activityCode = activity?['code']?.toString();
-      if (activityCode != 'sound_smash') return;
+      // Activities the backend can generate content for. Others (Reading
+      // Time, Beat Your Score, Letter Trace, Word Machine, Odd One Out,
+      // Sound Detective) need human-written content, so no request is sent.
+      const generatable = {
+        'sound_smash',
+        'sound_to_spell',
+        'monster_names',
+        'sight_word_flash',
+        'rhyme_match',
+        'pattern_detective',
+        'word_vines',
+        'fill_the_blank',
+      };
+      if (activityCode == null || !generatable.contains(activityCode)) return;
 
-      final rows = await supabase
-          .from('activity_words')
-          .select('words!inner(elo_difficulty,status)')
-          .eq('activity_id', activityId)
-          .eq('words.status', 'approved');
-
-      var eligibleCount = 0;
-      for (final raw in (rows as List)) {
-        final row = raw as Map<String, dynamic>;
-        final word = row['words'] as Map<String, dynamic>?;
-        final elo = (word?['elo_difficulty'] as num?)?.toDouble();
-        if (elo != null && _eloBelongsToRung(elo, internalRung)) {
-          eligibleCount++;
-        }
-      }
-
-      if (eligibleCount >= _thinPoolThreshold) {
-        debugPrint(
-          '[AdaptiveDifficultyService] Sound Smash R$internalRung pool OK: '
-          '$eligibleCount approved words.',
-        );
-        return;
-      }
-
-      final missing = _thinPoolThreshold - eligibleCount;
-      final batchSize = missing.clamp(1, 10);
-      debugPrint(
-        '[AdaptiveDifficultyService] Sound Smash R$internalRung pool thin: '
-        '$eligibleCount/$_thinPoolThreshold. Requesting $batchSize word(s).',
-      );
-
+      // The backend is the single authority on pool size: it counts suitable
+      // approved words by linguistic rung (not Elo) plus drafts already
+      // waiting for review, and returns without generating if the pool is
+      // full. Always asking it keeps app and server from disagreeing.
+      const batchSize = 10;
       final response = await http.post(
         Uri.parse('$_generationApiBaseUrl/generation/trigger'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization':
+              'Bearer ${supabase.auth.currentSession?.accessToken ?? ''}',
+        },
         body: jsonEncode({
           'activity_id': activityId,
           'rung_key': internalRung,
@@ -238,7 +214,7 @@ class AdaptiveDifficultyService {
       } else {
         debugPrint(
           '[AdaptiveDifficultyService] generation queued for '
-          'Sound Smash R$internalRung.',
+          '$activityCode (R$internalRung, Level $visibleLevelNumber).',
         );
       }
     } catch (e) {

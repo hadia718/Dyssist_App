@@ -12,6 +12,7 @@ import '../../services/child_service.dart';
 import '../../services/recommendation_api_service.dart';
 import '../../services/skill_tags.dart';
 import '../../widgets/recommendation_card.dart';
+import '../../widgets/child_insights_panel.dart';
 import '../../widgets/why_button.dart';
 
 import '../../theme/themed_colors.dart';
@@ -1033,7 +1034,9 @@ class _ParentDashboardDetailedState extends State<ParentDashboardDetailed> {
             childName: _child?['name']?.toString(),
           ),
         const SizedBox(height: 20),
-        _quickInsightsCard(),
+        // The whole picture: every skill, practice habits, each game,
+        // recent sessions, screening results and achievements.
+        if (childId.isNotEmpty) ChildInsightsPanel(childId: childId),
       ],
     );
   }
