@@ -313,7 +313,7 @@ CATEGORY_POOLS: dict[str, list[str]] = {
 
 # Whisper prompt hints per category
 CATEGORY_PROMPTS: dict[str, str] = {
-    "colors":  "The speaker says color names one by one: red, blue, green, yellow, orange, purple, pink, black, white, brown.",
+    "colors":  "The speaker says color names one by one, and the same color may be repeated several times in a row: blue, blue, blue, pink, blue, red, red. Colors: red, blue, green, yellow, orange, purple, pink, black, white, brown.",
     "animals": "The speaker says animal names one by one: cat, dog, bird, fish, horse, cow, pig, lion, tiger, bear.",
     "shapes":  "The speaker says shape names one by one: circle, square, triangle, star, diamond, rectangle, oval, heart.",
 }
@@ -515,19 +515,17 @@ def analyse_ran(
         for w in transcription.words
     ]
 
-    # ── 2. Extract item sequence with timing (including deduplication) ─────────
+    # ── 2. Extract item sequence with timing (every spoken item counts) ────────
     spoken_items: list[dict] = []
-    last_item = None
     for w in all_words:
         c = map_item(w["word"], category)
-        if c is not None and c != last_item:
+        if c is not None:
             spoken_items.append({
                 "item":     c,
                 "start":    w["start"],
                 "end":      w["end"],
                 "raw_word": w["word"],
             })
-            last_item = c
         if len(spoken_items) == 5:
             break
 
@@ -535,7 +533,7 @@ def analyse_ran(
     if not spoken_items:
         for word in raw_text.split():
             c = map_item(word, category)
-            if c is not None and (not spoken_items or spoken_items[-1]["item"] != c):
+            if c is not None:
                 spoken_items.append({
                     "item":     c,
                     "start":    None,
@@ -546,6 +544,12 @@ def analyse_ran(
                 break
 
     spoken_colors = [it["item"] for it in spoken_items]
+    print(f"[RAN] raw_text={raw_text!r}")
+    print(f"[RAN] whisper_words={[(w['word'], round(w['start'], 2), round(w['end'], 2)) for w in all_words]}")
+    print(f"[RAN] spoken_items={spoken_colors}")
+    print(f"[RAN] raw_text={raw_text!r}")
+    print(f"[RAN] whisper_words={[(w['word'], round(w['start'], 2), round(w['end'], 2)) for w in all_words]}")
+    print(f"[RAN] spoken_items={spoken_colors}")
 
     # ── 3. Per-item timing ────────────────────────────────────────────────────
     audio_start = (
