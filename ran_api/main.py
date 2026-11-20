@@ -903,7 +903,7 @@ If there are no errors, return the text unchanged with an empty "changes" array.
 @app.get("/health")
 def health():
     """Keep-alive ping endpoint (used by cron-job.org to prevent Render sleep)."""
-    return {"status": "ok", "service": "dyssist-assessment-api", "version": "2.0.0"}
+    return {"status": "ok", "service": "dyssist-assessment-api", "version": "2.0.1"}
 
 
 @app.post("/analyze-ran")
