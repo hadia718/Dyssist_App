@@ -9,6 +9,7 @@ import '../../services/tts_service.dart';
 import '../../services/text_reader_pdf_service.dart';
 import 'package:provider/provider.dart';
 import '../../providers/companion_controller.dart';
+import '../../providers/accessibility_provider.dart';
 
 import '../../theme/themed_colors.dart';
 class TextReaderScreen extends StatefulWidget {
@@ -34,7 +35,7 @@ class _TextReaderScreenState extends State<TextReaderScreen> {
   final _tts = TtsService(useChildSettings: false);
 
   // Local font state strictly for the extracted text box
-  String _extractedTextFont = 'OpenDyslexic';
+  String _extractedTextFont = AccessibilityProvider.instance.active.fontFamily;
 
   final ImagePicker _picker = ImagePicker();
 

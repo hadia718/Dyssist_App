@@ -269,7 +269,6 @@ class _EvidenceTile extends StatelessWidget {
                       color: Colors.white,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      fontFamily: 'OpenDyslexic',
                     ),
                   ),
                 ),

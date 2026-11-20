@@ -1364,7 +1364,6 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
               child: Text(
                 w,
                 style: const TextStyle(
-                  fontFamily: 'OpenDyslexic',
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF92400E),
@@ -1516,7 +1515,6 @@ class _BeatYourScoreScreenState extends State<BeatYourScoreScreen> {
           child: Text(
             words[i],
             style: TextStyle(
-              fontFamily: 'OpenDyslexic',
               fontSize: 22,
               fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
               color: isDone ? const Color(0xFFB4A08A) : const Color(0xFF1E1B4B),

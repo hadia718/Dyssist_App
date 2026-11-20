@@ -1039,7 +1039,6 @@ class _MonsterNamesScreenState extends State<MonsterNamesScreen> {
                     child: Text(
                       word.targetWord,
                       style: const TextStyle(
-                        fontFamily: 'OpenDyslexic',
                         fontSize: 44,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF1E1B4B),

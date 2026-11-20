@@ -90,17 +90,17 @@ class AppRadius {
 
 // ============================================================
 //  AppTextStyles — dyslexia-friendly typography
-//  Font: Nunito (add to pubspec.yaml)
+//  Font: set per user via AccessibilityProvider (see AppTheme.getLight)
 //  letter-spacing: 0.05em, line-height: 1.8
 // ============================================================
 class AppTextStyles {
   AppTextStyles._();
 
-  static const String _font = 'OpenDyslexic';
+  // No fontFamily on purpose: these inherit the font the user picked
+  // (see AppTheme.getLight).
 
   // Headings
   static const TextStyle h1 = TextStyle(
-    fontFamily: _font,
     fontSize: 32,
     fontWeight: FontWeight.w700,
     height: 1.6,
@@ -109,7 +109,6 @@ class AppTextStyles {
   );
 
   static const TextStyle h2 = TextStyle(
-    fontFamily: _font,
     fontSize: 24,
     fontWeight: FontWeight.w700,
     height: 1.6,
@@ -118,7 +117,6 @@ class AppTextStyles {
   );
 
   static const TextStyle h3 = TextStyle(
-    fontFamily: _font,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.6,
@@ -127,7 +125,6 @@ class AppTextStyles {
   );
 
   static const TextStyle h4 = TextStyle(
-    fontFamily: _font,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.6,
@@ -137,7 +134,6 @@ class AppTextStyles {
 
   // Body
   static const TextStyle body = TextStyle(
-    fontFamily: _font,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.8,
@@ -146,7 +142,6 @@ class AppTextStyles {
   );
 
   static const TextStyle bodySmall = TextStyle(
-    fontFamily: _font,
     fontSize: 15,
     fontWeight: FontWeight.w600,
     height: 1.8,
@@ -156,7 +151,6 @@ class AppTextStyles {
 
   // Label / Button
   static const TextStyle label = TextStyle(
-    fontFamily: _font,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.6,
@@ -165,7 +159,6 @@ class AppTextStyles {
   );
 
   static const TextStyle button = TextStyle(
-    fontFamily: _font,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.6,
@@ -174,7 +167,6 @@ class AppTextStyles {
   );
 
   static const TextStyle caption = TextStyle(
-    fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     height: 1.6,
@@ -184,7 +176,6 @@ class AppTextStyles {
 
   // Dyslexia-friendly style (Comic Neue or fallback)
   static const TextStyle dyslexicFriendly = TextStyle(
-    fontFamily: 'ComicNeue',
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 2.0,
@@ -226,7 +217,7 @@ class AppTheme {
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.primaryForeground,
-        textStyle: AppTextStyles.button,
+        textStyle: AppTextStyles.button.copyWith(fontFamily: fontFamily),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         elevation: 0,
@@ -235,7 +226,7 @@ class AppTheme {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.primary,
-        textStyle: AppTextStyles.button.copyWith(color: AppColors.primary),
+        textStyle: AppTextStyles.button.copyWith(color: AppColors.primary, fontFamily: fontFamily),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
         side: const BorderSide(color: AppColors.border),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -244,7 +235,7 @@ class AppTheme {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primary,
-        textStyle: AppTextStyles.button.copyWith(color: AppColors.primary),
+        textStyle: AppTextStyles.button.copyWith(color: AppColors.primary, fontFamily: fontFamily),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.buttonRadius),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       ),
@@ -269,19 +260,19 @@ class AppTheme {
         borderRadius: AppRadius.inputRadius,
         borderSide: const BorderSide(color: AppColors.destructive),
       ),
-      labelStyle: AppTextStyles.label,
-      hintStyle: AppTextStyles.bodySmall,
+      labelStyle: AppTextStyles.label.copyWith(fontFamily: fontFamily),
+      hintStyle: AppTextStyles.bodySmall.copyWith(fontFamily: fontFamily),
     ),
     dividerTheme: const DividerThemeData(
       color: AppColors.border,
       thickness: 1,
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.foreground,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: AppTextStyles.h3,
+      titleTextStyle: AppTextStyles.h3.copyWith(fontFamily: fontFamily),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: AppColors.card,
@@ -314,7 +305,7 @@ class AppTheme {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.foreground,
-      contentTextStyle: AppTextStyles.body.copyWith(color: Colors.white),
+      contentTextStyle: AppTextStyles.body.copyWith(color: Colors.white, fontFamily: fontFamily),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
       behavior: SnackBarBehavior.floating,
     ),

@@ -1080,7 +1080,6 @@ class _WordMachineScreenState extends State<WordMachineScreen>
           Text(
             part.text,
             style: TextStyle(
-              fontFamily: 'OpenDyslexic',
               fontSize: 18 * scale,
               fontWeight: FontWeight.w800,
               color: const Color(0xFF312E81),
@@ -1192,7 +1191,6 @@ class _WordMachineScreenState extends State<WordMachineScreen>
           Text(
             _word.full,
             style: const TextStyle(
-              fontFamily: 'OpenDyslexic',
               fontSize: 25,
               fontWeight: FontWeight.w800,
               color: Color(0xFF1E1B4B),

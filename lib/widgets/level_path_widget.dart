@@ -30,7 +30,6 @@
 //    palette for a crisp look across every sprite.
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 const List<String> monsterNamesAssets = [
   'assets/images/monster_names_slime.png',
@@ -46,7 +45,7 @@ TextStyle gameFont({
   FontWeight weight = FontWeight.w600,
   Color color = const Color(0xFF333333),
 }) =>
-    GoogleFonts.fredoka(fontSize: size, fontWeight: weight, color: color);
+    TextStyle(fontSize: size, fontWeight: weight, color: color);
 
 class LevelPathWidget extends StatelessWidget {
   final int unlockedLevel;

@@ -1268,7 +1268,6 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontFamily: 'OpenDyslexic',
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: _ink,
@@ -1368,7 +1367,6 @@ class _SoundSmashScreenState extends State<SoundSmashScreen>
       child: Text(
         wordText.isNotEmpty ? wordText[0].toUpperCase() : '?',
         style: const TextStyle(
-          fontFamily: 'OpenDyslexic',
           fontSize: 32,
           fontWeight: FontWeight.w700,
           color: _ink,
@@ -1659,7 +1657,6 @@ class _CarIcon extends StatelessWidget {
                   child: Text(
                     passengerLetter!,
                     style: const TextStyle(
-                      fontFamily: 'OpenDyslexic',
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: _ink,
@@ -1912,7 +1909,6 @@ class _PasswordPlate extends StatelessWidget {
           ? Text(
         filled.graphemeText,
         style: TextStyle(
-          fontFamily: 'OpenDyslexic',
           fontSize: slots.length > 4 ? 11 : 13,
           fontWeight: FontWeight.w700,
           color: Colors.white,

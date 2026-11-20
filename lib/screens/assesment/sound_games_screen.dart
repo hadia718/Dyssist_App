@@ -446,20 +446,8 @@ class _SoundGamesScreenState extends State<SoundGamesScreen>
                         : const Color(0xFF9CA3AF),
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Divider(color: Color(0xFFE5E7EB)),
-                const SizedBox(height: 20),
-                // Question text
-                Text(
-                  question.instructionText,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF333333),
-                    height: 1.5,
-                  ),
-                ),
+                // Question text intentionally not shown: the child must
+                // listen to the question, not read it.
               ],
             ),
           ),

@@ -1059,7 +1059,7 @@ String _mapSdSkillTag(String tag) {
       decoration: BoxDecoration(color: AppColors.dyslexicYellow, borderRadius: AppRadius.chipRadius),
       child: const Text(
         'No worries — listen again and give it another go!',
-        style: TextStyle(color: _ink, fontWeight: FontWeight.w700, fontFamily: 'OpenDyslexic'),
+        style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
       ),
     );
   }

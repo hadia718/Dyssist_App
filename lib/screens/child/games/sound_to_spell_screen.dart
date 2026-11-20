@@ -941,7 +941,6 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
                 child: Text(
                   _target,
                   style: const TextStyle(
-                    fontFamily: 'OpenDyslexic',
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 3,
@@ -1027,7 +1026,6 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
                 child: Text(
                   letter?.toUpperCase() ?? '',
                   style: TextStyle(
-                    fontFamily: 'OpenDyslexic',
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     color: fixed
@@ -1084,7 +1082,6 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
       child: Text(
         letter.toUpperCase(),
         style: const TextStyle(
-          fontFamily: 'OpenDyslexic',
           fontSize: 25,
           fontWeight: FontWeight.w800,
           color: Color(0xFF1B5E20),
@@ -1110,7 +1107,6 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
             onSubmitted: (_) => _submitTyped(),
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'OpenDyslexic',
               fontSize: 26,
               fontWeight: FontWeight.w700,
               letterSpacing: 2,
@@ -1172,7 +1168,6 @@ class _SoundToSpellScreenState extends State<SoundToSpellScreen>
             Text(
               _target.toUpperCase().split('').join(' '),
               style: const TextStyle(
-                fontFamily: 'OpenDyslexic',
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 2,

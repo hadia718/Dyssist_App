@@ -103,8 +103,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   const SizedBox(height: 8),
                   _buildAppearanceCard(),
-                  const SizedBox(height: 16),
-                  _buildAccountCard(),
+                  if (widget.role != 'parent') ...[
+                    const SizedBox(height: 16),
+                    _buildAccountCard(),
+                  ],
                   const SizedBox(height: 32),
                 ],
               ),

@@ -740,7 +740,6 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
                   Text(
                     w.text[i],
                     style: TextStyle(
-                      fontFamily: 'OpenDyslexic',
                       fontSize: 46,
                       fontWeight: FontWeight.w800,
                       color: tricky
@@ -823,7 +822,6 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
               child: Text(
                 text,
                 style: const TextStyle(
-                  fontFamily: 'OpenDyslexic',
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF3A2E05),
@@ -864,7 +862,6 @@ class _StarCatcherScreenState extends State<StarCatcherScreen>
         children: [
           Text(_word.text,
               style: const TextStyle(
-                fontFamily: 'OpenDyslexic',
                 fontSize: 38,
                 fontWeight: FontWeight.w800,
                 color: Colors.white,

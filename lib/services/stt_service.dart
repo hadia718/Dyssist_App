@@ -29,6 +29,7 @@
 //    and listening carries on.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -111,9 +112,23 @@ class SttService {
   /// session ever produced a final result. Chrome frequently ends a session
   /// having only ever sent interim text; without these the child's words would
   /// be shown in the preview and then silently dropped when the session turned
-  /// over. See [_flushInterim].
+  /// over. See [_holdInterim].
   String _pendingInterim = '';
   bool _gotFinalThisSession = false;
+
+  /// A partial transcript whose session just ended without a final result.
+  /// It is HELD for a short grace period instead of being committed at once,
+  /// because the platform very often delivers the real final result a moment
+  /// *after* the "done" status. Committing the partial immediately and then
+  /// committing the late final is what made phrases appear twice.
+  String _heldInterim = '';
+  Timer? _heldTimer;
+  static const _holdGrace = Duration(milliseconds: 1500);
+
+  /// The last phrase handed to the screen, so an identical final that arrives
+  /// twice in quick succession can be recognised and dropped.
+  String _lastCommittedNorm = '';
+  DateTime _lastCommittedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Interim and final transcripts for the current session. Text is only
   /// final when [isFinal] is true; interim text is replaced, not appended.
@@ -272,7 +287,7 @@ class SttService {
       ..onFailed = (message) {
         if (!_wantListening) return;
         final issue =
-            message == 'audio' ? SttIssue.noMicrophone : SttIssue.network;
+        message == 'audio' ? SttIssue.noMicrophone : SttIssue.network;
         _pendingInterim = '';
         _finish(SttStopReason.error);
         unawaited(windows.stop());
@@ -329,8 +344,10 @@ class SttService {
   /// recogniser is still about to deliver.
   Future<void> stop() async {
     if (!_wantListening) return;
-    // Tapping stop mid-phrase must not discard what was already heard.
-    _flushInterim();
+    // Tapping stop mid-phrase must not discard what was already heard, but the
+    // recogniser usually still delivers a final result after stop — hold the
+    // partial until we know whether it does.
+    _holdInterim();
     _finish(SttStopReason.user);
 
     final windows = _windows;
@@ -351,6 +368,9 @@ class SttService {
     if (!_wantListening) return;
     // cancel(), unlike stop(), is meant to throw the in-flight result away.
     _pendingInterim = '';
+    _heldInterim = '';
+    _heldTimer?.cancel();
+    _heldTimer = null;
     _finish(SttStopReason.user);
 
     final windows = _windows;
@@ -394,24 +414,97 @@ class SttService {
     if (text.isEmpty) return;
 
     if (result.finalResult) {
+      // If a partial from the session that just ended is being held, this
+      // final is (almost always) its finished version: it replaces the held
+      // text rather than being added after it.
+      _settleHeldAgainst(text);
       _pendingInterim = '';
       _gotFinalThisSession = true;
+      _emitFinal(text);
     } else {
       _pendingInterim = text;
+      // New words are in flight that no final has covered yet.
+      _gotFinalThisSession = false;
+      onSegment?.call(text, false);
     }
-    onSegment?.call(text, result.finalResult);
   }
 
-  /// Commits the last interim transcript as though it were final.
-  ///
-  /// Only used when a session ends without ever having produced a final
-  /// result — if a final did arrive, the text is already committed and
-  /// flushing again would say everything twice.
-  void _flushInterim() {
+  /// Hands a committed phrase to the screen, unless it is an exact repeat of
+  /// the phrase committed a moment ago (some recognisers send the same final
+  /// result twice).
+  void _emitFinal(String text) {
+    final norm = _normalise(text);
+    final now = DateTime.now();
+    if (norm.isNotEmpty &&
+        norm == _lastCommittedNorm &&
+        now.difference(_lastCommittedAt) < const Duration(seconds: 2)) {
+      return;
+    }
+    _lastCommittedNorm = norm;
+    _lastCommittedAt = now;
+    onSegment?.call(text, true);
+  }
+
+  /// Holds the last partial transcript of a session that ended without a final
+  /// result. If no final arrives within [_holdGrace] the held text is
+  /// committed, so words are still never lost — but if the final does arrive
+  /// it takes the held text's place and nothing is said twice.
+  void _holdInterim() {
     final pending = _pendingInterim;
     _pendingInterim = '';
     if (pending.isEmpty || _gotFinalThisSession) return;
-    onSegment?.call(pending, true);
+
+    // An earlier held phrase that never got a final goes out first, so order
+    // is kept.
+    _commitHeld();
+    _heldInterim = pending;
+    _heldTimer = Timer(_holdGrace, _commitHeld);
+  }
+
+  void _commitHeld() {
+    _heldTimer?.cancel();
+    _heldTimer = null;
+    final held = _heldInterim;
+    _heldInterim = '';
+    if (held.isNotEmpty) _emitFinal(held);
+  }
+
+  /// Called when a final result arrives. If a partial is being held and the
+  /// final is a finished version of the same utterance, the held text is
+  /// dropped. If it is a different utterance, the held text is committed first
+  /// so the words stay in the order they were spoken.
+  void _settleHeldAgainst(String finalText) {
+    if (_heldInterim.isEmpty) return;
+    if (_sameUtterance(_heldInterim, finalText)) {
+      _heldInterim = '';
+      _heldTimer?.cancel();
+      _heldTimer = null;
+    } else {
+      _commitHeld();
+    }
+  }
+
+  static String _normalise(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp(r"[^\p{L}\p{N}\s']", unicode: true), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  /// Two transcripts count as the same utterance when they start with the same
+  /// words — the recogniser often corrects or extends a partial when it
+  /// finalises it ("my name is" -> "my name is Habia").
+  static bool _sameUtterance(String a, String b) {
+    final x = _normalise(a).split(' ');
+    final y = _normalise(b).split(' ');
+    if (x.isEmpty || y.isEmpty || x.first.isEmpty || y.first.isEmpty) {
+      return false;
+    }
+    final needed = math.min(2, math.min(x.length, y.length));
+    var common = 0;
+    while (common < x.length && common < y.length && x[common] == y[common]) {
+      common++;
+    }
+    return common >= needed;
   }
 
   /// Android reports roughly -2..10, iOS a wider negative decibel range.
@@ -426,9 +519,11 @@ class SttService {
     // they've asked to stop.
     if (status == SpeechToText.notListeningStatus ||
         status == SpeechToText.doneStatus) {
-      // Rescue anything this session heard but never committed, before the
-      // next session resets the transcript to empty.
-      _flushInterim();
+      // Rescue anything this session heard but never finalised, before the
+      // next session resets the transcript to empty. It is held briefly, not
+      // committed, because the final result often lands just after this
+      // status event.
+      _holdInterim();
       _gotFinalThisSession = false;
       if (_wantListening) _scheduleRestart(_restartDelay);
     }
@@ -523,6 +618,8 @@ class SttService {
     _wantListening = false;
     _restartTimer?.cancel();
     _restartTimer = null;
+    _heldTimer?.cancel();
+    _heldTimer = null;
     onSegment = null;
     onLevel = null;
     onListeningStarted = null;
@@ -541,4 +638,3 @@ class SttService {
     }
   }
 }
-

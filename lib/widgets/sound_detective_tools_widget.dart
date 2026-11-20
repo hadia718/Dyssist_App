@@ -195,7 +195,6 @@ class SoundDetectiveToolsWidget extends StatelessWidget {
                 color: color,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                fontFamily: 'OpenDyslexic',
               ),
             ),
           ),
@@ -419,7 +418,7 @@ class _ScatterBuildAreaState extends State<_ScatterBuildArea> {
         const SizedBox(height: 6),
         Text(
           widget.countedSoFar == 0 ? '' : '${widget.countedSoFar} block${widget.countedSoFar == 1 ? '' : 's'} placed',
-          style: const TextStyle(color: _ink, fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'OpenDyslexic'),
+          style: const TextStyle(color: _ink, fontWeight: FontWeight.w600, fontSize: 13),
         ),
         const SizedBox(height: 16),
         _tray(),
@@ -634,7 +633,6 @@ class _RewardContent extends StatelessWidget {
               color: Color(0xFF223047),
               fontWeight: FontWeight.bold,
               fontSize: 16,
-              fontFamily: 'OpenDyslexic',
             ),
           ),
         ],
@@ -787,7 +785,7 @@ class _CandidateBrick extends StatelessWidget {
       height: 58,
       label: Text(
         grapheme.toUpperCase(),
-        style: const TextStyle(color: _ink, fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'OpenDyslexic'),
+        style: const TextStyle(color: _ink, fontSize: 22, fontWeight: FontWeight.bold),
       ),
     );
   }

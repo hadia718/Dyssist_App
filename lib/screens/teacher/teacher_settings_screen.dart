@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../providers/accessibility_provider.dart';
 import '../../theme/themed_colors.dart';
 class TeacherSettingsScreen extends StatefulWidget {
   const TeacherSettingsScreen({super.key});
@@ -10,7 +11,8 @@ class TeacherSettingsScreen extends StatefulWidget {
 
 class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
   // Appearance
-  bool _isDarkMode = false;
+  bool get _isDarkMode =>
+      AccessibilityProvider.instance.adultPrefs.theme == AppColorTheme.dark;
 
   // Notifications
   bool _emailNotifications = true;
@@ -79,12 +81,6 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
                   child: Column(
                     children: [
                       _buildAppearanceCard(),
-                      const SizedBox(height: 16),
-                      _buildNotificationsCard(),
-                      const SizedBox(height: 16),
-                      _buildSecurityCard(),
-                      const SizedBox(height: 24),
-                      _buildSaveButton(context),
                     ],
                   ),
                 ),
@@ -160,7 +156,12 @@ class _TeacherSettingsScreenState extends State<TeacherSettingsScreen> {
             title: 'Dark Mode',
             subtitle: 'Switch between light and dark themes',
             value: _isDarkMode,
-            onChanged: (v) => setState(() => _isDarkMode = v),
+            onChanged: (v) async {
+              final a11y = AccessibilityProvider.instance;
+              await a11y.saveAdultDisplay(a11y.adultPrefs.copyWith(
+                  theme: v ? AppColorTheme.dark : AppColorTheme.light));
+              if (mounted) setState(() {});
+            },
           ),
         ],
       ),

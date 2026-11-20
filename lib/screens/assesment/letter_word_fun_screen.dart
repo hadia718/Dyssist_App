@@ -1925,7 +1925,6 @@ Widget _buildQuiz() {
                             fontSize: _fontSize,
                             fontWeight: FontWeight.w800,
                             color: _green,
-                            fontFamily: 'Nunito',
                             letterSpacing: _fontSize * 0.04,
                           ),
                         ),
