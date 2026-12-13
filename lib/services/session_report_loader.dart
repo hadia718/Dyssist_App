@@ -887,7 +887,7 @@ class SessionReportLoader {
 
 // ── Writing Quest details ───────────────────────────────────────
 
-// Names from ran_api/writing_v2.py (FEATURE_META).
+// Names from ran_api/writing_v2.py and ran_api/writing_v3.py (FEATURE_META).
   static const _writingLabels = {
     'h_cv': 'Letter Size Consistency',
     'h_p90_p10': 'Letter Size Range',
@@ -926,6 +926,28 @@ class SessionReportLoader {
     'transposition_rate': 'Swapped Letter Order',
     'case_inside_word_rate': 'Capitals Inside Words',
     'case_mid_sentence_rate': 'Capitals Mid-Sentence',
+    // model v3 (ran_api/writing_v3.py)
+    'baseline_cv': 'Line Steadiness',
+    'spacing_cv': 'Letter Spacing',
+    'height_cv': 'Letter Size Consistency',
+    'width_cv': 'Letter Width Consistency',
+    'aspect_ratio_std': 'Letter Shape Consistency',
+    'stroke_cv': 'Pen Control',
+    'margin_cv': 'Margin Alignment',
+    'line_straightness': 'Line Straightness',
+    'words_per_line_std': 'Words per Line',
+    'text_density': 'Amount of Ink',
+    'reversal_mean_symmetry': 'Letter Symmetry',
+    'reversal_high_sym_ratio': 'Mirror-Like Letters',
+    'erasure_smudge_ratio': 'Smudges',
+    'erasure_blob_count': 'Erasure Marks',
+    'letter_overlap_mean': 'Touching Letters',
+    'letter_overlap_max': 'Most Crowded Letters',
+    'fragment_ratio': 'Broken / Tiny Marks',
+    'word_gap_std': 'Word Spacing Regularity',
+    'word_gap_mean': 'Word Gap Size',
+    'line_count': 'Number of Lines',
+    'line_spacing_std': 'Line Spacing',
   };
 
   /// A parent-friendly name for a stored writing factor.

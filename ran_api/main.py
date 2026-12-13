@@ -1,7 +1,7 @@
 """
 Dyssist Assessment API
   - /analyze-ran   : RAN assessment (Groq Whisper large-v3) supporting colors, animals, shapes.
-  - /analyze-writing: Handwriting dyslexia-risk screening (model v2: 24 visual + 13 text features)
+  - /analyze-writing: Handwriting dyslexia-risk screening (model v3: SVM on handwriting features)
   - /transcribe    : Simple speech-to-text for Phonics modules
   - /writing-helper: Spelling/grammar corrections with kid-friendly explanations
   - /recommendation: What a child should practise next, + the "Why?" explanation
@@ -81,6 +81,10 @@ app.add_middleware(
 # Needs ran_api/dyslexia_model_v2.pkl (exported by the notebook, section 11).
 
 import writing_v2
+
+# Writing model v3 (SVM on handwriting features) is what /analyze-writing uses now.
+# Needs ran_api/model_bundle_final.pkl (exported by combined2-64-39-11nov2026.ipynb, final classifier cell).
+import writing_v3
 
 
 # ─── Groq client (loaded once at startup) ─────────────────────────────────────
@@ -288,7 +292,7 @@ def check_image_quality(gray) -> str:
 # ─── Writing analysis core ────────────────────────────────────────────────────
 
 def analyse_writing(image_path: str) -> dict:
-    """Full writing analysis pipeline (model v2)."""
+    """Full writing analysis pipeline (model v3)."""
     gray, binary = preprocess_writing_image(image_path)
     image_quality = check_image_quality(gray)
 
@@ -298,8 +302,8 @@ def analyse_writing(image_path: str) -> dict:
     if not is_likely_handwriting(binary) and not is_handwriting_with_vision(image_path):
         raise ValueError("Please attach a handwriting image.")
 
-    # Visual features + Groq transcription + model score + explanations.
-    result = writing_v2.analyse(image_path, get_groq())
+    # Handwriting features + model score + explanations (model v3).
+    result = writing_v3.analyse(image_path)
     result["image_quality"] = image_quality
     return result
 
